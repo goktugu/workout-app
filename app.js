@@ -1,4 +1,7 @@
-// Workout PWA v3 — Bespoke OLED fitness tracker
+// Workout PWA v9 — Bespoke OLED fitness tracker
+import { renderMuscleMapSVG, renderMuscleHeatmapSVG } from './muscles.js';
+
+const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
 const STORAGE_KEYS = {
   CONFIG: 'wt_gh_config_v1',
@@ -18,6 +21,7 @@ const DEFAULT_CONFIG = {
   restSec: 90,
   wakeLock: true,
   sound: true,
+  haptic: true,
   notify: false,
   ntfyTopic: '',
 };
@@ -42,6 +46,7 @@ const state = {
   syncStatus: 'local',
   historyQuery: '',
   historyLimit: 20,
+  historyChartMode: 'monthly',
   muscleFilter: 'Tümü',
   ghFormOpen: false,
   ntfyFormOpen: false,
@@ -49,6 +54,8 @@ const state = {
   activeNoteOpen: false,
   restInterval: null,
   sessionInterval: null,
+  motionInterval: null,
+  lastCountdownSec: 0,
   wakeLockSentinel: null,
   audioCtx: null,
 };
@@ -379,44 +386,107 @@ function getCurrentWeekDays() {
   return days;
 }
 
-// ---------------- Rest Timer ----------------
+// ---------------- Haptics & Web Audio Sound Engine ----------------
 
-function unlockAudio() {
-  if (!state.config.sound) return;
+function triggerHaptic(style = 'light') {
+  if (!state.config.haptic) return;
+  // iOS 17.4+ Native Taptic Engine via hidden <input type="checkbox" switch>
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!state.audioCtx) state.audioCtx = new AudioCtx();
-    if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+    const sw = document.getElementById('iosHaptic');
+    if (sw) sw.click();
+  } catch {}
+  // Android / supported browsers
+  try {
+    if (navigator.vibrate) {
+      if (style === 'success') navigator.vibrate([16, 45, 24]);
+      else if (style === 'done') navigator.vibrate([120, 60, 120]);
+      else navigator.vibrate(10);
+    }
   } catch {}
 }
 
-function playChime() {
-  if (state.config.sound) {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = state.audioCtx || new AudioCtx();
-        state.audioCtx = ctx;
-        if (ctx.state === 'suspended') ctx.resume();
-        [880, 1174.66].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.value = freq;
-          const t0 = ctx.currentTime + idx * 0.16;
-          gain.gain.setValueAtTime(0.001, t0);
-          gain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(t0);
-          osc.stop(t0 + 0.24);
-        });
-      }
-    } catch {}
+function getAudioCtx() {
+  if (!state.config.sound) return null;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!state.audioCtx) state.audioCtx = new AudioCtx();
+    if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+    return state.audioCtx;
+  } catch {
+    return null;
   }
-  if (navigator.vibrate) navigator.vibrate([150, 70, 150]);
+}
+
+function unlockAudio() {
+  getAudioCtx();
+}
+
+function playTone(freqStart, freqEnd, duration, gainPeak = 0.08, delay = 0, type = 'sine') {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  try {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const t0 = ctx.currentTime + delay;
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, t0);
+    if (freqEnd && freqEnd !== freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + duration);
+    }
+    gain.gain.setValueAtTime(0.0008, t0);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  } catch {}
+}
+
+function playTapPop() {
+  playTone(420, 660, 0.065, 0.06, 0, 'sine');
+}
+
+function playCountdownTick() {
+  playTone(720, 560, 0.05, 0.045, 0, 'triangle');
+}
+
+function playPRChime() {
+  playTone(1046.5, 1046.5, 0.16, 0.09, 0.0, 'sine');
+  playTone(1318.5, 1318.5, 0.18, 0.09, 0.1, 'sine');
+  playTone(1568.0, 1568.0, 0.28, 0.11, 0.2, 'sine');
+}
+
+function playFinishFanfare() {
+  playTone(523.25, 523.25, 0.16, 0.08, 0.0, 'sine');
+  playTone(659.25, 659.25, 0.18, 0.08, 0.11, 'sine');
+  playTone(783.99, 783.99, 0.32, 0.10, 0.22, 'sine');
+}
+
+function playChime() {
+  playTone(880, 880, 0.22, 0.14, 0, 'sine');
+  playTone(1174.66, 1174.66, 0.28, 0.15, 0.16, 'sine');
+  triggerHaptic('done');
+}
+
+function triggerPRBurst() {
+  const host = document.createElement('div');
+  host.className = 'pr-burst';
+  for (let i = 0; i < 14; i++) {
+    const angle = (Math.PI * 2 * i) / 14 + (Math.random() * 0.25);
+    const dist = 58 + Math.random() * 68;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist;
+    const dot = document.createElement('span');
+    dot.className = 'pr-spark';
+    dot.style.setProperty('--dx', `${dx.toFixed(1)}px`);
+    dot.style.setProperty('--dy', `${dy.toFixed(1)}px`);
+    if (i % 3 === 0) dot.style.background = '#f5f5f7';
+    host.appendChild(dot);
+  }
+  document.body.appendChild(host);
+  setTimeout(() => host.remove(), 700);
 }
 
 async function fireTimerNotification() {
@@ -593,11 +663,30 @@ function renderRestBanner() {
   const remMs = getRestRemainingMs();
   if (remMs > 0) {
     banner.classList.remove('hidden');
+    const remSec = Math.ceil(remMs / 1000);
     document.getElementById('restClock').textContent = fmtDuration(remMs / 1000);
     const pct = Math.max(0, Math.min(100, (remMs / ((state.timer.totalSec || 90) * 1000)) * 100));
     document.getElementById('restProgress').style.width = `${pct}%`;
+
+    const ring = document.getElementById('restRingCircle');
+    if (ring) {
+      const circ = 81.68;
+      ring.style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(2);
+    }
+
+    const isUrgent = remSec <= 3;
+    banner.classList.toggle('urgent', isUrgent);
+    if (isUrgent && remSec !== state.lastCountdownSec) {
+      state.lastCountdownSec = remSec;
+      playCountdownTick();
+      triggerHaptic('light');
+    } else if (!isUrgent) {
+      state.lastCountdownSec = 0;
+    }
   } else {
     banner.classList.add('hidden');
+    banner.classList.remove('urgent');
+    state.lastCountdownSec = 0;
   }
 }
 
@@ -818,72 +907,196 @@ function buildProgressChartSVG(points, unit) {
   `;
 }
 
-function openExerciseProgressModal(exerciseName, mode = '1rm') {
+function computeMuscleZoneCounts(workoutsList) {
+  const counts = {};
+  for (const w of workoutsList || []) {
+    for (const ex of w.exercises || []) {
+      const info = getExerciseInfo(ex.name);
+      const wSets = (ex.sets || []).filter((s) => !s.warmup && s.done !== false).length;
+      if (wSets <= 0) continue;
+      for (const z of info.primary || []) {
+        counts[z] = (counts[z] || 0) + wSets;
+      }
+      for (const z of info.secondary || []) {
+        counts[z] = (counts[z] || 0) + wSets * 0.45;
+      }
+    }
+  }
+  return counts;
+}
+
+function stopMotionLoop() {
+  clearInterval(state.motionInterval);
+  state.motionInterval = null;
+}
+
+function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode = '1rm') {
+  stopMotionLoop();
   const info = getExerciseInfo(exerciseName);
   const rec = getExerciseRecords(exerciseName);
   document.getElementById('progressModalTitle').textContent = exerciseName;
-  document.getElementById('progressModalSub').textContent = `${info.muscle} · ${rec.count} seans kaydı`;
-
-  const chrono = [...rec.hist].reverse();
-  const points = chrono.map((h) => ({
-    date: h.date,
-    val: mode === 'maxW' ? h.maxW : h.bestRM,
-  }));
+  document.getElementById('progressModalSub').textContent = `${info.muscle} · ${info.equipment} · ${rec.count} seans`;
 
   const body = document.getElementById('progressModalBody');
-  body.innerHTML = `
-    <div class="pr-strip">
-      <div class="pr-tile">
-        <div class="pr-tile-val">${rec.bestRM ? `${rec.bestRM} kg` : '—'}</div>
-        <div class="pr-tile-lbl">En İyi 1RM</div>
-      </div>
-      <div class="pr-tile">
-        <div class="pr-tile-val">${rec.maxW ? `${rec.maxW} kg` : '—'}</div>
-        <div class="pr-tile-lbl">Maks Ağırlık</div>
-      </div>
-      <div class="pr-tile">
-        <div class="pr-tile-val">${rec.bestSet ? `${rec.bestSet.weight}×${rec.bestSet.reps}` : '—'}</div>
-        <div class="pr-tile-lbl">En İyi Set</div>
-      </div>
+  const tabBar = `
+    <div class="segmented" style="grid-template-columns:1fr 1fr; margin-bottom:6px;">
+      <button class="seg-btn ${activeTab === 'form' ? 'active' : ''}" type="button" data-prog-tab="form">Form & Kaslar</button>
+      <button class="seg-btn ${activeTab === 'stats' ? 'active' : ''}" type="button" data-prog-tab="stats">Gelişim</button>
     </div>
-
-    <div class="chart-box">
-      <div class="row-between">
-        <span style="font-size:13px; font-weight:700;">Gelişim</span>
-        <div class="chart-mode-bar">
-          <button class="chart-mode-btn ${mode === '1rm' ? 'active' : ''}" type="button" data-chart-mode="1rm">1RM</button>
-          <button class="chart-mode-btn ${mode === 'maxW' ? 'active' : ''}" type="button" data-chart-mode="maxW">Maks KG</button>
-        </div>
-      </div>
-      ${buildProgressChartSVG(points, ' kg')}
-    </div>
-
-    <div class="section-title" style="margin:6px 2px 2px;">Son Seanslar</div>
-    ${rec.hist.length === 0 ? '<div class="caption" style="padding:8px 2px;">Bu hareket için henüz geçmiş kayıt yok.</div>' : rec.hist.slice(0, 15).map((h) => `
-      <div class="session-ex-card">
-        <div class="session-ex-top">
-          <span class="session-ex-name" style="font-size:13.5px;">${fmtShortDate(h.date)}</span>
-          <span class="session-ex-rm">1RM ${h.bestRM}</span>
-        </div>
-        <div class="caption mono" style="color:var(--text-2);">${h.sets.map((s) => `${s.weight}×${s.reps}`).join('  ·  ')}</div>
-      </div>
-    `).join('')}
   `;
 
-  body.querySelectorAll('[data-chart-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => openExerciseProgressModal(exerciseName, btn.dataset.chartMode));
+  if (activeTab === 'form') {
+    const img0 = info.imgId ? `${FREE_EX_IMG_BASE}/${info.imgId}/0.jpg` : '';
+    const img1 = info.imgId ? `${FREE_EX_IMG_BASE}/${info.imgId}/1.jpg` : '';
+    const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(exerciseName + ' proper form')}`;
+    const cues = info.cues || [];
+
+    body.innerHTML = `
+      ${tabBar}
+      ${img0 ? `
+        <div class="motion-card" id="motionStage" title="Duraklat / Oynat">
+          <img class="motion-img active" id="motionFrame0" src="${img0}" alt="${esc(exerciseName)} başlangıç" loading="eager" />
+          <img class="motion-img" id="motionFrame1" src="${img1}" alt="${esc(exerciseName)} tepe" loading="eager" />
+          <div class="motion-vignette"></div>
+          <div class="motion-hud">
+            <span class="motion-phase" id="motionPhase">Başlangıç</span>
+            <div class="motion-dots">
+              <span class="motion-dot active" id="motionDot0"></span>
+              <span class="motion-dot" id="motionDot1"></span>
+            </div>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="chart-box">
+        <div class="row-between" style="margin-bottom:4px;">
+          <span style="font-size:13px; font-weight:700;">Çalışan Kaslar</span>
+          <a href="${ytUrl}" target="_blank" rel="noopener noreferrer" class="caption" style="color:var(--blue); text-decoration:none; font-weight:600;">Form Videosu ↗</a>
+        </div>
+        ${renderMuscleMapSVG(info.primary || [], info.secondary || [])}
+      </div>
+
+      ${cues.length ? `
+        <div class="chart-box">
+          <div style="font-size:13px; font-weight:700; margin-bottom:10px;">Doğru Form İpuçları</div>
+          <ul class="cue-list">
+            ${cues.map((c, idx) => `
+              <li class="cue-item"><span class="cue-num">${idx + 1}</span><span>${esc(c)}</span></li>
+            `).join('')}
+          </ul>
+        </div>
+      ` : ''}
+    `;
+
+    // 2-frame smooth motion cross-fade
+    if (img0) {
+      let frame = 0;
+      let paused = false;
+      const f0 = body.querySelector('#motionFrame0');
+      const f1 = body.querySelector('#motionFrame1');
+      const d0 = body.querySelector('#motionDot0');
+      const d1 = body.querySelector('#motionDot1');
+      const phaseEl = body.querySelector('#motionPhase');
+      const stage = body.querySelector('#motionStage');
+
+      const updateFrame = () => {
+        f0?.classList.toggle('active', frame === 0);
+        f1?.classList.toggle('active', frame === 1);
+        d0?.classList.toggle('active', frame === 0);
+        d1?.classList.toggle('active', frame === 1);
+        if (phaseEl) phaseEl.textContent = paused ? 'Duraklatıldı' : (frame === 0 ? 'Başlangıç' : 'Tepe / Sıkıştırma');
+      };
+
+      f0?.addEventListener('error', () => stage?.classList.add('hidden'));
+      stage?.addEventListener('click', () => {
+        paused = !paused;
+        triggerHaptic('light');
+        updateFrame();
+      });
+
+      state.motionInterval = setInterval(() => {
+        if (paused) return;
+        frame = frame === 0 ? 1 : 0;
+        updateFrame();
+      }, 1400);
+    }
+  } else {
+    const chrono = [...rec.hist].reverse();
+    const points = chrono.map((h) => ({
+      date: h.date,
+      val: chartMode === 'maxW' ? h.maxW : h.bestRM,
+    }));
+
+    body.innerHTML = `
+      ${tabBar}
+      <div class="pr-strip">
+        <div class="pr-tile">
+          <div class="pr-tile-val">${rec.bestRM ? `${rec.bestRM} kg` : '—'}</div>
+          <div class="pr-tile-lbl">En İyi 1RM</div>
+        </div>
+        <div class="pr-tile">
+          <div class="pr-tile-val">${rec.maxW ? `${rec.maxW} kg` : '—'}</div>
+          <div class="pr-tile-lbl">Maks Ağırlık</div>
+        </div>
+        <div class="pr-tile">
+          <div class="pr-tile-val">${rec.bestSet ? `${rec.bestSet.weight}×${rec.bestSet.reps}` : '—'}</div>
+          <div class="pr-tile-lbl">En İyi Set</div>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="row-between">
+          <span style="font-size:13px; font-weight:700;">Gelişim</span>
+          <div class="chart-mode-bar">
+            <button class="chart-mode-btn ${chartMode === '1rm' ? 'active' : ''}" type="button" data-chart-mode="1rm">1RM</button>
+            <button class="chart-mode-btn ${chartMode === 'maxW' ? 'active' : ''}" type="button" data-chart-mode="maxW">Maks KG</button>
+          </div>
+        </div>
+        ${buildProgressChartSVG(points, ' kg')}
+      </div>
+
+      <div class="section-title" style="margin:6px 2px 2px;">Son Seanslar</div>
+      ${rec.hist.length === 0 ? '<div class="caption" style="padding:8px 2px;">Bu hareket için henüz geçmiş kayıt yok.</div>' : rec.hist.slice(0, 15).map((h) => `
+        <div class="session-ex-card">
+          <div class="session-ex-top">
+            <span class="session-ex-name" style="font-size:13.5px;">${fmtShortDate(h.date)}</span>
+            <span class="session-ex-rm">1RM ${h.bestRM}</span>
+          </div>
+          <div class="caption mono" style="color:var(--text-2);">${h.sets.map((s) => `${s.weight}×${s.reps}`).join('  ·  ')}</div>
+        </div>
+      `).join('')}
+    `;
+
+    body.querySelectorAll('[data-chart-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        triggerHaptic('light');
+        openExerciseProgressModal(exerciseName, 'stats', btn.dataset.chartMode);
+      });
+    });
+  }
+
+  body.querySelectorAll('[data-prog-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      openExerciseProgressModal(exerciseName, btn.dataset.progTab, chartMode);
+    });
   });
 
   document.getElementById('progressModal').classList.remove('hidden');
 }
 
 function openWorkoutSummaryModal(workout, prsHit = []) {
+  playFinishFanfare();
+  triggerHaptic('success');
+  if (prsHit.length) triggerPRBurst();
+
   const setsCount = calcSets(workout);
   const vol = calcVolume(workout);
   document.getElementById('summaryModalTitle').textContent = 'Antrenman Tamamlandı';
   document.getElementById('summaryModalSub').textContent = `${workout.name} · ${fmtShortDate(workout.date)}`;
 
-  // Kas grubu dağılımı
+  const zoneCounts = computeMuscleZoneCounts([workout]);
+
   const muscleCounts = new Map();
   for (const ex of workout.exercises || []) {
     const m = getExerciseInfo(ex.name).muscle || 'Diğer';
@@ -921,6 +1134,11 @@ function openWorkoutSummaryModal(workout, prsHit = []) {
         `).join('')}
       </div>
     ` : ''}
+
+    <div class="chart-box">
+      <div style="font-size:13px; font-weight:700; margin-bottom:6px;">Çalışan Kas Haritası</div>
+      ${renderMuscleHeatmapSVG(zoneCounts)}
+    </div>
 
     ${muscles.length ? `
       <div class="chart-box">
@@ -1339,7 +1557,15 @@ function renderWorkoutTab() {
       s.done = !s.done;
       if (s.done) {
         s.pr = !s.warmup ? detectSetPR(ex.name, s.weight, s.reps) : '';
-        if (s.pr) showToast(`Yeni ${s.pr} · ${ex.name}`);
+        if (s.pr) {
+          playPRChime();
+          triggerHaptic('success');
+          triggerPRBurst();
+          showToast(`Yeni ${s.pr} · ${ex.name}`);
+        } else {
+          playTapPop();
+          triggerHaptic('light');
+        }
         startRestTimer(undefined, ex.name || '');
         // Tüm setler bittiyse hareketi otomatik katla
         if (ex.sets.length > 0 && ex.sets.every((x) => x.done)) {
@@ -1348,6 +1574,7 @@ function renderWorkoutTab() {
       } else {
         s.pr = '';
         ex.collapsed = false;
+        triggerHaptic('light');
       }
       persistActive();
       renderWorkoutTab();
@@ -1361,6 +1588,7 @@ function renderWorkoutTab() {
       const prev = sets[sets.length - 1] || { weight: '', reps: 10 };
       sets.push({ weight: prev.weight, reps: prev.reps, warmup: false, done: false });
       state.active.exercises[ei].collapsed = false;
+      triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
     });
@@ -1371,6 +1599,7 @@ function renderWorkoutTab() {
       const ei = Number(btn.dataset.delSet);
       if (state.active.exercises[ei].sets.length > 1) {
         state.active.exercises[ei].sets.pop();
+        triggerHaptic('light');
         persistActive();
         renderWorkoutTab();
       }
@@ -1380,6 +1609,7 @@ function renderWorkoutTab() {
   el.querySelectorAll('[data-remove-ex]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.active.exercises.splice(Number(btn.dataset.removeEx), 1);
+      triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
     });
@@ -1479,6 +1709,12 @@ function renderHistoryTab() {
   const monthCount = all.filter((w) => (w.date || '').startsWith(thisMonth)).length;
   const bars = buildMonthlyBars(all);
 
+  // Son 7 gün kas ısı haritası
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 7);
+  const recent7d = all.filter((w) => new Date(w.date) >= cutoff);
+  const weekZones = computeMuscleZoneCounts(recent7d);
+
   const q = state.historyQuery.trim().toLowerCase();
   const filtered = q
     ? all.filter((w) =>
@@ -1506,21 +1742,28 @@ function renderHistoryTab() {
       </div>
     </div>
 
-    ${bars.length > 1 ? `
+    ${bars.length > 0 ? `
       <div class="surface">
         <div class="row-between">
-          <span style="font-size:14px; font-weight:700;">Aylık Sıklık</span>
-          <span class="caption">Son ${bars.length} ay</span>
+          <span style="font-size:14px; font-weight:700;">${state.historyChartMode === 'muscles' ? 'Haftalık Kaslar' : 'Aylık Sıklık'}</span>
+          <div class="chart-mode-bar">
+            <button class="chart-mode-btn ${state.historyChartMode === 'monthly' ? 'active' : ''}" type="button" data-hist-mode="monthly">Aylık</button>
+            <button class="chart-mode-btn ${state.historyChartMode === 'muscles' ? 'active' : ''}" type="button" data-hist-mode="muscles">Kaslar (7g)</button>
+          </div>
         </div>
-        <div class="bar-chart">
-          ${bars.map((b) => `
-            <div class="bar-col ${b.latest ? 'latest' : ''}">
-              <span class="bar-val">${b.count}</span>
-              <div class="bar-stem" style="height:${b.px}px;"></div>
-              <span class="bar-lbl">${b.label}</span>
-            </div>
-          `).join('')}
-        </div>
+        ${state.historyChartMode === 'muscles' ? `
+          <div style="margin-top:8px;">${renderMuscleHeatmapSVG(weekZones)}</div>
+        ` : `
+          <div class="bar-chart">
+            ${bars.map((b) => `
+              <div class="bar-col ${b.latest ? 'latest' : ''}">
+                <span class="bar-val">${b.count}</span>
+                <div class="bar-stem" style="height:${b.px}px;"></div>
+                <span class="bar-lbl">${b.label}</span>
+              </div>
+            `).join('')}
+          </div>
+        `}
       </div>
     ` : ''}
 
@@ -1555,6 +1798,14 @@ function renderHistoryTab() {
       inp.focus();
       inp.setSelectionRange(pos, pos);
     }
+  });
+
+  el.querySelectorAll('[data-hist-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.historyChartMode = btn.dataset.histMode;
+      triggerHaptic('light');
+      renderHistoryTab();
+    });
   });
 
   el.querySelectorAll('[data-open-session]').forEach((row) => {
@@ -1778,10 +2029,17 @@ function renderSettingsTab() {
       </div>
       <div class="inset-row static">
         <div>
-          <div class="row-title">Ses & Titreşim</div>
-          <div class="row-sub">Süre dolduğunda uyarı verir</div>
+          <div class="row-title">Ses Efektleri</div>
+          <div class="row-sub">Set onayı, PR ve dinlenme uyarıları</div>
         </div>
         <label class="switch"><input type="checkbox" id="swSound" ${state.config.sound ? 'checked' : ''} /><span class="slider"></span></label>
+      </div>
+      <div class="inset-row static">
+        <div>
+          <div class="row-title">Dokunsal Geri Bildirim</div>
+          <div class="row-sub">Hafif titreşim (iOS & Android)</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="swHaptic" ${state.config.haptic ? 'checked' : ''} /><span class="slider"></span></label>
       </div>
       <button class="inset-row" id="btnToggleNtfyForm" type="button">
         <div>
@@ -1840,13 +2098,14 @@ function renderSettingsTab() {
         <span class="row-right">${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v8</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v9</div>
   `;
 
   el.querySelectorAll('[data-rest-sec]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.config.restSec = Number(btn.dataset.restSec);
       saveJSON(STORAGE_KEYS.CONFIG, state.config);
+      triggerHaptic('light');
       renderSettingsTab();
     });
   });
@@ -1859,6 +2118,13 @@ function renderSettingsTab() {
   el.querySelector('#swSound')?.addEventListener('change', (e) => {
     state.config.sound = e.target.checked;
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    if (e.target.checked) playTapPop();
+  });
+
+  el.querySelector('#swHaptic')?.addEventListener('change', (e) => {
+    state.config.haptic = e.target.checked;
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    if (e.target.checked) triggerHaptic('light');
   });
 
   el.querySelector('#btnToggleNtfyForm')?.addEventListener('click', () => {
@@ -1945,7 +2211,56 @@ function openExerciseModal() {
 }
 
 function closeModal(id) {
-  document.getElementById(id).classList.add('hidden');
+  if (id === 'progressModal') stopMotionLoop();
+  const modal = document.getElementById(id);
+  const sheet = modal?.querySelector('.modal-sheet');
+  if (sheet) {
+    sheet.classList.remove('dragging');
+    sheet.style.transform = '';
+  }
+  modal?.classList.add('hidden');
+}
+
+function initSwipeToDismiss() {
+  document.querySelectorAll('.modal').forEach((modal) => {
+    const sheet = modal.querySelector('.modal-sheet');
+    const handle = modal.querySelector('.sheet-handle');
+    const header = modal.querySelector('.modal-header');
+    if (!sheet) return;
+    let startY = 0;
+    let deltaY = 0;
+    let dragging = false;
+
+    const onStart = (e) => {
+      if (e.touches.length !== 1) return;
+      startY = e.touches[0].clientY;
+      deltaY = 0;
+      dragging = true;
+      sheet.classList.add('dragging');
+    };
+    const onMove = (e) => {
+      if (!dragging) return;
+      deltaY = Math.max(0, e.touches[0].clientY - startY);
+      sheet.style.transform = `translateY(${deltaY}px)`;
+    };
+    const onEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      sheet.classList.remove('dragging');
+      if (deltaY > 95) {
+        triggerHaptic('light');
+        closeModal(modal.id);
+      } else {
+        sheet.style.transform = '';
+      }
+    };
+
+    [handle, header].filter(Boolean).forEach((el) => {
+      el.addEventListener('touchstart', onStart, { passive: true });
+      el.addEventListener('touchmove', onMove, { passive: true });
+      el.addEventListener('touchend', onEnd, { passive: true });
+    });
+  });
 }
 
 function renderExerciseModalList() {
@@ -1983,7 +2298,10 @@ function renderExerciseModalList() {
   `).join('') || '<div class="caption" style="padding:12px;">Hareket bulunamadı.</div>';
 
   listEl.querySelectorAll('[data-pick-ex]').forEach((btn) => {
-    btn.addEventListener('click', () => addExerciseToActive(btn.dataset.pickEx));
+    btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      addExerciseToActive(btn.dataset.pickEx);
+    });
   });
 }
 
@@ -2006,16 +2324,29 @@ function renderAll() {
 
 async function init() {
   document.querySelectorAll('.nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      switchTab(btn.dataset.tab);
+    });
   });
 
-  document.getElementById('restMinus').addEventListener('click', () => adjustRestTimer(-15));
-  document.getElementById('restPlus').addEventListener('click', () => adjustRestTimer(15));
-  document.getElementById('restSkip').addEventListener('click', stopRestTimer);
+  document.getElementById('restMinus').addEventListener('click', () => {
+    triggerHaptic('light');
+    adjustRestTimer(-15);
+  });
+  document.getElementById('restPlus').addEventListener('click', () => {
+    triggerHaptic('light');
+    adjustRestTimer(15);
+  });
+  document.getElementById('restSkip').addEventListener('click', () => {
+    triggerHaptic('light');
+    stopRestTimer();
+  });
 
   document.querySelectorAll('[data-close-modal]').forEach((el) => {
     el.addEventListener('click', () => closeModal(el.dataset.closeModal));
   });
+  initSwipeToDismiss();
   document.getElementById('exerciseSearch').addEventListener('input', renderExerciseModalList);
 
   document.addEventListener('visibilitychange', () => {

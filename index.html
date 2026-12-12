@@ -36,8 +36,14 @@
       <div class="rest-bar-track"><div id="restProgress" class="rest-bar-fill"></div></div>
       <div class="rest-bar-inner">
         <div class="rest-bar-left">
-          <span class="rest-label">Dinlenme</span>
-          <span id="restClock" class="rest-clock">01:30</span>
+          <svg class="rest-ring" viewBox="0 0 32 32" aria-hidden="true">
+            <circle class="rest-ring-bg" cx="16" cy="16" r="13"/>
+            <circle id="restRingCircle" class="rest-ring-fg" cx="16" cy="16" r="13"/>
+          </svg>
+          <div>
+            <div class="rest-label">Dinlenme</div>
+            <div id="restClock" class="rest-clock">01:30</div>
+          </div>
         </div>
         <div class="rest-bar-actions">
           <button id="restMinus" class="rest-chip" type="button">−15s</button>
@@ -46,6 +52,9 @@
         </div>
       </div>
     </div>
+
+    <!-- iOS 17.4+ Native Taptic Engine Haptic Bridge -->
+    <label class="sr-only" aria-hidden="true" tabindex="-1"><input id="iosHaptic" type="checkbox" switch tabindex="-1" /></label>
 
     <!-- Main Scrollable Content -->
     <main class="main-content">
