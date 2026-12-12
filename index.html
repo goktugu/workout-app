@@ -128,6 +128,42 @@
     </div>
   </div>
 
+  <!-- Exercise Progress Chart Bottom Sheet -->
+  <div id="progressModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="progressModalTitle">
+    <div class="modal-backdrop" data-close-modal="progressModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h2 id="progressModalTitle">Hareket</h2>
+          <div id="progressModalSub" class="caption"></div>
+        </div>
+        <button class="close-btn" type="button" data-close-modal="progressModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="progressModalBody" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- Post-Workout Summary Bottom Sheet -->
+  <div id="summaryModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="summaryModalTitle">
+    <div class="modal-backdrop" data-close-modal="summaryModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h2 id="summaryModalTitle">Antrenman Tamamlandı</h2>
+          <div id="summaryModalSub" class="caption"></div>
+        </div>
+        <button class="close-btn" type="button" data-close-modal="summaryModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="summaryModalBody" class="modal-list"></div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 

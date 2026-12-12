@@ -698,20 +698,290 @@ function persistActive() {
   saveJSON(STORAGE_KEYS.ACTIVE, state.active);
 }
 
+function getExerciseHistory(exerciseName) {
+  const rows = [];
+  for (const w of state.workouts || []) {
+    const found = (w.exercises || []).find((e) => e.name === exerciseName);
+    if (!found || !found.sets?.length) continue;
+    const working = found.sets.filter((s) => !s.warmup && s.done !== false && Number(s.reps) > 0);
+    if (!working.length) continue;
+    let bestRM = 0;
+    let maxW = 0;
+    let bestVol = 0;
+    let bestSet = working[0];
+    for (const s of working) {
+      const wVal = Number(s.weight) || 0;
+      const rVal = Number(s.reps) || 0;
+      const rm = est1RM(wVal, rVal);
+      const vol = wVal * rVal;
+      if (rm > bestRM) {
+        bestRM = rm;
+        bestSet = s;
+      }
+      if (wVal > maxW) maxW = wVal;
+      if (vol > bestVol) bestVol = vol;
+    }
+    rows.push({
+      id: w.id,
+      date: w.date,
+      bestRM,
+      maxW,
+      bestVol,
+      bestSet,
+      sets: working,
+    });
+  }
+  return rows; // newest first
+}
+
+function getExerciseRecords(exerciseName) {
+  const hist = getExerciseHistory(exerciseName);
+  let bestRM = 0;
+  let maxW = 0;
+  let bestVol = 0;
+  let bestSet = null;
+  for (const h of hist) {
+    if (h.bestRM > bestRM) {
+      bestRM = h.bestRM;
+      bestSet = h.bestSet;
+    }
+    if (h.maxW > maxW) maxW = h.maxW;
+    if (h.bestVol > bestVol) bestVol = h.bestVol;
+  }
+  return { count: hist.length, bestRM, maxW, bestVol, bestSet, hist };
+}
+
+function detectSetPR(exerciseName, weight, reps) {
+  const wVal = Number(weight) || 0;
+  const rVal = Number(reps) || 0;
+  if (wVal <= 0 || rVal <= 0) return '';
+  const rec = getExerciseRecords(exerciseName);
+  if (rec.count === 0) return '';
+  const rm = est1RM(wVal, rVal);
+  const vol = wVal * rVal;
+  if (rm > rec.bestRM + 0.05) return '1RM PR';
+  if (vol > rec.bestVol) return 'Hacim PR';
+  return '';
+}
+
+function buildProgressChartSVG(points, unit) {
+  if (points.length < 2) {
+    return '<div class="caption" style="padding:18px 0; text-align:center;">Grafik için en az 2 seans gerekli.</div>';
+  }
+  const vals = points.map((p) => p.val);
+  const rawMin = Math.min(...vals);
+  const rawMax = Math.max(...vals);
+  const pad = Math.max(2, (rawMax - rawMin) * 0.18);
+  const min = Math.max(0, rawMin - pad);
+  const max = rawMax + pad;
+  const range = Math.max(1, max - min);
+
+  const W = 320;
+  const H = 128;
+  const padL = 8;
+  const padR = 8;
+  const padT = 14;
+  const padB = 18;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const coords = points.map((p, i) => [
+    padL + (i / (points.length - 1)) * plotW,
+    padT + plotH - ((p.val - min) / range) * plotH,
+  ]);
+  const linePts = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const areaPts = `${coords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} ${linePts} ${coords[coords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)}`;
+  const [lx, ly] = coords[coords.length - 1];
+  const firstDate = fmtShortDate(points[0].date);
+  const lastDate = fmtShortDate(points[points.length - 1].date);
+
+  return `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:132px; display:block; margin-top:8px;">
+      <defs>
+        <linearGradient id="progFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0a84ff" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#0a84ff" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+      <line x1="${padL}" y1="${padT + plotH / 2}" x2="${W - padR}" y2="${padT + plotH / 2}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+      <polygon points="${areaPts}" fill="url(#progFill)" />
+      <polyline fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
+      ${coords.length <= 24 ? coords.map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#f5f5f7" opacity="0.7" />`).join('') : ''}
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" fill="#0a84ff" stroke="#f5f5f7" stroke-width="1.5" />
+    </svg>
+    <div class="row-between caption mono" style="margin-top:2px; font-size:10.5px; color:var(--text-3); white-space:nowrap;">
+      <span>${esc(firstDate)} · min ${rawMin}</span>
+      <span>${esc(lastDate)} · maks ${rawMax}${unit}</span>
+    </div>
+  `;
+}
+
+function openExerciseProgressModal(exerciseName, mode = '1rm') {
+  const info = getExerciseInfo(exerciseName);
+  const rec = getExerciseRecords(exerciseName);
+  document.getElementById('progressModalTitle').textContent = exerciseName;
+  document.getElementById('progressModalSub').textContent = `${info.muscle} · ${rec.count} seans kaydı`;
+
+  const chrono = [...rec.hist].reverse();
+  const points = chrono.map((h) => ({
+    date: h.date,
+    val: mode === 'maxW' ? h.maxW : h.bestRM,
+  }));
+
+  const body = document.getElementById('progressModalBody');
+  body.innerHTML = `
+    <div class="pr-strip">
+      <div class="pr-tile">
+        <div class="pr-tile-val">${rec.bestRM ? `${rec.bestRM} kg` : '—'}</div>
+        <div class="pr-tile-lbl">En İyi 1RM</div>
+      </div>
+      <div class="pr-tile">
+        <div class="pr-tile-val">${rec.maxW ? `${rec.maxW} kg` : '—'}</div>
+        <div class="pr-tile-lbl">Maks Ağırlık</div>
+      </div>
+      <div class="pr-tile">
+        <div class="pr-tile-val">${rec.bestSet ? `${rec.bestSet.weight}×${rec.bestSet.reps}` : '—'}</div>
+        <div class="pr-tile-lbl">En İyi Set</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="row-between">
+        <span style="font-size:13px; font-weight:700;">Gelişim</span>
+        <div class="chart-mode-bar">
+          <button class="chart-mode-btn ${mode === '1rm' ? 'active' : ''}" type="button" data-chart-mode="1rm">1RM</button>
+          <button class="chart-mode-btn ${mode === 'maxW' ? 'active' : ''}" type="button" data-chart-mode="maxW">Maks KG</button>
+        </div>
+      </div>
+      ${buildProgressChartSVG(points, ' kg')}
+    </div>
+
+    <div class="section-title" style="margin:6px 2px 2px;">Son Seanslar</div>
+    ${rec.hist.length === 0 ? '<div class="caption" style="padding:8px 2px;">Bu hareket için henüz geçmiş kayıt yok.</div>' : rec.hist.slice(0, 15).map((h) => `
+      <div class="session-ex-card">
+        <div class="session-ex-top">
+          <span class="session-ex-name" style="font-size:13.5px;">${fmtShortDate(h.date)}</span>
+          <span class="session-ex-rm">1RM ${h.bestRM}</span>
+        </div>
+        <div class="caption mono" style="color:var(--text-2);">${h.sets.map((s) => `${s.weight}×${s.reps}`).join('  ·  ')}</div>
+      </div>
+    `).join('')}
+  `;
+
+  body.querySelectorAll('[data-chart-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => openExerciseProgressModal(exerciseName, btn.dataset.chartMode));
+  });
+
+  document.getElementById('progressModal').classList.remove('hidden');
+}
+
+function openWorkoutSummaryModal(workout, prsHit = []) {
+  const setsCount = calcSets(workout);
+  const vol = calcVolume(workout);
+  document.getElementById('summaryModalTitle').textContent = 'Antrenman Tamamlandı';
+  document.getElementById('summaryModalSub').textContent = `${workout.name} · ${fmtShortDate(workout.date)}`;
+
+  // Kas grubu dağılımı
+  const muscleCounts = new Map();
+  for (const ex of workout.exercises || []) {
+    const m = getExerciseInfo(ex.name).muscle || 'Diğer';
+    const wSets = (ex.sets || []).filter((s) => !s.warmup).length;
+    if (wSets > 0) muscleCounts.set(m, (muscleCounts.get(m) || 0) + wSets);
+  }
+  const muscles = Array.from(muscleCounts.entries()).sort((a, b) => b[1] - a[1]);
+  const maxMuscle = Math.max(1, ...muscles.map((x) => x[1]));
+
+  const body = document.getElementById('summaryModalBody');
+  body.innerHTML = `
+    <div class="pr-strip">
+      <div class="pr-tile">
+        <div class="pr-tile-val">${workout.durationMin} dk</div>
+        <div class="pr-tile-lbl">Süre</div>
+      </div>
+      <div class="pr-tile">
+        <div class="pr-tile-val">${vol.toLocaleString('tr-TR')}</div>
+        <div class="pr-tile-lbl">Hacim (kg)</div>
+      </div>
+      <div class="pr-tile">
+        <div class="pr-tile-val">${setsCount}</div>
+        <div class="pr-tile-lbl">Çalışma Seti</div>
+      </div>
+    </div>
+
+    ${prsHit.length ? `
+      <div class="summary-pr-box">
+        <div style="font-size:13px; font-weight:700; color:var(--amber); margin-bottom:6px;">${prsHit.length} Yeni Rekor (PR)</div>
+        ${prsHit.map((p) => `
+          <div class="row-between" style="padding:3px 0; font-size:13px;">
+            <span style="font-weight:600;">${esc(p.exercise)}</span>
+            <span class="mono" style="color:var(--amber); font-size:12px;">${p.weight}×${p.reps} · ${esc(p.type)}</span>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+
+    ${muscles.length ? `
+      <div class="chart-box">
+        <div style="font-size:13px; font-weight:700; margin-bottom:8px;">Bölge Dağılımı</div>
+        ${muscles.map(([m, cnt]) => `
+          <div class="muscle-bar-row">
+            <div class="row-between" style="font-size:12.5px;">
+              <span>${esc(m)}</span>
+              <span class="mono caption">${cnt} set</span>
+            </div>
+            <div class="thin-track"><div class="thin-fill" style="width:${Math.round((cnt / maxMuscle) * 100)}%;"></div></div>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+
+    <div class="grid-2" style="margin-top:4px;">
+      <button id="btnSummaryCopy" class="btn btn-tinted" type="button">Özeti Kopyala</button>
+      <button id="btnSummaryDone" class="btn btn-primary" type="button">Tamam</button>
+    </div>
+  `;
+
+  body.querySelector('#btnSummaryCopy')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(workoutToText(workout));
+      showToast('Kopyalandı');
+    } catch {
+      showToast('Kopyalanamadı');
+    }
+  });
+  body.querySelector('#btnSummaryDone')?.addEventListener('click', () => closeModal('summaryModal'));
+
+  document.getElementById('summaryModal').classList.remove('hidden');
+}
+
 async function finishActiveWorkout() {
   if (!state.active) return;
+
+  const prsHit = [];
   const completedExercises = state.active.exercises
-    .map((ex) => ({
-      name: ex.name,
-      sets: ex.sets
+    .map((ex) => {
+      const doneSets = ex.sets
         .filter((s) => s.done && Number(s.reps) > 0)
-        .map((s) => ({
-          weight: Number(s.weight) || 0,
-          reps: Number(s.reps) || 0,
-          warmup: Boolean(s.warmup),
-          done: true,
-        })),
-    }))
+        .map((s) => {
+          const wVal = Number(s.weight) || 0;
+          const rVal = Number(s.reps) || 0;
+          if (!s.warmup) {
+            const prType = s.pr || detectSetPR(ex.name, wVal, rVal);
+            if (prType && !prsHit.some((p) => p.exercise === ex.name)) {
+              prsHit.push({ exercise: ex.name, weight: wVal, reps: rVal, type: prType });
+            }
+          }
+          return {
+            weight: wVal,
+            reps: rVal,
+            warmup: Boolean(s.warmup),
+            done: true,
+          };
+        });
+      return { name: ex.name, sets: doneSets };
+    })
     .filter((ex) => ex.sets.length > 0);
 
   if (completedExercises.length === 0) {
@@ -757,11 +1027,10 @@ async function finishActiveWorkout() {
 
   switchTab('history');
   refreshSyncIndicator();
+  openWorkoutSummaryModal(newWorkout, prsHit);
 
   if (hasGitHubConfig()) {
-    await pushPendingToGitHub(false);
-  } else {
-    showToast('Antrenman kaydedildi');
+    await pushPendingToGitHub(true);
   }
 }
 
@@ -784,6 +1053,7 @@ function addExerciseToActive(exerciseName) {
   state.active.exercises.push({
     name: exerciseName,
     targetReps: '10-12',
+    collapsed: false,
     sets: [
       { weight: baseW, reps: baseR, warmup: false, done: false },
       { weight: baseW, reps: baseR, warmup: false, done: false },
@@ -872,7 +1142,7 @@ function renderWorkoutTab() {
     return;
   }
 
-  // Active workout (Hevy / Strong layout)
+  // Active workout (Hevy / Strong layout + Auto-Collapse + Live PR)
   const elapsed = (Date.now() - state.active.startedAt) / 1000;
   const doneSets = calcSets(state.active);
   const doneVol = calcVolume(state.active);
@@ -896,6 +1166,23 @@ function renderWorkoutTab() {
     </div>
 
     ${state.active.exercises.map((ex, exIdx) => {
+      const workDone = ex.sets.filter((s) => s.done && !s.warmup);
+      const hasPR = ex.sets.some((s) => s.done && s.pr);
+
+      if (ex.collapsed) {
+        const topW = workDone.reduce((m, s) => Math.max(m, Number(s.weight) || 0), 0);
+        return `
+          <button class="ex-collapsed" type="button" data-toggle-collapse="${exIdx}">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+              <span class="ex-done-dot">${SVG_CHECK}</span>
+              <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(ex.name)}</span>
+              ${hasPR ? '<span class="pr-pill" style="margin-left:0; flex-shrink:0;">PR</span>' : ''}
+            </div>
+            <span class="row-right mono" style="font-size:12.5px;">${workDone.length} set${topW ? ` · ${topW} kg` : ''} ${SVG_CHEV}</span>
+          </button>
+        `;
+      }
+
       const info = getExerciseInfo(ex.name);
       const last = getLastPerformance(ex.name);
       const metaBits = [];
@@ -911,7 +1198,9 @@ function renderWorkoutTab() {
         return `
           <div class="set-row ${s.done ? 'done' : ''}">
             <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}">${s.warmup ? 'W' : workNum}</button>
-            <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${prevSet ? prevSet.weight : ''}:${prevSet ? prevSet.reps : ''}">${esc(prevTxt)}</button>
+            <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${prevSet ? prevSet.weight : ''}:${prevSet ? prevSet.reps : ''}">
+              ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
+            </button>
             <input class="set-input" type="number" inputmode="decimal" step="0.5" placeholder="0" value="${s.weight ?? ''}" data-set-field="${exIdx}:${setIdx}:weight" />
             <input class="set-input" type="number" inputmode="numeric" step="1" placeholder="0" value="${s.reps ?? ''}" data-set-field="${exIdx}:${setIdx}:reps" />
             <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">${SVG_CHECK}</button>
@@ -922,8 +1211,10 @@ function renderWorkoutTab() {
       return `
         <div class="ex-block">
           <div class="ex-block-head">
-            <div>
-              <div class="ex-name">${esc(ex.name)}</div>
+            <div style="min-width:0;">
+              <button class="ex-name-btn" type="button" data-open-progress="${esc(ex.name)}">
+                <span class="ex-name">${esc(ex.name)}</span>
+              </button>
               ${metaBits.length ? `<div class="ex-history-line mono">${esc(metaBits.join(' · '))}</div>` : ''}
             </div>
             <button class="icon-quiet-btn" type="button" data-remove-ex="${exIdx}" aria-label="Hareketi kaldır">${SVG_X}</button>
@@ -999,6 +1290,19 @@ function renderWorkoutTab() {
     });
   });
 
+  el.querySelectorAll('[data-open-progress]').forEach((btn) => {
+    btn.addEventListener('click', () => openExerciseProgressModal(btn.dataset.openProgress));
+  });
+
+  el.querySelectorAll('[data-toggle-collapse]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ei = Number(btn.dataset.toggleCollapse);
+      state.active.exercises[ei].collapsed = !state.active.exercises[ei].collapsed;
+      persistActive();
+      renderWorkoutTab();
+    });
+  });
+
   el.querySelectorAll('[data-copy-prev]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [ei, si, w, r] = btn.dataset.copyPrev.split(':');
@@ -1030,10 +1334,22 @@ function renderWorkoutTab() {
   el.querySelectorAll('[data-toggle-done]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [ei, si] = btn.dataset.toggleDone.split(':').map(Number);
-      const s = state.active.exercises[ei].sets[si];
+      const ex = state.active.exercises[ei];
+      const s = ex.sets[si];
       s.done = !s.done;
+      if (s.done) {
+        s.pr = !s.warmup ? detectSetPR(ex.name, s.weight, s.reps) : '';
+        if (s.pr) showToast(`Yeni ${s.pr} · ${ex.name}`);
+        startRestTimer(undefined, ex.name || '');
+        // Tüm setler bittiyse hareketi otomatik katla
+        if (ex.sets.length > 0 && ex.sets.every((x) => x.done)) {
+          ex.collapsed = true;
+        }
+      } else {
+        s.pr = '';
+        ex.collapsed = false;
+      }
       persistActive();
-      if (s.done) startRestTimer(undefined, state.active.exercises[ei]?.name || '');
       renderWorkoutTab();
     });
   });
@@ -1044,6 +1360,7 @@ function renderWorkoutTab() {
       const sets = state.active.exercises[ei].sets;
       const prev = sets[sets.length - 1] || { weight: '', reps: 10 };
       sets.push({ weight: prev.weight, reps: prev.reps, warmup: false, done: false });
+      state.active.exercises[ei].collapsed = false;
       persistActive();
       renderWorkoutTab();
     });
@@ -1116,7 +1433,9 @@ function openSessionModal(workoutId) {
       return `
         <div class="session-ex-card">
           <div class="session-ex-top">
-            <span class="session-ex-name">${esc(ex.name)}</span>
+            <button class="ex-name-btn" type="button" data-open-progress="${esc(ex.name)}">
+              <span class="session-ex-name" style="color:var(--blue);">${esc(ex.name)}</span>
+            </button>
             ${rm ? `<span class="session-ex-rm">1RM ${rm}</span>` : ''}
           </div>
           ${(ex.sets || []).map((s) => {
@@ -1135,6 +1454,10 @@ function openSessionModal(workoutId) {
     ${w.notes ? `<div class="caption" style="padding:4px 2px;">${esc(w.notes)}</div>` : ''}
     <button class="btn btn-tinted btn-block" id="btnCopySession" type="button" style="margin-top:4px;">Özeti Kopyala</button>
   `;
+
+  body.querySelectorAll('[data-open-progress]').forEach((btn) => {
+    btn.addEventListener('click', () => openExerciseProgressModal(btn.dataset.openProgress));
+  });
 
   body.querySelector('#btnCopySession')?.addEventListener('click', async () => {
     try {
@@ -1517,7 +1840,7 @@ function renderSettingsTab() {
         <span class="row-right">${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v7</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v8</div>
   `;
 
   el.querySelectorAll('[data-rest-sec]').forEach((btn) => {
