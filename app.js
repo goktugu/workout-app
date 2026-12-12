@@ -19,6 +19,7 @@ const DEFAULT_CONFIG = {
   wakeLock: true,
   sound: true,
   notify: false,
+  ntfyTopic: '',
 };
 
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -37,12 +38,13 @@ const state = {
   measurements: loadJSON(STORAGE_KEYS.MEASUREMENTS, null),
   active: loadJSON(STORAGE_KEYS.ACTIVE, null),
   pending: loadJSON(STORAGE_KEYS.PENDING, { workouts: false, measurements: false, sessions: [] }),
-  timer: loadJSON(STORAGE_KEYS.TIMER, { endAt: 0, totalSec: 90 }),
+  timer: loadJSON(STORAGE_KEYS.TIMER, { endAt: 0, totalSec: 90, ntfySeqId: '', exerciseName: '' }),
   syncStatus: 'local',
   historyQuery: '',
   historyLimit: 20,
   muscleFilter: 'Tümü',
   ghFormOpen: false,
+  ntfyFormOpen: false,
   activeCardioOpen: false,
   activeNoteOpen: false,
   restInterval: null,
@@ -455,6 +457,47 @@ async function releaseWakeLock() {
   } catch {}
 }
 
+let ntfyAdjustTimeout = null;
+
+function cleanNtfyTopic(raw = '') {
+  return raw.trim().replace(/^https?:\/\/ntfy\.sh\//i, '').replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+async function cancelNtfyPush(seqId) {
+  const topic = cleanNtfyTopic(state.config.ntfyTopic);
+  if (!topic || !seqId) return;
+  try {
+    await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}/${encodeURIComponent(seqId)}`, {
+      method: 'DELETE',
+    });
+  } catch {}
+}
+
+async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null) {
+  const topic = cleanNtfyTopic(state.config.ntfyTopic);
+  const sec = Math.round(delaySec);
+  if (!topic || sec < 10) return '';
+  const seqId = `wt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    const res = await fetch('https://ntfy.sh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic,
+        title: 'Dinlenme Bitti',
+        message: customBody || (exerciseName ? `${exerciseName} — Sıradaki sete hazırsın.` : 'Sıradaki sete hazırsın.'),
+        priority: 4,
+        delay: `${sec}s`,
+        sequence_id: seqId,
+      }),
+    });
+    if (!res.ok) return '';
+    return seqId;
+  } catch {
+    return '';
+  }
+}
+
 function getRestRemainingMs() {
   return state.timer.endAt ? state.timer.endAt - Date.now() : 0;
 }
@@ -466,28 +509,49 @@ function tickRestTimer() {
   }
   if (getRestRemainingMs() <= 0) {
     state.timer.endAt = 0;
+    state.timer.ntfySeqId = '';
     saveJSON(STORAGE_KEYS.TIMER, state.timer);
     clearInterval(state.restInterval);
     state.restInterval = null;
     releaseWakeLock();
     renderRestBanner();
     playChime();
-    fireTimerNotification();
+    if (!cleanNtfyTopic(state.config.ntfyTopic)) {
+      fireTimerNotification();
+    }
     showToast('Dinlenme bitti');
     return;
   }
   renderRestBanner();
 }
 
-function startRestTimer(seconds) {
+function startRestTimer(seconds, exerciseName = '') {
   unlockAudio();
+  clearTimeout(ntfyAdjustTimeout);
+  const prevSeq = state.timer.ntfySeqId;
+  if (prevSeq) cancelNtfyPush(prevSeq);
+
   const sec = seconds ?? (Number(state.config.restSec) || 90);
-  state.timer = { endAt: Date.now() + sec * 1000, totalSec: sec };
+  state.timer = {
+    endAt: Date.now() + sec * 1000,
+    totalSec: sec,
+    ntfySeqId: '',
+    exerciseName: exerciseName || '',
+  };
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   clearInterval(state.restInterval);
   acquireWakeLock();
   renderRestBanner();
   state.restInterval = setInterval(tickRestTimer, 250);
+
+  if (cleanNtfyTopic(state.config.ntfyTopic) && sec >= 10) {
+    scheduleNtfyPush(sec, exerciseName).then((seqId) => {
+      if (seqId && state.timer.endAt > Date.now()) {
+        state.timer.ntfySeqId = seqId;
+        saveJSON(STORAGE_KEYS.TIMER, state.timer);
+      }
+    });
+  }
 }
 
 function adjustRestTimer(deltaSec) {
@@ -497,10 +561,32 @@ function adjustRestTimer(deltaSec) {
   state.timer.totalSec = Math.max(state.timer.totalSec, Math.ceil((newEnd - Date.now()) / 1000));
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   renderRestBanner();
+
+  if (cleanNtfyTopic(state.config.ntfyTopic)) {
+    clearTimeout(ntfyAdjustTimeout);
+    ntfyAdjustTimeout = setTimeout(async () => {
+      if (state.timer.ntfySeqId) {
+        await cancelNtfyPush(state.timer.ntfySeqId);
+        state.timer.ntfySeqId = '';
+      }
+      const remSec = Math.round(getRestRemainingMs() / 1000);
+      if (remSec >= 10) {
+        const seqId = await scheduleNtfyPush(remSec, state.timer.exerciseName);
+        if (seqId && state.timer.endAt > Date.now()) {
+          state.timer.ntfySeqId = seqId;
+        }
+      }
+      saveJSON(STORAGE_KEYS.TIMER, state.timer);
+    }, 450);
+  }
 }
 
 function stopRestTimer() {
-  state.timer.endAt = 0;
+  clearTimeout(ntfyAdjustTimeout);
+  if (state.timer.ntfySeqId) {
+    cancelNtfyPush(state.timer.ntfySeqId);
+  }
+  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, ntfySeqId: '', exerciseName: '' };
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   clearInterval(state.restInterval);
   state.restInterval = null;
@@ -953,7 +1039,7 @@ function renderWorkoutTab() {
       const s = state.active.exercises[ei].sets[si];
       s.done = !s.done;
       persistActive();
-      if (s.done) startRestTimer();
+      if (s.done) startRestTimer(undefined, state.active.exercises[ei]?.name || '');
       renderWorkoutTab();
     });
   });
@@ -1380,13 +1466,28 @@ function renderSettingsTab() {
         </div>
         <label class="switch"><input type="checkbox" id="swSound" ${state.config.sound ? 'checked' : ''} /><span class="slider"></span></label>
       </div>
-      <div class="inset-row static">
+      <button class="inset-row" id="btnToggleNtfyForm" type="button">
         <div>
-          <div class="row-title">Bildirim</div>
-          <div class="row-sub">Tarayıcı bildirimi izni</div>
+          <div class="row-title">Kilit Ekranı Bildirimi (ntfy)</div>
+          <div class="row-sub">${cleanNtfyTopic(state.config.ntfyTopic) ? esc(cleanNtfyTopic(state.config.ntfyTopic)) : 'Telefon kilitliyken anlık push'}</div>
         </div>
-        <label class="switch"><input type="checkbox" id="swNotify" ${state.config.notify ? 'checked' : ''} /><span class="slider"></span></label>
-      </div>
+        <span class="row-right ${cleanNtfyTopic(state.config.ntfyTopic) ? 'positive' : 'accent'}">${state.ntfyFormOpen ? 'Kapat' : (cleanNtfyTopic(state.config.ntfyTopic) ? 'Aktif' : 'Kur')} ${SVG_CHEV}</span>
+      </button>
+      ${state.ntfyFormOpen ? `
+        <div class="inset-expand" style="border-bottom:none;">
+          <div class="field">
+            <label>ntfy Kanal Adı</label>
+            <div style="display:flex; gap:8px;">
+              <input id="cfgNtfyTopic" class="field-input mono" placeholder="wt-goktugu-..." value="${esc(state.config.ntfyTopic || '')}" autocomplete="off" />
+              <button id="btnGenNtfy" class="btn btn-tinted btn-sm" style="height:43px; flex-shrink:0;" type="button">Oluştur</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <button id="btnSaveNtfy" class="btn btn-primary btn-sm" style="height:42px;" type="button">Kaydet</button>
+            <button id="btnTestNtfy" class="btn btn-tinted btn-sm" style="height:42px;" type="button">Test (10s)</button>
+          </div>
+        </div>
+      ` : ''}
     </div>
 
     <div class="section-title">Senkronizasyon</div>
@@ -1442,19 +1543,40 @@ function renderSettingsTab() {
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
   });
 
-  el.querySelector('#swNotify')?.addEventListener('change', async (e) => {
-    if (e.target.checked && 'Notification' in window) {
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') {
-        e.target.checked = false;
-        state.config.notify = false;
-        saveJSON(STORAGE_KEYS.CONFIG, state.config);
-        showToast('Bildirim izni verilmedi');
-        return;
-      }
-    }
-    state.config.notify = e.target.checked;
+  el.querySelector('#btnToggleNtfyForm')?.addEventListener('click', () => {
+    state.ntfyFormOpen = !state.ntfyFormOpen;
+    renderSettingsTab();
+  });
+
+  el.querySelector('#btnGenNtfy')?.addEventListener('click', () => {
+    const rand = Math.random().toString(36).slice(2, 8);
+    const topic = `wt-goktugu-${rand}`;
+    el.querySelector('#cfgNtfyTopic').value = topic;
+  });
+
+  el.querySelector('#btnSaveNtfy')?.addEventListener('click', () => {
+    const topic = cleanNtfyTopic(el.querySelector('#cfgNtfyTopic').value);
+    state.config.ntfyTopic = topic;
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    state.ntfyFormOpen = false;
+    renderSettingsTab();
+    showToast(topic ? 'ntfy kanalı kaydedildi' : 'ntfy kapatıldı');
+  });
+
+  el.querySelector('#btnTestNtfy')?.addEventListener('click', async () => {
+    const topic = cleanNtfyTopic(el.querySelector('#cfgNtfyTopic').value);
+    if (!topic) {
+      showToast('Önce kanal adı gir veya Oluştur\'a bas');
+      return;
+    }
+    state.config.ntfyTopic = topic;
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    const seqId = await scheduleNtfyPush(10, '', 'Test başarılı! Kilit ekranı bildirimi çalışıyor.');
+    if (seqId) {
+      showToast('10 sn sonrası ayarlandı — ekranı kilitle!');
+    } else {
+      showToast('ntfy.sh bağlantı hatası');
+    }
   });
 
   el.querySelector('#btnToggleGhForm')?.addEventListener('click', () => {
