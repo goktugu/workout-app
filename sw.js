@@ -1,11 +1,13 @@
-const CACHE_NAME = 'workout-pwa-v4';
+const CACHE_NAME = 'workout-pwa-v5';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './icon-192.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {

@@ -489,6 +489,8 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null) 
         priority: 4,
         delay: `${sec}s`,
         sequence_id: seqId,
+        icon: 'https://goktugu.github.io/workout-app/icon-192.png',
+        click: 'https://goktugu.github.io/workout-app/',
       }),
     });
     if (!res.ok) return '';
