@@ -1,11 +1,11 @@
 {
   "name": "Workout Tracker",
   "short_name": "Workout",
-  "description": "Kişisel antrenman, dinlenme kronometresi ve GLP-1 takip uygulaması",
+  "description": "Kişisel antrenman ve vücut takip uygulaması",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0b0f14",
-  "theme_color": "#0b0f14",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "orientation": "portrait",
   "icons": [
     {

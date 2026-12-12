@@ -1,4 +1,4 @@
-// Workout PWA v2 — Modern mobil antrenman & ölçüm takibi
+// Workout PWA v3 — Bespoke OLED fitness tracker
 
 const STORAGE_KEYS = {
   CONFIG: 'wt_gh_config_v1',
@@ -24,6 +24,11 @@ const DEFAULT_CONFIG = {
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const TR_DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
+const SVG_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+const SVG_CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+const SVG_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+const SVG_SYNC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
+
 const state = {
   tab: 'workout',
   config: { ...DEFAULT_CONFIG, ...loadJSON(STORAGE_KEYS.CONFIG, {}) },
@@ -37,7 +42,6 @@ const state = {
   historyQuery: '',
   historyLimit: 20,
   muscleFilter: 'Tümü',
-  bodyFormOpen: false,
   ghFormOpen: false,
   activeCardioOpen: false,
   activeNoteOpen: false,
@@ -131,7 +135,7 @@ function fmtDuration(sec) {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-function showToast(msg, ms = 2500) {
+function showToast(msg, ms = 2400) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.remove('hidden');
@@ -208,19 +212,17 @@ async function ghWriteJSON(path, obj, message) {
   });
 }
 
-function updateSyncBadge(status, label) {
+function setSyncStatus(status) {
   state.syncStatus = status;
-  const pill = document.getElementById('syncBadge');
-  const txt = document.getElementById('syncText');
-  pill.className = `sync-pill ${status}`;
-  txt.textContent = label;
+  const btn = document.getElementById('syncBtn');
+  if (btn) btn.className = `icon-status-btn ${status}`;
 }
 
 function refreshSyncIndicator() {
   const hasPending = state.pending.workouts || state.pending.measurements || (state.pending.sessions?.length > 0);
-  if (!hasGitHubConfig()) updateSyncBadge('local', 'Yerel');
-  else if (hasPending) updateSyncBadge('pending', 'Bekleyen');
-  else updateSyncBadge('synced', 'Senkron');
+  if (!hasGitHubConfig()) setSyncStatus('local');
+  else if (hasPending) setSyncStatus('pending');
+  else setSyncStatus('synced');
 }
 
 async function pullFromGitHub(silent = false) {
@@ -228,7 +230,7 @@ async function pullFromGitHub(silent = false) {
     if (!silent) showToast('Önce Ayarlar sekmesinden GitHub bağla.');
     return false;
   }
-  updateSyncBadge('syncing', 'Senkron…');
+  setSyncStatus('syncing');
   try {
     const [catRes, woRes, measRes] = await Promise.all([
       ghReadJSON('data/catalog.json'),
@@ -252,11 +254,11 @@ async function pullFromGitHub(silent = false) {
 
     refreshSyncIndicator();
     renderAll();
-    if (!silent) showToast('Veriler güncellendi ✓');
+    if (!silent) showToast('Veriler güncellendi');
     return true;
   } catch (err) {
     console.error(err);
-    updateSyncBadge('error', 'Hata');
+    setSyncStatus('error');
     if (!silent) showToast(`Bağlantı hatası: ${err.message}`, 4000);
     return false;
   }
@@ -270,11 +272,11 @@ async function pushPendingToGitHub(silent = false) {
   const hasPending = state.pending.workouts || state.pending.measurements || (state.pending.sessions?.length > 0);
   if (!hasPending) {
     refreshSyncIndicator();
-    if (!silent) showToast('Her şey güncel.');
+    if (!silent) showToast('Tüm veriler güncel');
     return true;
   }
 
-  updateSyncBadge('syncing', 'Kaydediliyor…');
+  setSyncStatus('syncing');
   try {
     const remainingSessions = [];
     for (const sess of state.pending.sessions || []) {
@@ -298,12 +300,12 @@ async function pushPendingToGitHub(silent = false) {
 
     saveJSON(STORAGE_KEYS.PENDING, state.pending);
     refreshSyncIndicator();
-    if (!silent) showToast('Kaydedildi ✓');
+    if (!silent) showToast('Kaydedildi');
     return true;
   } catch (err) {
     console.error(err);
     saveJSON(STORAGE_KEYS.PENDING, state.pending);
-    updateSyncBadge('error', 'Hata');
+    setSyncStatus('error');
     if (!silent) showToast(`Kayıt hatası: ${err.message}`, 4000);
     return false;
   }
@@ -331,7 +333,7 @@ async function loadBundledFallback() {
   } catch {}
 }
 
-// ---------------- Data Helpers ----------------
+// ---------------- Helpers ----------------
 
 function getExerciseInfo(name) {
   return (state.catalog?.exercises || []).find((e) => e.name === name) || {
@@ -359,7 +361,7 @@ function getLastPerformance(exerciseName) {
 
 function getCurrentWeekDays() {
   const now = new Date();
-  const dayIdx = (now.getDay() + 6) % 7; // Mon=0 .. Sun=6
+  const dayIdx = (now.getDay() + 6) % 7;
   const monday = new Date(now);
   monday.setHours(0, 0, 0, 0);
   monday.setDate(now.getDate() - dayIdx);
@@ -370,17 +372,12 @@ function getCurrentWeekDays() {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    days.push({
-      label: TR_DAYS[i],
-      iso,
-      isToday: i === dayIdx,
-      trained: trainedDates.has(iso),
-    });
+    days.push({ label: TR_DAYS[i], iso, isToday: i === dayIdx, trained: trainedDates.has(iso) });
   }
   return days;
 }
 
-// ---------------- Rest Timer (Timestamp + WakeLock + Audio + Notify) ----------------
+// ---------------- Rest Timer ----------------
 
 function unlockAudio() {
   if (!state.config.sound) return;
@@ -426,13 +423,13 @@ async function fireTimerNotification() {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg?.showNotification) {
       await reg.showNotification('Dinlenme Bitti', {
-        body: 'Sıradaki sete hazırsın!',
+        body: 'Sıradaki sete hazırsın.',
         icon: './icon.svg',
         tag: 'rest-timer',
         renotify: true,
       });
     } else {
-      new Notification('Dinlenme Bitti', { body: 'Sıradaki sete hazırsın!' });
+      new Notification('Dinlenme Bitti', { body: 'Sıradaki sete hazırsın.' });
     }
   } catch {}
 }
@@ -444,9 +441,7 @@ async function acquireWakeLock() {
       state.wakeLockSentinel = await navigator.wakeLock.request('screen');
       state.wakeLockSentinel.addEventListener('release', () => {
         state.wakeLockSentinel = null;
-        document.getElementById('wakeTag')?.classList.add('hidden');
       });
-      document.getElementById('wakeTag')?.classList.remove('hidden');
     }
   } catch {}
 }
@@ -458,12 +453,10 @@ async function releaseWakeLock() {
       state.wakeLockSentinel = null;
     }
   } catch {}
-  document.getElementById('wakeTag')?.classList.add('hidden');
 }
 
 function getRestRemainingMs() {
-  if (!state.timer.endAt) return 0;
-  return state.timer.endAt - Date.now();
+  return state.timer.endAt ? state.timer.endAt - Date.now() : 0;
 }
 
 function tickRestTimer() {
@@ -471,8 +464,7 @@ function tickRestTimer() {
     renderRestBanner();
     return;
   }
-  const remMs = getRestRemainingMs();
-  if (remMs <= 0) {
+  if (getRestRemainingMs() <= 0) {
     state.timer.endAt = 0;
     saveJSON(STORAGE_KEYS.TIMER, state.timer);
     clearInterval(state.restInterval);
@@ -481,7 +473,7 @@ function tickRestTimer() {
     renderRestBanner();
     playChime();
     fireTimerNotification();
-    showToast('Dinlenme bitti — sıradaki set!');
+    showToast('Dinlenme bitti');
     return;
   }
   renderRestBanner();
@@ -529,7 +521,45 @@ function renderRestBanner() {
   }
 }
 
-// ---------------- Active Workout Logic ----------------
+// ---------------- Dynamic Top Header ----------------
+
+const TAB_TITLES = {
+  workout: 'Antrenman',
+  history: 'Geçmiş',
+  body: 'Ölçüm',
+  settings: 'Ayarlar',
+};
+
+function renderHeader() {
+  const left = document.getElementById('headerLeft');
+  const right = document.getElementById('headerRight');
+
+  if (state.tab === 'workout' && state.active) {
+    left.innerHTML = `<input id="headerWorkoutName" class="header-inline-input" value="${esc(state.active.name)}" aria-label="Antrenman adı" />`;
+    right.innerHTML = `<button id="headerFinishBtn" class="header-finish-btn" type="button">Bitir</button>`;
+    document.getElementById('headerWorkoutName').addEventListener('input', (e) => {
+      state.active.name = e.target.value;
+      persistActive();
+    });
+    document.getElementById('headerFinishBtn').addEventListener('click', finishActiveWorkout);
+    return;
+  }
+
+  left.innerHTML = `<h1 id="headerTitle" class="header-title">${TAB_TITLES[state.tab] || 'Workout'}</h1>`;
+  right.innerHTML = `
+    <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
+      <span id="syncDot" class="status-dot"></span>
+      ${SVG_SYNC}
+    </button>
+  `;
+  document.getElementById('syncBtn').addEventListener('click', () => {
+    if (!hasGitHubConfig()) switchTab('settings');
+    else if (state.pending.workouts || state.pending.measurements || state.pending.sessions?.length) pushPendingToGitHub(false);
+    else pullFromGitHub(false);
+  });
+}
+
+// ---------------- Active Workout Actions ----------------
 
 function startWorkoutFromTemplate(templateId) {
   unlockAudio();
@@ -562,13 +592,14 @@ function startWorkoutFromTemplate(templateId) {
     templateId: tpl ? tpl.id : 'custom',
     notes: '',
     cardioEnabled: false,
-    cardio: { type: 'Eğimli Yürüyüş', durationMin: 10, inclinePct: 7.5, speedKmh: 4.5, distanceKm: '', calories: '' },
+    cardio: { type: 'Eğimli Yürüyüş', durationMin: '', inclinePct: '', speedKmh: '' },
     exercises,
   };
   state.activeCardioOpen = false;
   state.activeNoteOpen = false;
   saveJSON(STORAGE_KEYS.ACTIVE, state.active);
   ensureSessionTimer();
+  renderHeader();
   renderWorkoutTab();
 }
 
@@ -604,20 +635,19 @@ async function finishActiveWorkout() {
     .filter((ex) => ex.sets.length > 0);
 
   if (completedExercises.length === 0) {
-    showToast('En az 1 seti ✓ ile onayla.');
+    showToast('En az 1 seti tamamla');
     return;
   }
 
   const durationMin = Math.max(1, Math.round((Date.now() - state.active.startedAt) / 60000));
   const id = `${state.active.date}_${state.active.startTime.replace(':', '')}`;
-  const cardio = state.active.cardioEnabled
+  const hasCardio = Number(state.active.cardio?.durationMin) > 0;
+  const cardio = hasCardio
     ? {
         type: state.active.cardio.type || 'Eğimli Yürüyüş',
         durationMin: Number(state.active.cardio.durationMin) || 0,
         inclinePct: Number(state.active.cardio.inclinePct) || 0,
         speedKmh: Number(state.active.cardio.speedKmh) || 0,
-        distanceKm: Number(state.active.cardio.distanceKm) || 0,
-        calories: Number(state.active.cardio.calories) || 0,
       }
     : null;
 
@@ -651,7 +681,7 @@ async function finishActiveWorkout() {
   if (hasGitHubConfig()) {
     await pushPendingToGitHub(false);
   } else {
-    showToast('Antrenman yerel kaydedildi ✓');
+    showToast('Antrenman kaydedildi');
   }
 }
 
@@ -661,6 +691,7 @@ function cancelActiveWorkout() {
   localStorage.removeItem(STORAGE_KEYS.ACTIVE);
   clearInterval(state.sessionInterval);
   stopRestTimer();
+  renderHeader();
   renderWorkoutTab();
 }
 
@@ -682,7 +713,6 @@ function addExerciseToActive(exerciseName) {
   persistActive();
   closeModal('exerciseModal');
   renderWorkoutTab();
-  showToast(`${exerciseName} eklendi`);
 }
 
 // ---------------- TAB 1: ANTRENMAN ----------------
@@ -696,12 +726,13 @@ function renderWorkoutTab() {
 
     if (templates.length === 0) {
       el.innerHTML = `
-        <div class="hero-card">
-          <div style="font-size:19px; font-weight:800; margin-bottom:6px;">Hoş Geldin</div>
-          <div class="muted small" style="margin-bottom:14px;">Programını ve geçmişini yüklemek için GitHub bağlantısını tamamla.</div>
-          <button class="btn btn-primary btn-block" id="btnGoSync" type="button">Ayarlar → Bağla</button>
+        <div class="featured-card">
+          <div class="eyebrow">Kurulum</div>
+          <div class="featured-title">GitHub Bağlantısı</div>
+          <div class="featured-ex">Programlarını ve geçmiş kayıtlarını çekmek için Ayarlar'dan bağlan.</div>
+          <button class="btn btn-primary btn-block" id="btnGoSync" type="button">Ayarlara Git</button>
         </div>
-        <button class="btn btn-soft btn-block" id="btnStartEmpty" type="button">+ Serbest Antrenman</button>
+        <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button">Serbest Antrenman</button>
       `;
       el.querySelector('#btnGoSync')?.addEventListener('click', () => switchTab('settings'));
       el.querySelector('#btnStartEmpty')?.addEventListener('click', () => startWorkoutFromTemplate('__empty__'));
@@ -710,47 +741,48 @@ function renderWorkoutTab() {
 
     const featured = templates[0];
     const others = templates.slice(1);
+    const featuredNames = featured.exercises.map((e) => e.name.replace(/\s*\([^)]*\)/g, '')).join(', ');
 
     el.innerHTML = `
-      <div class="card" style="padding:14px 16px;">
+      <div class="surface">
         <div class="row-between">
-          <span style="font-weight:700; font-size:14px;">Bu Hafta</span>
-          <span class="badge ${weekCount >= 3 ? 'badge-green' : 'badge-blue'}">${weekCount} / 3 gün</span>
+          <span style="font-size:14px; font-weight:700;">Bu Hafta</span>
+          <span class="caption mono">${weekCount}/3 gün</span>
         </div>
-        <div class="week-strip">
+        <div class="week-grid">
           ${weekDays.map((d) => `
-            <div class="day-pill ${d.trained ? 'trained' : ''} ${d.isToday ? 'today' : ''}">
-              <span class="day-name">${d.label}</span>
-              <span class="day-dot"></span>
+            <div class="week-day ${d.trained ? 'trained' : ''} ${d.isToday ? 'today' : ''}">
+              <span class="week-day-lbl">${d.label}</span>
+              <span class="week-ring">${d.trained ? SVG_CHECK : ''}</span>
             </div>
           `).join('')}
         </div>
       </div>
 
-      <div class="hero-card">
-        <div class="row-between" style="margin-bottom:10px;">
-          <span class="badge badge-green">${esc(featured.tag || 'Sıradaki')}</span>
-          <span class="muted small">${featured.exercises.length} hareket</span>
+      <div class="featured-card">
+        <div class="row-between">
+          <span class="eyebrow">${esc(featured.tag || 'Sıradaki')}</span>
+          <span class="caption">${featured.exercises.length} hareket</span>
         </div>
-        <div style="font-size:21px; font-weight:800; letter-spacing:-0.02em;">${esc(featured.name)}</div>
-        <div class="muted small" style="margin:3px 0 16px;">${esc(featured.subtitle || '')}</div>
-        <button class="btn btn-primary btn-block" data-start-template="${esc(featured.id)}" type="button">Başla</button>
+        <div class="featured-title">${esc(featured.name)}</div>
+        <div class="featured-ex">${esc(featuredNames)}</div>
+        <button class="btn btn-primary btn-block" data-start-template="${esc(featured.id)}" type="button">Antrenmana Başla</button>
       </div>
 
-      <div class="section-label">Programlar</div>
+      <div class="section-title">Rutinler</div>
       <div class="routine-grid">
         ${others.map((t) => `
-          <button class="routine-tile" type="button" data-start-template="${esc(t.id)}">
-            <span class="badge ${t.tag === 'Opsiyonel' ? 'badge-amber' : 'badge-blue'}">${esc(t.tag || 'Plan')}</span>
+          <button class="routine-card" type="button" data-start-template="${esc(t.id)}">
+            <span class="routine-kicker">${esc(t.tag || 'Plan')}</span>
             <div>
-              <div class="tile-title">${esc(t.name)}</div>
-              <div class="tile-sub">${t.exercises.length} hareket</div>
+              <div class="routine-name">${esc(t.name)}</div>
+              <div class="routine-meta">${t.exercises.length} hareket</div>
             </div>
           </button>
         `).join('')}
       </div>
 
-      <button class="btn btn-soft btn-block" id="btnStartEmpty" type="button">+ Serbest Antrenman</button>
+      <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button">+ Serbest Antrenman</button>
     `;
 
     el.querySelectorAll('[data-start-template]').forEach((btn) => {
@@ -760,38 +792,36 @@ function renderWorkoutTab() {
     return;
   }
 
-  // Active workout screen
+  // Active workout (Hevy / Strong layout)
   const elapsed = (Date.now() - state.active.startedAt) / 1000;
   const doneSets = calcSets(state.active);
   const doneVol = calcVolume(state.active);
+  const cardioSummary = Number(state.active.cardio?.durationMin) > 0 ? `${state.active.cardio.durationMin} dk` : 'Ekle';
+  const noteSummary = state.active.notes?.trim() ? 'Düzenle' : 'Ekle';
 
   el.innerHTML = `
-    <div class="kpi-row">
-      <div class="kpi-box">
-        <div id="liveDuration" class="kpi-val">${fmtDuration(elapsed)}</div>
-        <div class="kpi-lbl">Süre</div>
+    <div class="live-strip">
+      <div class="live-metric">
+        <span class="live-lbl">Süre</span>
+        <span id="liveDuration" class="live-val">${fmtDuration(elapsed)}</span>
       </div>
-      <div class="kpi-box">
-        <div class="kpi-val">${doneSets}</div>
-        <div class="kpi-lbl">Set</div>
+      <div class="live-metric">
+        <span class="live-lbl">Hacim</span>
+        <span class="live-val">${doneVol.toLocaleString('tr-TR')} kg</span>
       </div>
-      <div class="kpi-box">
-        <div class="kpi-val">${doneVol.toLocaleString('tr-TR')}</div>
-        <div class="kpi-lbl">kg</div>
+      <div class="live-metric">
+        <span class="live-lbl">Set</span>
+        <span class="live-val">${doneSets}</span>
       </div>
-    </div>
-
-    <div class="active-top-actions">
-      <input id="activeNameInput" class="title-input" value="${esc(state.active.name)}" aria-label="Antrenman adı" />
-      <button id="btnFinishTop" class="btn btn-primary btn-sm" style="padding:0 18px;" type="button">Bitir</button>
-      <button id="btnCancelActive" class="btn btn-danger btn-sm" type="button" aria-label="İptal">✕</button>
     </div>
 
     ${state.active.exercises.map((ex, exIdx) => {
       const info = getExerciseInfo(ex.name);
       const last = getLastPerformance(ex.name);
-      const lastStr = last?.top ? `Son ${last.top.weight}×${last.top.reps}` : (info.targetW1 ? `Hedef ${info.targetW1} kg` : '');
-      const prStr = info.peakPR ? `PR ${info.peakPR.weight}×${info.peakPR.reps}` : '';
+      const metaBits = [];
+      if (last?.top) metaBits.push(`Son ${last.top.weight}×${last.top.reps}`);
+      else if (info.targetW1) metaBits.push(`Hedef ${info.targetW1} kg`);
+      if (info.peakPR) metaBits.push(`PR ${info.peakPR.weight}×${info.peakPR.reps}`);
 
       let workNum = 0;
       const rows = ex.sets.map((s, setIdx) => {
@@ -800,26 +830,23 @@ function renderWorkoutTab() {
         const prevTxt = s.warmup ? 'Isınma' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
         return `
           <div class="set-row ${s.done ? 'done' : ''}">
-            <button class="set-num ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}">${s.warmup ? 'W' : workNum}</button>
-            <div class="prev-txt">${esc(prevTxt)}</div>
-            <input class="num-in" type="number" inputmode="decimal" step="0.5" placeholder="kg" value="${s.weight ?? ''}" data-set-field="${exIdx}:${setIdx}:weight" />
-            <input class="num-in" type="number" inputmode="numeric" step="1" placeholder="tek" value="${s.reps ?? ''}" data-set-field="${exIdx}:${setIdx}:reps" />
-            <button class="check-btn ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">✓</button>
+            <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}">${s.warmup ? 'W' : workNum}</button>
+            <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${prevSet ? prevSet.weight : ''}:${prevSet ? prevSet.reps : ''}">${esc(prevTxt)}</button>
+            <input class="set-input" type="number" inputmode="decimal" step="0.5" placeholder="0" value="${s.weight ?? ''}" data-set-field="${exIdx}:${setIdx}:weight" />
+            <input class="set-input" type="number" inputmode="numeric" step="1" placeholder="0" value="${s.reps ?? ''}" data-set-field="${exIdx}:${setIdx}:reps" />
+            <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">${SVG_CHECK}</button>
           </div>
         `;
       }).join('');
 
       return `
-        <div class="ex-card">
-          <div class="ex-head">
+        <div class="ex-block">
+          <div class="ex-block-head">
             <div>
-              <div class="ex-title">${esc(ex.name)}</div>
-              <div class="ex-sub-pills">
-                ${lastStr ? `<span class="badge badge-blue">${esc(lastStr)}</span>` : ''}
-                ${prStr ? `<span class="badge badge-amber">${esc(prStr)}</span>` : ''}
-              </div>
+              <div class="ex-name">${esc(ex.name)}</div>
+              ${metaBits.length ? `<div class="ex-history-line mono">${esc(metaBits.join(' · '))}</div>` : ''}
             </div>
-            <button class="circle-btn" type="button" data-remove-ex="${exIdx}" aria-label="Kaldır">✕</button>
+            <button class="icon-quiet-btn" type="button" data-remove-ex="${exIdx}" aria-label="Hareketi kaldır">${SVG_X}</button>
           </div>
 
           <div class="set-head">
@@ -827,65 +854,56 @@ function renderWorkoutTab() {
             <span>Önceki</span>
             <span>KG</span>
             <span>Tekrar</span>
-            <span>✓</span>
+            <span></span>
           </div>
           ${rows}
 
-          <div class="ex-foot">
-            <button class="btn btn-soft btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ Set</button>
-            <button class="btn btn-soft btn-sm" type="button" data-del-set="${exIdx}">−</button>
+          <div class="ex-add-row">
+            <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ Set Ekle</button>
+            <button class="btn btn-tinted btn-sm" type="button" data-del-set="${exIdx}" aria-label="Son seti sil">−</button>
           </div>
         </div>
       `;
     }).join('')}
 
-    <button id="btnOpenExPicker" class="btn btn-blue btn-block" style="margin-bottom:12px;" type="button">+ Hareket Ekle</button>
+    <button id="btnOpenExPicker" class="btn btn-primary btn-block" style="margin-bottom:14px;" type="button">+ Hareket Ekle</button>
 
-    <div class="list-group">
-      <button class="list-row" id="btnToggleCardio" type="button">
-        <span style="font-weight:600;">Kardiyo</span>
-        <span class="badge ${state.active.cardioEnabled ? 'badge-green' : ''}">${state.active.cardioEnabled ? `${state.active.cardio.durationMin || 0} dk` : 'Ekle'}</span>
+    <div class="inset-list">
+      <button class="inset-row" id="btnToggleCardio" type="button">
+        <span class="row-title">Kardiyo</span>
+        <span class="row-right ${Number(state.active.cardio?.durationMin) > 0 ? 'positive' : ''}">${esc(cardioSummary)} ${SVG_CHEV}</span>
       </button>
       ${state.activeCardioOpen ? `
-        <div style="padding:12px 16px; border-bottom:1px solid var(--border);">
+        <div class="inset-expand">
           <div class="grid-3">
-            <div class="field" style="margin:0;"><label>Süre (dk)</label><input class="input" type="number" inputmode="numeric" id="cDur" value="${state.active.cardio.durationMin ?? ''}" /></div>
-            <div class="field" style="margin:0;"><label>Eğim %</label><input class="input" type="number" inputmode="decimal" step="0.5" id="cInc" value="${state.active.cardio.inclinePct ?? ''}" /></div>
-            <div class="field" style="margin:0;"><label>Hız</label><input class="input" type="number" inputmode="decimal" step="0.1" id="cSpd" value="${state.active.cardio.speedKmh ?? ''}" /></div>
+            <div class="field" style="margin:0;"><label>Süre (dk)</label><input class="field-input mono" type="number" inputmode="numeric" placeholder="10" id="cDur" value="${state.active.cardio.durationMin ?? ''}" /></div>
+            <div class="field" style="margin:0;"><label>Eğim %</label><input class="field-input mono" type="number" inputmode="decimal" step="0.5" placeholder="7.5" id="cInc" value="${state.active.cardio.inclinePct ?? ''}" /></div>
+            <div class="field" style="margin:0;"><label>Hız</label><input class="field-input mono" type="number" inputmode="decimal" step="0.1" placeholder="4.5" id="cSpd" value="${state.active.cardio.speedKmh ?? ''}" /></div>
           </div>
         </div>
       ` : ''}
-      <button class="list-row" id="btnToggleNote" type="button">
-        <span style="font-weight:600;">Seans Notu</span>
-        <span class="muted small">${state.active.notes ? 'Eklendi' : 'Ekle'}</span>
+      <button class="inset-row" id="btnToggleNote" type="button">
+        <span class="row-title">Seans Notu</span>
+        <span class="row-right ${state.active.notes?.trim() ? 'accent' : ''}">${esc(noteSummary)} ${SVG_CHEV}</span>
       </button>
       ${state.activeNoteOpen ? `
-        <div style="padding:12px 16px;">
-          <textarea id="activeNotes" class="input" rows="2" placeholder="Kısa not...">${esc(state.active.notes || '')}</textarea>
+        <div class="inset-expand" style="border-bottom:none;">
+          <textarea id="activeNotes" class="field-input" rows="2" placeholder="Kısa not...">${esc(state.active.notes || '')}</textarea>
         </div>
       ` : ''}
     </div>
 
-    <button id="btnFinishBottom" class="btn btn-primary btn-block" type="button">Antrenmanı Bitir</button>
+    <button id="btnCancelActive" class="btn btn-danger-ghost btn-block" type="button">Antrenmanı İptal Et</button>
   `;
 
-  el.querySelector('#activeNameInput')?.addEventListener('input', (e) => {
-    state.active.name = e.target.value;
-    persistActive();
-  });
   el.querySelector('#activeNotes')?.addEventListener('input', (e) => {
     state.active.notes = e.target.value;
     persistActive();
   });
-  el.querySelector('#btnFinishTop')?.addEventListener('click', finishActiveWorkout);
-  el.querySelector('#btnFinishBottom')?.addEventListener('click', finishActiveWorkout);
   el.querySelector('#btnCancelActive')?.addEventListener('click', cancelActiveWorkout);
   el.querySelector('#btnOpenExPicker')?.addEventListener('click', openExerciseModal);
-
   el.querySelector('#btnToggleCardio')?.addEventListener('click', () => {
     state.activeCardioOpen = !state.activeCardioOpen;
-    state.active.cardioEnabled = state.activeCardioOpen || Boolean(state.active.cardio.durationMin);
-    persistActive();
     renderWorkoutTab();
   });
   el.querySelector('#btnToggleNote')?.addEventListener('click', () => {
@@ -897,8 +915,18 @@ function renderWorkoutTab() {
     const [id, key] = pair.split(':');
     el.querySelector(`#${id}`)?.addEventListener('input', (e) => {
       state.active.cardio[key] = e.target.value;
-      state.active.cardioEnabled = true;
       persistActive();
+    });
+  });
+
+  el.querySelectorAll('[data-copy-prev]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [ei, si, w, r] = btn.dataset.copyPrev.split(':');
+      if (!w && !r) return;
+      state.active.exercises[ei].sets[si].weight = Number(w);
+      state.active.exercises[ei].sets[si].reps = Number(r);
+      persistActive();
+      renderWorkoutTab();
     });
   });
 
@@ -972,10 +1000,11 @@ function buildMonthlyBars(workouts) {
   }
   const sorted = Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0])).slice(-8);
   const max = Math.max(1, ...sorted.map((x) => x[1]));
-  return sorted.map(([ym, count]) => ({
+  return sorted.map(([ym, count], i) => ({
     label: TR_MONTHS[Number(ym.slice(5, 7)) - 1] || ym.slice(5, 7),
     count,
-    pct: Math.max(8, Math.round((count / max) * 100)),
+    px: Math.max(6, Math.round((count / max) * 52)),
+    latest: i === sorted.length - 1,
   }));
 }
 
@@ -1001,28 +1030,36 @@ function openSessionModal(workoutId) {
   const body = document.getElementById('sessionModalBody');
   body.innerHTML = `
     ${(w.exercises || []).map((ex) => {
-      const setsStr = (ex.sets || []).map((s) => `${s.warmup ? 'W ' : ''}${s.weight}×${s.reps}`).join('  ·  ');
       const top = (ex.sets || []).reduce((b, c) => (est1RM(c.weight, c.reps) > est1RM(b.weight, b.reps) ? c : b), ex.sets[0]);
       const rm = top ? est1RM(top.weight, top.reps) : 0;
+      let idx = 0;
       return `
-        <div class="card" style="margin-bottom:0; padding:12px 14px;">
-          <div class="row-between" style="margin-bottom:4px;">
-            <strong style="font-size:14px;">${esc(ex.name)}</strong>
-            ${rm ? `<span class="badge">1RM ${rm}</span>` : ''}
+        <div class="session-ex-card">
+          <div class="session-ex-top">
+            <span class="session-ex-name">${esc(ex.name)}</span>
+            ${rm ? `<span class="session-ex-rm">1RM ${rm}</span>` : ''}
           </div>
-          <div class="muted small" style="font-variant-numeric:tabular-nums;">${esc(setsStr)}</div>
+          ${(ex.sets || []).map((s) => {
+            if (!s.warmup) idx++;
+            return `
+              <div class="session-set-line">
+                <span>${s.warmup ? 'W' : idx}</span>
+                <span>${s.weight} kg × ${s.reps}</span>
+              </div>
+            `;
+          }).join('')}
         </div>
       `;
     }).join('')}
-    ${w.cardio ? `<div class="card" style="margin-bottom:0; padding:12px 14px;"><span class="badge badge-blue">Kardiyo</span> <span class="small muted" style="margin-left:6px;">${w.cardio.durationMin} dk · %${w.cardio.inclinePct} · ${w.cardio.speedKmh} km/s</span></div>` : ''}
-    ${w.notes ? `<div class="muted small" style="padding:4px 2px;">Not: ${esc(w.notes)}</div>` : ''}
-    <button class="btn btn-soft btn-block" id="btnCopySession" type="button" style="margin-top:4px;">Özeti Kopyala</button>
+    ${w.cardio ? `<div class="session-ex-card"><div class="session-ex-top" style="margin:0;"><span class="session-ex-name">Kardiyo</span><span class="session-ex-rm">${w.cardio.durationMin} dk · %${w.cardio.inclinePct}</span></div></div>` : ''}
+    ${w.notes ? `<div class="caption" style="padding:4px 2px;">${esc(w.notes)}</div>` : ''}
+    <button class="btn btn-tinted btn-block" id="btnCopySession" type="button" style="margin-top:4px;">Özeti Kopyala</button>
   `;
 
   body.querySelector('#btnCopySession')?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(workoutToText(w));
-      showToast('Kopyalandı ✓');
+      showToast('Kopyalandı');
     } catch {
       showToast('Kopyalanamadı');
     }
@@ -1051,32 +1088,32 @@ function renderHistoryTab() {
   const visible = filtered.slice(0, state.historyLimit);
 
   el.innerHTML = `
-    <div class="kpi-row">
-      <div class="kpi-box">
-        <div class="kpi-val">${all.length}</div>
-        <div class="kpi-lbl">Toplam Seans</div>
+    <div class="summary-strip">
+      <div class="summary-tile">
+        <div class="summary-num">${all.length}</div>
+        <div class="summary-lbl">Seans</div>
       </div>
-      <div class="kpi-box">
-        <div class="kpi-val">${totalSets.toLocaleString('tr-TR')}</div>
-        <div class="kpi-lbl">Toplam Set</div>
+      <div class="summary-tile">
+        <div class="summary-num">${totalSets.toLocaleString('tr-TR')}</div>
+        <div class="summary-lbl">Set</div>
       </div>
-      <div class="kpi-box">
-        <div class="kpi-val">${monthCount}</div>
-        <div class="kpi-lbl">Bu Ay</div>
+      <div class="summary-tile">
+        <div class="summary-num">${monthCount}</div>
+        <div class="summary-lbl">Bu Ay</div>
       </div>
     </div>
 
     ${bars.length > 1 ? `
-      <div class="chart-card">
+      <div class="surface">
         <div class="row-between">
-          <span style="font-weight:700; font-size:14px;">Aylık Sıklık</span>
-          <span class="muted small">Son ${bars.length} aktif ay</span>
+          <span style="font-size:14px; font-weight:700;">Aylık Sıklık</span>
+          <span class="caption">Son ${bars.length} ay</span>
         </div>
         <div class="bar-chart">
           ${bars.map((b) => `
-            <div class="bar-col">
-              <span class="bar-count">${b.count}</span>
-              <div class="bar-fill" style="height:${Math.round(b.pct * 0.56)}px;"></div>
+            <div class="bar-col ${b.latest ? 'latest' : ''}">
+              <span class="bar-val">${b.count}</span>
+              <div class="bar-stem" style="height:${b.px}px;"></div>
               <span class="bar-lbl">${b.label}</span>
             </div>
           `).join('')}
@@ -1084,27 +1121,24 @@ function renderHistoryTab() {
       </div>
     ` : ''}
 
-    <div class="field" style="margin-bottom:10px;">
-      <input id="historySearch" type="search" class="input" placeholder="Hareket veya tarih ara (ör. Leg Press)..." value="${esc(state.historyQuery)}" autocomplete="off" />
+    <div class="field">
+      <input id="historySearch" type="search" class="field-input" placeholder="Hareket veya tarih ara..." value="${esc(state.historyQuery)}" autocomplete="off" />
     </div>
 
-    <div class="list-group">
-      ${visible.length === 0 ? '<div class="list-row muted">Eşleşen kayıt yok.</div>' : visible.map((w) => `
-        <button class="list-row" type="button" data-open-session="${esc(w.id)}">
+    <div class="inset-list">
+      ${visible.length === 0 ? '<div class="inset-row static caption">Kayıt bulunamadı.</div>' : visible.map((w) => `
+        <button class="inset-row" type="button" data-open-session="${esc(w.id)}">
           <div style="min-width:0;">
-            <div style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(w.name)}</div>
-            <div class="muted small">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set</div>
+            <div class="row-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(w.name)}</div>
+            <div class="row-sub">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set</div>
           </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-shrink:0;">
-            <span class="small muted" style="font-variant-numeric:tabular-nums;">${calcVolume(w).toLocaleString('tr-TR')} kg</span>
-            <span class="chevron">›</span>
-          </div>
+          <span class="row-right mono">${calcVolume(w).toLocaleString('tr-TR')} kg ${SVG_CHEV}</span>
         </button>
       `).join('')}
     </div>
 
     ${filtered.length > visible.length ? `
-      <button id="btnMoreHistory" class="btn btn-soft btn-block" type="button">Daha Fazla Göster (${filtered.length - visible.length})</button>
+      <button id="btnMoreHistory" class="btn btn-secondary btn-block" type="button">Daha Fazla (${filtered.length - visible.length})</button>
     ` : ''}
   `;
 
@@ -1130,7 +1164,7 @@ function renderHistoryTab() {
   });
 }
 
-// ---------------- TAB 3: ÖLÇÜM (Clean, No GLP-1) ----------------
+// ---------------- TAB 3: ÖLÇÜM ----------------
 
 function buildWeightSparkline(entries) {
   const pts = entries.filter((e) => e.weightKg != null).slice(0, 12).reverse();
@@ -1140,15 +1174,17 @@ function buildWeightSparkline(entries) {
   const max = Math.max(...vals) + 0.5;
   const range = Math.max(0.5, max - min);
   const w = 280;
-  const h = 48;
-  const coords = vals.map((v, i) => {
-    const x = (i / (vals.length - 1)) * (w - 12) + 6;
-    const y = h - 6 - ((v - min) / range) * (h - 12);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
+  const h = 44;
+  const coords = vals.map((v, i) => [
+    (i / (vals.length - 1)) * (w - 14) + 7,
+    h - 7 - ((v - min) / range) * (h - 14),
+  ]);
+  const poly = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const [lx, ly] = coords[coords.length - 1];
   return `
-    <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:48px; margin-top:10px; display:block;">
-      <polyline fill="none" stroke="#30d158" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${coords.join(' ')}" />
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:44px; margin-top:12px; display:block;">
+      <polyline fill="none" stroke="#f5f5f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="#30d158" />
     </svg>
   `;
 }
@@ -1182,10 +1218,46 @@ async function saveTodayMeasurement(partial) {
 
   if (hasGitHubConfig()) {
     await pushPendingToGitHub(true);
-    showToast('Kaydedildi ✓');
+    showToast('Kaydedildi');
   } else {
-    showToast('Yerel kaydedildi ✓');
+    showToast('Kaydedildi');
   }
+}
+
+function openBodyModal() {
+  const today = todayStr();
+  const entries = state.measurements?.entries || [];
+  const todayEntry = entries.find((e) => e.date === today) || {};
+  const body = document.getElementById('bodyModalBody');
+
+  body.innerHTML = `
+    <div class="grid-2">
+      <div class="field"><label>Kilo (kg)</label><input id="mWeight" class="field-input mono" type="number" inputmode="decimal" step="0.1" placeholder="103.5" value="${todayEntry.weightKg ?? ''}" /></div>
+      <div class="field"><label>Bel (cm)</label><input id="mWaist" class="field-input mono" type="number" inputmode="decimal" step="0.5" placeholder="—" value="${todayEntry.waistCm ?? ''}" /></div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>Protein (g)</label><input id="mProtein" class="field-input mono" type="number" inputmode="numeric" placeholder="175" value="${todayEntry.proteinG ?? ''}" /></div>
+      <div class="field"><label>Su (L)</label><input id="mWater" class="field-input mono" type="number" inputmode="decimal" step="0.25" placeholder="3.0" value="${todayEntry.waterL ?? ''}" /></div>
+      <div class="field"><label>Adım</label><input id="mSteps" class="field-input mono" type="number" inputmode="numeric" placeholder="8500" value="${todayEntry.steps ?? ''}" /></div>
+    </div>
+    <div class="field"><label>Not</label><input id="mNote" class="field-input" placeholder="Opsiyonel" value="${esc(todayEntry.note || '')}" /></div>
+    <button id="btnSaveBodyModal" class="btn btn-primary btn-block" type="button">Kaydet</button>
+  `;
+
+  body.querySelector('#btnSaveBodyModal').addEventListener('click', async () => {
+    closeModal('bodyModal');
+    await saveTodayMeasurement({
+      weightKg: body.querySelector('#mWeight').value ? Number(body.querySelector('#mWeight').value) : null,
+      estimated: false,
+      waistCm: body.querySelector('#mWaist').value ? Number(body.querySelector('#mWaist').value) : null,
+      proteinG: body.querySelector('#mProtein').value ? Number(body.querySelector('#mProtein').value) : null,
+      waterL: body.querySelector('#mWater').value ? Number(body.querySelector('#mWater').value) : null,
+      steps: body.querySelector('#mSteps').value ? Number(body.querySelector('#mSteps').value) : null,
+      note: body.querySelector('#mNote').value.trim(),
+    });
+  });
+
+  document.getElementById('bodyModal').classList.remove('hidden');
 }
 
 function renderBodyTab() {
@@ -1210,74 +1282,56 @@ function renderBodyTab() {
   const proteinPct = Math.min(100, Math.round((curProtein / proteinGoal) * 100));
 
   el.innerHTML = `
-    <div class="hero-card">
+    <div class="surface">
       <div class="row-between">
-        <span class="muted small">Güncel Kilo</span>
-        <span class="badge badge-green">Hedef ${target} kg</span>
+        <span class="caption">Kilo</span>
+        <span class="caption mono">Hedef ${target} kg</span>
       </div>
-      <div class="weight-hero" style="margin-top:6px;">
-        <span class="weight-big">${curW != null ? curW.toFixed(1) : '—'}</span>
-        <span class="muted" style="font-size:16px; font-weight:700;">kg</span>
-        ${diff != null ? `<span class="muted small" style="margin-left:auto;">${Number(diff) > 0 ? `${diff} kg kaldı` : 'Hedefe ulaşıldı'}</span>` : ''}
+      <div class="weight-figure">
+        <span class="weight-num">${curW != null ? curW.toFixed(1) : '—'}</span>
+        <span class="caption" style="font-size:15px; font-weight:700;">kg</span>
+        ${diff != null ? `<span class="caption mono" style="margin-left:auto;">${Number(diff) > 0 ? `−${diff} kg` : 'Tamam'}</span>` : ''}
       </div>
       ${buildWeightSparkline(entries)}
     </div>
 
-    <div class="quick-metric-grid">
-      <div class="metric-card">
-        <div class="row-between">
-          <span class="muted small">Su</span>
-          <span class="small" style="color:var(--blue); font-weight:700;">${curWater.toFixed(1)} / ${waterGoal} L</span>
+    <div class="metric-pair">
+      <div class="metric-box">
+        <div class="caption">Su</div>
+        <div class="metric-val-line">
+          <span class="metric-big">${curWater.toFixed(1)}<span class="caption" style="font-family:var(--font-sans);"> L</span></span>
+          <span class="caption mono">/${waterGoal}</span>
         </div>
-        <div class="progress-track"><div class="progress-fill" style="width:${waterPct}%; background:var(--blue);"></div></div>
-        <button id="btnQuickWater" class="btn btn-blue btn-sm btn-block" style="margin-top:12px;" type="button">+0.5 L</button>
+        <div class="thin-track"><div class="thin-fill blue" style="width:${waterPct}%"></div></div>
+        <button id="btnQuickWater" class="btn btn-tinted btn-sm btn-block" type="button">+0.5 L</button>
       </div>
-      <div class="metric-card">
-        <div class="row-between">
-          <span class="muted small">Protein</span>
-          <span class="small" style="color:var(--accent); font-weight:700;">${curProtein} / ${proteinGoal} g</span>
+      <div class="metric-box">
+        <div class="caption">Protein</div>
+        <div class="metric-val-line">
+          <span class="metric-big">${curProtein}<span class="caption" style="font-family:var(--font-sans);"> g</span></span>
+          <span class="caption mono">/${proteinGoal}</span>
         </div>
-        <div class="progress-track"><div class="progress-fill" style="width:${proteinPct}%;"></div></div>
-        <button id="btnQuickProtein" class="btn btn-soft btn-sm btn-block" style="margin-top:12px; color:var(--accent);" type="button">+30 g</button>
+        <div class="thin-track"><div class="thin-fill green" style="width:${proteinPct}%"></div></div>
+        <button id="btnQuickProtein" class="btn btn-tinted btn-sm btn-block" type="button">+30 g</button>
       </div>
     </div>
 
-    <button id="btnToggleBodyForm" class="btn btn-primary btn-block" style="margin-bottom:12px;" type="button">
-      ${state.bodyFormOpen ? 'Formu Gizle' : '+ Tartım & Ölçüm Gir'}
-    </button>
+    <button id="btnOpenBodyModal" class="btn btn-primary btn-block" style="margin-bottom:16px;" type="button">Ölçüm Gir</button>
 
-    ${state.bodyFormOpen ? `
-      <div class="card">
-        <div class="grid-2">
-          <div class="field"><label>Kilo (kg)</label><input id="mWeight" class="input" type="number" inputmode="decimal" step="0.1" placeholder="103.5" value="${todayEntry.weightKg ?? ''}" /></div>
-          <div class="field"><label>Bel (cm)</label><input id="mWaist" class="input" type="number" inputmode="decimal" step="0.5" placeholder="Opsiyonel" value="${todayEntry.waistCm ?? ''}" /></div>
-        </div>
-        <div class="grid-3">
-          <div class="field"><label>Protein (g)</label><input id="mProtein" class="input" type="number" inputmode="numeric" value="${todayEntry.proteinG ?? ''}" /></div>
-          <div class="field"><label>Su (L)</label><input id="mWater" class="input" type="number" inputmode="decimal" step="0.25" value="${todayEntry.waterL ?? ''}" /></div>
-          <div class="field"><label>Adım</label><input id="mSteps" class="input" type="number" inputmode="numeric" value="${todayEntry.steps ?? ''}" /></div>
-        </div>
-        <div class="field"><label>Not</label><input id="mNote" class="input" placeholder="Opsiyonel not..." value="${esc(todayEntry.note || '')}" /></div>
-        <button id="btnSaveMeasurement" class="btn btn-primary btn-block" type="button">Kaydet</button>
-      </div>
-    ` : ''}
-
-    <div class="section-label">Kayıtlar</div>
-    <div class="list-group">
-      ${entries.length === 0 ? '<div class="list-row muted">Henüz ölçüm yok.</div>' : entries.slice(0, 15).map((e) => `
-        <div class="list-row" style="cursor:default;">
+    <div class="section-title">Geçmiş</div>
+    <div class="inset-list">
+      ${entries.length === 0 ? '<div class="inset-row static caption">Henüz kayıt yok.</div>' : entries.slice(0, 15).map((e) => `
+        <div class="inset-row static">
           <div>
-            <div style="font-weight:700;">${fmtShortDate(e.date)}</div>
-            <div class="muted small">${[
+            <div class="row-title">${fmtShortDate(e.date)}</div>
+            <div class="row-sub">${[
               e.waistCm ? `Bel ${e.waistCm} cm` : null,
-              e.proteinG ? `${e.proteinG}g pro` : null,
+              e.proteinG ? `${e.proteinG}g protein` : null,
               e.waterL ? `${e.waterL}L su` : null,
               e.steps ? `${Number(e.steps).toLocaleString('tr-TR')} adım` : null,
             ].filter(Boolean).join(' · ') || '—'}</div>
           </div>
-          <span class="badge ${e.estimated ? 'badge-amber' : 'badge-green'}">
-            ${e.weightKg != null ? `${e.estimated ? '~' : ''}${e.weightKg} kg` : '—'}
-          </span>
+          <span class="row-right mono" style="color:var(--text);">${e.weightKg != null ? `${e.estimated ? '~' : ''}${e.weightKg} kg` : '—'}</span>
         </div>
       `).join('')}
     </div>
@@ -1289,25 +1343,10 @@ function renderBodyTab() {
   el.querySelector('#btnQuickProtein')?.addEventListener('click', () => {
     saveTodayMeasurement({ proteinG: curProtein + 30 });
   });
-  el.querySelector('#btnToggleBodyForm')?.addEventListener('click', () => {
-    state.bodyFormOpen = !state.bodyFormOpen;
-    renderBodyTab();
-  });
-  el.querySelector('#btnSaveMeasurement')?.addEventListener('click', async () => {
-    state.bodyFormOpen = false;
-    await saveTodayMeasurement({
-      weightKg: el.querySelector('#mWeight').value ? Number(el.querySelector('#mWeight').value) : null,
-      estimated: false,
-      waistCm: el.querySelector('#mWaist').value ? Number(el.querySelector('#mWaist').value) : null,
-      proteinG: el.querySelector('#mProtein').value ? Number(el.querySelector('#mProtein').value) : null,
-      waterL: el.querySelector('#mWater').value ? Number(el.querySelector('#mWater').value) : null,
-      steps: el.querySelector('#mSteps').value ? Number(el.querySelector('#mSteps').value) : null,
-      note: el.querySelector('#mNote').value.trim(),
-    });
-  });
+  el.querySelector('#btnOpenBodyModal')?.addEventListener('click', openBodyModal);
 }
 
-// ---------------- TAB 4: AYARLAR & SENKRON ----------------
+// ---------------- TAB 4: AYARLAR ----------------
 
 function renderSettingsTab() {
   const el = document.getElementById('tab-settings');
@@ -1317,74 +1356,70 @@ function renderSettingsTab() {
   const restChoices = [60, 90, 120, 150];
 
   el.innerHTML = `
-    <div class="section-label">Dinlenme Kronometresi</div>
-    <div class="card">
-      <div class="segmented" style="margin-bottom:14px;">
+    <div class="section-title">Dinlenme Süresi</div>
+    <div class="surface" style="padding:12px;">
+      <div class="segmented">
         ${restChoices.map((s) => `
           <button class="seg-btn ${Number(state.config.restSec) === s ? 'active' : ''}" type="button" data-rest-sec="${s}">${s}s</button>
         `).join('')}
       </div>
+    </div>
 
-      <div class="row-between" style="padding:8px 0; border-top:1px solid var(--border);">
+    <div class="inset-list">
+      <div class="inset-row static">
         <div>
-          <div style="font-weight:600; font-size:14px;">Dinlenmede Ekranı Açık Tut</div>
-          <div class="muted small">Süre bitene kadar kilitlenmeyi önler</div>
+          <div class="row-title">Ekranı Açık Tut</div>
+          <div class="row-sub">Dinlenme bitene kadar kilitlenmeyi önler</div>
         </div>
         <label class="switch"><input type="checkbox" id="swWake" ${state.config.wakeLock ? 'checked' : ''} /><span class="slider"></span></label>
       </div>
-
-      <div class="row-between" style="padding:8px 0; border-top:1px solid var(--border);">
+      <div class="inset-row static">
         <div>
-          <div style="font-weight:600; font-size:14px;">Ses & Titreşim</div>
-          <div class="muted small">Süre dolduğunda bip sesi çalar</div>
+          <div class="row-title">Ses & Titreşim</div>
+          <div class="row-sub">Süre dolduğunda uyarı verir</div>
         </div>
         <label class="switch"><input type="checkbox" id="swSound" ${state.config.sound ? 'checked' : ''} /><span class="slider"></span></label>
       </div>
-
-      <div class="row-between" style="padding:8px 0 0; border-top:1px solid var(--border);">
+      <div class="inset-row static">
         <div>
-          <div style="font-weight:600; font-size:14px;">Tarayıcı Bildirimi</div>
-          <div class="muted small">Desteklenen cihazlarda uyarı gösterir</div>
+          <div class="row-title">Bildirim</div>
+          <div class="row-sub">Tarayıcı bildirimi izni</div>
         </div>
         <label class="switch"><input type="checkbox" id="swNotify" ${state.config.notify ? 'checked' : ''} /><span class="slider"></span></label>
       </div>
     </div>
 
-    <div class="section-label">GitHub Senkron</div>
-    <div class="card">
-      <div class="row-between">
+    <div class="section-title">Senkronizasyon</div>
+    <div class="inset-list">
+      <button class="inset-row" id="btnToggleGhForm" type="button">
         <div>
-          <div style="font-weight:700;">${esc(state.config.owner)}/${esc(state.config.repo)}</div>
-          <div class="muted small">${connected ? 'Otomatik senkron aktif' : 'Bağlantı bekleniyor'}</div>
+          <div class="row-title">${esc(state.config.owner)}/${esc(state.config.repo)}</div>
+          <div class="row-sub">${connected ? 'Bağlı' : 'Token bekleniyor'}</div>
         </div>
-        ${connected ? `<button id="btnToggleGhForm" class="btn btn-soft btn-sm" type="button">${showForm ? 'Gizle' : 'Düzenle'}</button>` : '<span class="badge badge-amber">Kurulum</span>'}
-      </div>
-
+        <span class="row-right ${connected ? 'positive' : 'accent'}">${showForm ? 'Kapat' : 'Düzenle'} ${SVG_CHEV}</span>
+      </button>
       ${showForm ? `
-        <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+        <div class="inset-expand">
           <div class="grid-2">
-            <div class="field"><label>Kullanıcı</label><input id="cfgOwner" class="input" value="${esc(state.config.owner)}" /></div>
-            <div class="field"><label>Repo</label><input id="cfgRepo" class="input" value="${esc(state.config.repo)}" /></div>
+            <div class="field"><label>Kullanıcı</label><input id="cfgOwner" class="field-input" value="${esc(state.config.owner)}" /></div>
+            <div class="field"><label>Repo</label><input id="cfgRepo" class="field-input" value="${esc(state.config.repo)}" /></div>
           </div>
-          <div class="field"><label>Branch</label><input id="cfgBranch" class="input" value="${esc(state.config.branch || 'main')}" /></div>
-          <div class="field"><label>Fine-Grained Token (PAT)</label><input id="cfgToken" class="input" type="password" placeholder="github_pat_..." value="${esc(state.config.token || '')}" autocomplete="off" /></div>
+          <div class="field"><label>Branch</label><input id="cfgBranch" class="field-input" value="${esc(state.config.branch || 'main')}" /></div>
+          <div class="field"><label>Fine-Grained Token</label><input id="cfgToken" class="field-input mono" type="password" placeholder="github_pat_..." value="${esc(state.config.token || '')}" autocomplete="off" /></div>
           <button id="btnSaveConfig" class="btn btn-primary btn-block" type="button">Kaydet & Bağlan</button>
         </div>
       ` : ''}
-    </div>
-
-    <div class="list-group">
-      <button id="btnPull" class="list-row" type="button">
-        <span style="font-weight:600;">GitHub'dan Yenile</span>
-        <span class="chevron">↓</span>
+      <button id="btnPull" class="inset-row" type="button">
+        <span class="row-title">Verileri Yenile</span>
+        <span class="row-right">${SVG_CHEV}</span>
       </button>
-      <button id="btnPush" class="list-row" type="button">
-        <span style="font-weight:600;">Bekleyenleri Gönder</span>
-        <span class="badge ${pendingCount ? 'badge-amber' : ''}">${pendingCount}</span>
+      <button id="btnPush" class="inset-row" type="button">
+        <span class="row-title">Bekleyenleri Gönder</span>
+        <span class="row-right mono">${pendingCount} ${SVG_CHEV}</span>
       </button>
-      <button id="btnExportJSON" class="list-row" type="button">
-        <span style="font-weight:600;">JSON Yedek İndir</span>
-        <span class="chevron">›</span>
+      <button id="btnExportJSON" class="inset-row" type="button">
+        <span class="row-title">JSON Yedek İndir</span>
+        <span class="row-right">${SVG_CHEV}</span>
       </button>
     </div>
   `;
@@ -1394,7 +1429,6 @@ function renderSettingsTab() {
       state.config.restSec = Number(btn.dataset.restSec);
       saveJSON(STORAGE_KEYS.CONFIG, state.config);
       renderSettingsTab();
-      showToast(`Dinlenme: ${state.config.restSec} sn`);
     });
   });
 
@@ -1415,7 +1449,7 @@ function renderSettingsTab() {
         e.target.checked = false;
         state.config.notify = false;
         saveJSON(STORAGE_KEYS.CONFIG, state.config);
-        showToast('Bildirim izni verilmedi.');
+        showToast('Bildirim izni verilmedi');
         return;
       }
     }
@@ -1442,7 +1476,7 @@ function renderSettingsTab() {
         renderSettingsTab();
       }
     } else {
-      showToast('Ayarlar kaydedildi.');
+      showToast('Kaydedildi');
     }
   });
 
@@ -1457,7 +1491,7 @@ function renderSettingsTab() {
   });
 }
 
-// ---------------- Modals ----------------
+// ---------------- Exercise Modal ----------------
 
 function openExerciseModal() {
   document.getElementById('exerciseSearch').value = '';
@@ -1496,13 +1530,13 @@ function renderExerciseModalList() {
   const listEl = document.getElementById('exerciseList');
   listEl.innerHTML = filtered.map((e) => `
     <button class="ex-pick" type="button" data-pick-ex="${esc(e.name)}">
-      <div>
-        <div style="font-weight:700; font-size:14.5px;">${esc(e.name)}</div>
-        <div class="muted small">${esc(e.muscle)}${e.peakPR ? ` · PR ${e.peakPR.weight}×${e.peakPR.reps}` : ''}</div>
+      <div style="min-width:0;">
+        <div class="row-title" style="font-size:14.5px;">${esc(e.name)}</div>
+        <div class="row-sub mono">${esc(e.muscle)}${e.peakPR ? ` · PR ${e.peakPR.weight}×${e.peakPR.reps}` : ''}</div>
       </div>
-      <span class="badge badge-green">+</span>
+      <span class="row-right accent">Ekle</span>
     </button>
-  `).join('') || '<div class="muted small" style="padding:12px;">Hareket bulunamadı.</div>';
+  `).join('') || '<div class="caption" style="padding:12px;">Hareket bulunamadı.</div>';
 
   listEl.querySelectorAll('[data-pick-ex]').forEach((btn) => {
     btn.addEventListener('click', () => addExerciseToActive(btn.dataset.pickEx));
@@ -1511,22 +1545,15 @@ function renderExerciseModalList() {
 
 // ---------------- Navigation & Boot ----------------
 
-const TAB_TITLES = {
-  workout: 'Antrenman',
-  history: 'Geçmiş',
-  body: 'Ölçüm',
-  settings: 'Ayarlar',
-};
-
 function switchTab(tab) {
   state.tab = tab;
-  document.getElementById('headerTitle').textContent = TAB_TITLES[tab] || 'Workout';
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   renderAll();
 }
 
 function renderAll() {
+  renderHeader();
   renderWorkoutTab();
   renderHistoryTab();
   renderBodyTab();
@@ -1538,12 +1565,6 @@ async function init() {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  document.getElementById('syncBadge').addEventListener('click', () => {
-    if (!hasGitHubConfig()) switchTab('settings');
-    else if (state.pending.workouts || state.pending.measurements || state.pending.sessions?.length) pushPendingToGitHub(false);
-    else pullFromGitHub(false);
-  });
-
   document.getElementById('restMinus').addEventListener('click', () => adjustRestTimer(-15));
   document.getElementById('restPlus').addEventListener('click', () => adjustRestTimer(15));
   document.getElementById('restSkip').addEventListener('click', stopRestTimer);
@@ -1553,13 +1574,10 @@ async function init() {
   });
   document.getElementById('exerciseSearch').addEventListener('input', renderExerciseModalList);
 
-  // Kilit ekranından / arka plandan dönünce kronometreyi anında senkronize et
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      if (state.timer.endAt) {
-        tickRestTimer();
-        if (getRestRemainingMs() > 0) acquireWakeLock();
-      }
+    if (document.visibilityState === 'visible' && state.timer.endAt) {
+      tickRestTimer();
+      if (getRestRemainingMs() > 0) acquireWakeLock();
     }
   });
 
