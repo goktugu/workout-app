@@ -1,5 +1,5 @@
-// Workout PWA v9 — Bespoke OLED fitness tracker
-import { renderMuscleMapSVG, renderMuscleHeatmapSVG } from './muscles.js';
+// Workout PWA v10 — Bespoke OLED fitness tracker
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG } from './muscles.js';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -47,7 +47,10 @@ const state = {
   historyQuery: '',
   historyLimit: 20,
   historyChartMode: 'monthly',
+  historySelectedMuscle: null,
   muscleFilter: 'Tümü',
+  pickerShowMap: false,
+  pickerMuscleZone: null,
   ghFormOpen: false,
   ntfyFormOpen: false,
   activeCardioOpen: false,
@@ -907,8 +910,28 @@ function buildProgressChartSVG(points, unit) {
   `;
 }
 
-function computeMuscleZoneCounts(workoutsList) {
+function getZoneMatchKeys(zone) {
+  if (zone === 'front_delts') return ['front_delts', 'side_delts'];
+  if (zone === 'rear_delts') return ['rear_delts', 'side_delts'];
+  return [zone];
+}
+
+function getExercisesForZone(zone, excludeName = '') {
+  const keys = getZoneMatchKeys(zone);
+  const all = state.catalog?.exercises || [];
+  const primary = [];
+  const secondary = [];
+  for (const ex of all) {
+    if (excludeName && ex.name === excludeName) continue;
+    if ((ex.primary || []).some((z) => keys.includes(z))) primary.push(ex);
+    else if ((ex.secondary || []).some((z) => keys.includes(z))) secondary.push(ex);
+  }
+  return [...primary, ...secondary];
+}
+
+function computeMuscleZoneBreakdown(workoutsList) {
   const counts = {};
+  const byZone = {};
   for (const w of workoutsList || []) {
     for (const ex of w.exercises || []) {
       const info = getExerciseInfo(ex.name);
@@ -916,13 +939,135 @@ function computeMuscleZoneCounts(workoutsList) {
       if (wSets <= 0) continue;
       for (const z of info.primary || []) {
         counts[z] = (counts[z] || 0) + wSets;
+        if (!byZone[z]) byZone[z] = new Map();
+        const prev = byZone[z].get(ex.name) || { sets: 0, role: 'primary' };
+        prev.sets += wSets;
+        prev.role = 'primary';
+        byZone[z].set(ex.name, prev);
       }
       for (const z of info.secondary || []) {
         counts[z] = (counts[z] || 0) + wSets * 0.45;
+        if (!byZone[z]) byZone[z] = new Map();
+        const prev = byZone[z].get(ex.name) || { sets: 0, role: 'secondary' };
+        prev.sets += wSets;
+        byZone[z].set(ex.name, prev);
       }
     }
   }
-  return counts;
+  const details = {};
+  for (const [z, m] of Object.entries(byZone)) {
+    details[z] = Array.from(m.entries())
+      .map(([name, d]) => ({ name, sets: d.sets, role: d.role }))
+      .sort((a, b) => b.sets - a.sets);
+  }
+  return { counts, details };
+}
+
+function computeMuscleZoneCounts(workoutsList) {
+  return computeMuscleZoneBreakdown(workoutsList).counts;
+}
+
+function renderHeatmapInspector(zone, breakdown, emptyLabel = 'Son 7 günde çalışılmadı') {
+  if (!zone) return '';
+  const keys = getZoneMatchKeys(zone);
+  const label = MUSCLE_TR[zone] || zone;
+  let total = breakdown.counts[zone] || 0;
+  let rows = breakdown.details[zone] || [];
+  if (total === 0 && keys.length > 1) {
+    const alt = keys.find((k) => (breakdown.counts[k] || 0) > 0);
+    if (alt) {
+      total = breakdown.counts[alt] || 0;
+      rows = breakdown.details[alt] || [];
+    }
+  }
+  const maxVal = Math.max(1, ...Object.values(breakdown.counts || {}));
+  const ratio = total / maxVal;
+  let pillCls = '';
+  let pillText = 'Dinlenmiş · 0 set';
+  if (total > 0) {
+    const rounded = Math.round(total);
+    if (ratio >= 0.72) { pillCls = 'hot'; pillText = `Yüksek · ${rounded} set`; }
+    else if (ratio >= 0.36) { pillCls = 'primary'; pillText = `Orta · ${rounded} set`; }
+    else { pillCls = 'secondary'; pillText = `Hafif · ${rounded} set`; }
+  }
+
+  const suggestions = total <= 0 ? getExercisesForZone(zone).slice(0, 4) : [];
+
+  return `
+    <div class="muscle-inspector">
+      <div class="muscle-inspector-top">
+        <div class="muscle-inspector-title">
+          <span>${esc(label)}</span>
+          <span class="muscle-role-pill ${pillCls}">${pillText}</span>
+        </div>
+        <button class="muscle-inspector-close" type="button" data-close-inspector aria-label="Kapat">${SVG_X}</button>
+      </div>
+      ${rows.length ? rows.slice(0, 5).map((r) => `
+        <div class="inspector-ex-row">
+          <button type="button" class="ex-name-btn" data-open-progress="${esc(r.name)}" style="color:var(--text); font-size:12.5px; font-weight:600;">
+            <span>${esc(r.name)}</span>
+          </button>
+          <span class="mono" style="font-size:11.5px; color:var(--text-3);">${r.sets} set${r.role === 'secondary' ? ' · ikincil' : ''}</span>
+        </div>
+      `).join('') : `
+        <div class="caption" style="margin-bottom:4px;">${esc(emptyLabel)}. Bu kası çalıştıran hareketler:</div>
+        <div class="inspector-pills">
+          ${suggestions.map((ex) => `
+            <button type="button" class="inspector-pill-btn" data-open-progress="${esc(ex.name)}">${esc(ex.name)}</button>
+          `).join('') || '<span class="caption">Katalogda hareket yok.</span>'}
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderAnatomyInspector(zone, exerciseName, info) {
+  if (!zone) return '';
+  const label = MUSCLE_TR[zone] || zone;
+  const isP = (info.primary || []).includes(zone);
+  const isS = !isP && (info.secondary || []).includes(zone);
+  const pillCls = isP ? 'primary' : (isS ? 'secondary' : '');
+  const pillText = isP ? 'Birincil Hedef' : (isS ? 'İkincil Destek' : 'Bu harekette pasif');
+  const related = getExercisesForZone(zone, exerciseName).slice(0, 4);
+
+  return `
+    <div class="muscle-inspector">
+      <div class="muscle-inspector-top">
+        <div class="muscle-inspector-title">
+          <span>${esc(label)}</span>
+          <span class="muscle-role-pill ${pillCls}">${pillText}</span>
+        </div>
+        <button class="muscle-inspector-close" type="button" data-close-inspector aria-label="Kapat">${SVG_X}</button>
+      </div>
+      ${related.length ? `
+        <div class="caption">Bu kası çalıştıran diğer hareketler:</div>
+        <div class="inspector-pills">
+          ${related.map((ex) => `
+            <button type="button" class="inspector-pill-btn" data-open-progress="${esc(ex.name)}">${esc(ex.name)}</button>
+          `).join('')}
+        </div>
+      ` : '<div class="caption">Bu kas için katalogda başka hareket yok.</div>'}
+    </div>
+  `;
+}
+
+function bindMuscleMapClicks(root, onSelect) {
+  root.querySelectorAll('.muscle-zone[data-muscle]').forEach((g) => {
+    g.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerHaptic('light');
+      playTapPop();
+      onSelect(g.dataset.muscle);
+    });
+  });
+  root.querySelectorAll('[data-muscle-chip]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerHaptic('light');
+      playTapPop();
+      onSelect(btn.dataset.muscleChip);
+    });
+  });
 }
 
 function stopMotionLoop() {
@@ -930,7 +1075,7 @@ function stopMotionLoop() {
   state.motionInterval = null;
 }
 
-function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode = '1rm') {
+function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode = '1rm', selectedZone = null) {
   stopMotionLoop();
   const info = getExerciseInfo(exerciseName);
   const rec = getExerciseRecords(exerciseName);
@@ -968,12 +1113,15 @@ function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode =
         </div>
       ` : ''}
 
-      <div class="chart-box">
+      <div class="chart-box" id="progressMuscleCard">
         <div class="row-between" style="margin-bottom:4px;">
           <span style="font-size:13px; font-weight:700;">Çalışan Kaslar</span>
           <a href="${ytUrl}" target="_blank" rel="noopener noreferrer" class="caption" style="color:var(--blue); text-decoration:none; font-weight:600;">Form Videosu ↗</a>
         </div>
-        ${renderMuscleMapSVG(info.primary || [], info.secondary || [])}
+        <div id="progressMuscleInner">
+          ${renderMuscleMapSVG(info.primary || [], info.secondary || [], { selectedZone, hint: !selectedZone })}
+          ${renderAnatomyInspector(selectedZone, exerciseName, info)}
+        </div>
       </div>
 
       ${cues.length ? `
@@ -987,6 +1135,30 @@ function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode =
         </div>
       ` : ''}
     `;
+
+    const wireAnatomyMap = (curZone) => {
+      const box = body.querySelector('#progressMuscleInner');
+      if (!box) return;
+      bindMuscleMapClicks(box, (z) => {
+        const nextZone = curZone === z ? null : z;
+        box.innerHTML = `
+          ${renderMuscleMapSVG(info.primary || [], info.secondary || [], { selectedZone: nextZone, hint: !nextZone })}
+          ${renderAnatomyInspector(nextZone, exerciseName, info)}
+        `;
+        wireAnatomyMap(nextZone);
+      });
+      box.querySelector('[data-close-inspector]')?.addEventListener('click', () => {
+        box.innerHTML = renderMuscleMapSVG(info.primary || [], info.secondary || [], { selectedZone: null, hint: true });
+        wireAnatomyMap(null);
+      });
+      box.querySelectorAll('[data-open-progress]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          triggerHaptic('light');
+          openExerciseProgressModal(btn.dataset.openProgress, 'form', chartMode, null);
+        });
+      });
+    };
+    wireAnatomyMap(selectedZone);
 
     // 2-frame smooth motion cross-fade
     if (img0) {
@@ -1095,7 +1267,7 @@ function openWorkoutSummaryModal(workout, prsHit = []) {
   document.getElementById('summaryModalTitle').textContent = 'Antrenman Tamamlandı';
   document.getElementById('summaryModalSub').textContent = `${workout.name} · ${fmtShortDate(workout.date)}`;
 
-  const zoneCounts = computeMuscleZoneCounts([workout]);
+  const breakdown = computeMuscleZoneBreakdown([workout]);
 
   const muscleCounts = new Map();
   for (const ex of workout.exercises || []) {
@@ -1137,7 +1309,7 @@ function openWorkoutSummaryModal(workout, prsHit = []) {
 
     <div class="chart-box">
       <div style="font-size:13px; font-weight:700; margin-bottom:6px;">Çalışan Kas Haritası</div>
-      ${renderMuscleHeatmapSVG(zoneCounts)}
+      <div id="summaryMuscleInner">${renderMuscleHeatmapSVG(breakdown.counts)}</div>
     </div>
 
     ${muscles.length ? `
@@ -1160,6 +1332,31 @@ function openWorkoutSummaryModal(workout, prsHit = []) {
       <button id="btnSummaryDone" class="btn btn-primary" type="button">Tamam</button>
     </div>
   `;
+
+  const wireSummaryMap = (curZone) => {
+    const box = body.querySelector('#summaryMuscleInner');
+    if (!box) return;
+    bindMuscleMapClicks(box, (z) => {
+      const nextZone = curZone === z ? null : z;
+      box.innerHTML = `
+        ${renderMuscleHeatmapSVG(breakdown.counts, { selectedZone: nextZone, hint: !nextZone })}
+        ${renderHeatmapInspector(nextZone, breakdown, 'Bu seansta çalışılmadı')}
+      `;
+      wireSummaryMap(nextZone);
+    });
+    box.querySelector('[data-close-inspector]')?.addEventListener('click', () => {
+      box.innerHTML = renderMuscleHeatmapSVG(breakdown.counts, { selectedZone: null, hint: true });
+      wireSummaryMap(null);
+    });
+    box.querySelectorAll('[data-open-progress]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        triggerHaptic('light');
+        closeModal('summaryModal');
+        openExerciseProgressModal(btn.dataset.openProgress, 'form');
+      });
+    });
+  };
+  wireSummaryMap(null);
 
   body.querySelector('#btnSummaryCopy')?.addEventListener('click', async () => {
     try {
@@ -1713,7 +1910,7 @@ function renderHistoryTab() {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 7);
   const recent7d = all.filter((w) => new Date(w.date) >= cutoff);
-  const weekZones = computeMuscleZoneCounts(recent7d);
+  const weekBreakdown = computeMuscleZoneBreakdown(recent7d);
 
   const q = state.historyQuery.trim().toLowerCase();
   const filtered = q
@@ -1752,7 +1949,10 @@ function renderHistoryTab() {
           </div>
         </div>
         ${state.historyChartMode === 'muscles' ? `
-          <div style="margin-top:8px;">${renderMuscleHeatmapSVG(weekZones)}</div>
+          <div id="historyMuscleWrap" style="margin-top:8px;">
+            ${renderMuscleHeatmapSVG(weekBreakdown.counts, { selectedZone: state.historySelectedMuscle, hint: !state.historySelectedMuscle })}
+            ${renderHeatmapInspector(state.historySelectedMuscle, weekBreakdown, 'Son 7 günde çalışılmadı')}
+          </div>
         ` : `
           <div class="bar-chart">
             ${bars.map((b) => `
@@ -1787,6 +1987,24 @@ function renderHistoryTab() {
       <button id="btnMoreHistory" class="btn btn-secondary btn-block" type="button">Daha Fazla (${filtered.length - visible.length})</button>
     ` : ''}
   `;
+
+  const histMapWrap = el.querySelector('#historyMuscleWrap');
+  if (histMapWrap) {
+    bindMuscleMapClicks(histMapWrap, (z) => {
+      state.historySelectedMuscle = state.historySelectedMuscle === z ? null : z;
+      renderHistoryTab();
+    });
+    histMapWrap.querySelector('[data-close-inspector]')?.addEventListener('click', () => {
+      state.historySelectedMuscle = null;
+      renderHistoryTab();
+    });
+    histMapWrap.querySelectorAll('[data-open-progress]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        triggerHaptic('light');
+        openExerciseProgressModal(btn.dataset.openProgress, 'form');
+      });
+    });
+  }
 
   el.querySelector('#historySearch')?.addEventListener('input', (e) => {
     state.historyQuery = e.target.value;
@@ -2098,7 +2316,7 @@ function renderSettingsTab() {
         <span class="row-right">${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v9</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v10</div>
   `;
 
   el.querySelectorAll('[data-rest-sec]').forEach((btn) => {
@@ -2206,6 +2424,8 @@ function renderSettingsTab() {
 function openExerciseModal() {
   document.getElementById('exerciseSearch').value = '';
   state.muscleFilter = 'Tümü';
+  state.pickerMuscleZone = null;
+  state.pickerShowMap = false;
   renderExerciseModalList();
   document.getElementById('exerciseModal').classList.remove('hidden');
 }
@@ -2268,26 +2488,63 @@ function renderExerciseModalList() {
   const muscles = ['Tümü', 'Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps'];
   const q = document.getElementById('exerciseSearch').value.trim().toLowerCase();
 
+  const toggleBtn = document.getElementById('btnTogglePickerMap');
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('active', state.pickerShowMap || !!state.pickerMuscleZone);
+    toggleBtn.setAttribute('aria-pressed', String(state.pickerShowMap));
+  }
+
   const filtersEl = document.getElementById('muscleFilters');
-  filtersEl.innerHTML = muscles.map((m) => `
-    <button class="chip ${state.muscleFilter === m ? 'active' : ''}" type="button" data-muscle="${m}">${m}</button>
+  filtersEl.innerHTML = (state.pickerMuscleZone ? `
+    <button class="chip active" type="button" data-clear-zone="1">${esc(MUSCLE_TR[state.pickerMuscleZone] || state.pickerMuscleZone)} ×</button>
+  ` : '') + muscles.map((m) => `
+    <button class="chip ${!state.pickerMuscleZone && state.muscleFilter === m ? 'active' : ''}" type="button" data-muscle="${m}">${m}</button>
   `).join('');
+
+  filtersEl.querySelector('[data-clear-zone]')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    state.pickerMuscleZone = null;
+    renderExerciseModalList();
+  });
 
   filtersEl.querySelectorAll('[data-muscle]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      state.pickerMuscleZone = null;
       state.muscleFilter = btn.dataset.muscle;
       renderExerciseModalList();
     });
   });
 
+  const zoneKeys = state.pickerMuscleZone ? getZoneMatchKeys(state.pickerMuscleZone) : null;
   const filtered = exercises.filter((e) => {
-    if (state.muscleFilter !== 'Tümü' && e.muscle !== state.muscleFilter) return false;
+    if (zoneKeys) {
+      const hitP = (e.primary || []).some((z) => zoneKeys.includes(z));
+      const hitS = (e.secondary || []).some((z) => zoneKeys.includes(z));
+      if (!hitP && !hitS) return false;
+    } else if (state.muscleFilter !== 'Tümü' && e.muscle !== state.muscleFilter) {
+      return false;
+    }
     if (q && !e.name.toLowerCase().includes(q) && !e.muscle.toLowerCase().includes(q)) return false;
     return true;
   });
 
+  if (zoneKeys) {
+    filtered.sort((a, b) => {
+      const aP = (a.primary || []).some((z) => zoneKeys.includes(z)) ? 0 : 1;
+      const bP = (b.primary || []).some((z) => zoneKeys.includes(z)) ? 0 : 1;
+      return aP - bP;
+    });
+  }
+
   const listEl = document.getElementById('exerciseList');
-  listEl.innerHTML = filtered.map((e) => `
+  const mapHtml = state.pickerShowMap ? `
+    <div class="picker-map-card" id="pickerMuscleCard">
+      ${renderMusclePickerSVG(state.pickerMuscleZone)}
+    </div>
+  ` : '';
+
+  listEl.innerHTML = mapHtml + (filtered.map((e) => `
     <button class="ex-pick" type="button" data-pick-ex="${esc(e.name)}">
       <div style="min-width:0;">
         <div class="row-title" style="font-size:14.5px;">${esc(e.name)}</div>
@@ -2295,7 +2552,16 @@ function renderExerciseModalList() {
       </div>
       <span class="row-right accent">Ekle</span>
     </button>
-  `).join('') || '<div class="caption" style="padding:12px;">Hareket bulunamadı.</div>';
+  `).join('') || '<div class="caption" style="padding:12px;">Hareket bulunamadı.</div>');
+
+  const mapCard = listEl.querySelector('#pickerMuscleCard');
+  if (mapCard) {
+    bindMuscleMapClicks(mapCard, (z) => {
+      state.pickerMuscleZone = state.pickerMuscleZone === z ? null : z;
+      if (state.pickerMuscleZone) state.muscleFilter = 'Tümü';
+      renderExerciseModalList();
+    });
+  }
 
   listEl.querySelectorAll('[data-pick-ex]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2348,6 +2614,11 @@ async function init() {
   });
   initSwipeToDismiss();
   document.getElementById('exerciseSearch').addEventListener('input', renderExerciseModalList);
+  document.getElementById('btnTogglePickerMap')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    state.pickerShowMap = !state.pickerShowMap;
+    renderExerciseModalList();
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.timer.endAt) {
