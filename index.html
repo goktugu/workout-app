@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0f14" />
+  <meta name="theme-color" content="#080b10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Workout" />
-  <title>Workout — Kişisel Antrenman Takibi</title>
+  <title>Workout</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
@@ -18,82 +18,92 @@
     <!-- Top Header -->
     <header class="top-bar">
       <div class="top-bar-left">
-        <div class="brand-dot"></div>
-        <div>
-          <h1 id="headerTitle" class="header-title">Antrenman</h1>
-          <div id="headerSubtitle" class="header-subtitle">goktugu/workout</div>
-        </div>
+        <h1 id="headerTitle" class="header-title">Antrenman</h1>
       </div>
-      <div class="top-bar-right">
-        <button id="syncBadge" class="sync-pill" type="button" title="GitHub Senkron Durumu">
+      <div class="top-bar-right" id="headerRight">
+        <button id="syncBadge" class="sync-pill" type="button" aria-label="Senkron durumu">
           <span class="sync-dot"></span>
           <span id="syncText">Yerel</span>
         </button>
       </div>
     </header>
 
-    <!-- Rest Timer Floating Banner -->
-    <div id="restBanner" class="rest-banner hidden" role="status" aria-live="polite">
-      <div class="rest-info">
-        <span class="rest-label">Dinlenme</span>
-        <span id="restClock" class="rest-clock">01:30</span>
-      </div>
-      <div class="rest-actions">
-        <button id="restMinus" class="rest-btn" type="button">-15s</button>
-        <button id="restPlus" class="rest-btn" type="button">+15s</button>
-        <button id="restSkip" class="rest-btn rest-skip" type="button">Atla</button>
+    <!-- Dynamic Rest Timer Floating Pill -->
+    <div id="restBanner" class="rest-pill hidden" role="status" aria-live="polite">
+      <div class="rest-progress-bg"><div id="restProgress" class="rest-progress-fill"></div></div>
+      <div class="rest-pill-inner">
+        <div class="rest-left">
+          <span class="rest-dot"></span>
+          <span id="restClock" class="rest-clock">01:30</span>
+          <span id="wakeTag" class="wake-tag hidden" title="Ekran açık tutuluyor">●</span>
+        </div>
+        <div class="rest-actions">
+          <button id="restMinus" class="rest-btn" type="button">-15s</button>
+          <button id="restPlus" class="rest-btn" type="button">+15s</button>
+          <button id="restSkip" class="rest-btn rest-close" type="button" aria-label="Atla">✕</button>
+        </div>
       </div>
     </div>
 
     <!-- Main Scrollable Content -->
     <main class="main-content">
-      <!-- TAB 1: WORKOUT -->
       <section id="tab-workout" class="tab-panel active"></section>
-
-      <!-- TAB 2: HISTORY -->
       <section id="tab-history" class="tab-panel"></section>
-
-      <!-- TAB 3: MEASUREMENTS & GLP-1 -->
       <section id="tab-body" class="tab-panel"></section>
-
-      <!-- TAB 4: SETTINGS & SYNC -->
       <section id="tab-settings" class="tab-panel"></section>
     </main>
 
-    <!-- Bottom Navigation -->
+    <!-- Floating Glass Bottom Navigation -->
     <nav class="bottom-nav" aria-label="Ana menü">
       <button class="nav-btn active" data-tab="workout" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M4 9v6"/><path d="M20 9v6"/><path d="M7 7v10"/><path d="M17 7v10"/><path d="M7 12h10"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M4 9.5v5"/><path d="M20 9.5v5"/><path d="M7 7v10"/><path d="M17 7v10"/><path d="M7 12h10"/></svg>
         <span>Antrenman</span>
       </button>
       <button class="nav-btn" data-tab="history" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
         <span>Geçmiş</span>
       </button>
       <button class="nav-btn" data-tab="body" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
         <span>Ölçüm</span>
       </button>
       <button class="nav-btn" data-tab="settings" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Senkron</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="11" cy="18" r="2" fill="currentColor"/></svg>
+        <span>Ayarlar</span>
       </button>
     </nav>
   </div>
 
-  <!-- Exercise Picker Modal -->
+  <!-- Exercise Picker Bottom Sheet -->
   <div id="exerciseModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-backdrop" data-close-modal="exerciseModal"></div>
     <div class="modal-sheet">
+      <div class="sheet-handle"></div>
       <div class="modal-header">
         <h2 id="modalTitle">Hareket Ekle</h2>
-        <button class="icon-btn" type="button" data-close-modal="exerciseModal" aria-label="Kapat">✕</button>
+        <button class="circle-btn" type="button" data-close-modal="exerciseModal" aria-label="Kapat">✕</button>
       </div>
       <div class="modal-controls">
-        <input id="exerciseSearch" type="search" class="input" placeholder="Hareket ara (ör. Low Row, Cable, Leg...)" autocomplete="off" />
+        <input id="exerciseSearch" type="search" class="input search-input" placeholder="Hareket ara..." autocomplete="off" />
         <div id="muscleFilters" class="chip-row"></div>
       </div>
       <div id="exerciseList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- History Session Detail Bottom Sheet -->
+  <div id="sessionModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle">
+    <div class="modal-backdrop" data-close-modal="sessionModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div>
+          <h2 id="sessionModalTitle">Seans Detayı</h2>
+          <div id="sessionModalSub" class="muted small"></div>
+        </div>
+        <button class="circle-btn" type="button" data-close-modal="sessionModal" aria-label="Kapat">✕</button>
+      </div>
+      <div id="sessionModalBody" class="modal-list"></div>
     </div>
   </div>
 
