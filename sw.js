@@ -1,10 +1,10 @@
-const CACHE_NAME = 'workout-pwa-v10';
+const CACHE_NAME = 'workout-pwa-v10b';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
-  './muscles.js',
+  './styles.css?v=10',
+  './app.js?v=10',
+  './muscles.js?v=10',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -13,7 +13,15 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        ASSETS.map((url) =>
+          fetch(new Request(url, { cache: 'no-cache' }))
+            .then((res) => (res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -31,7 +39,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok && event.request.method === 'GET') {
           const clone = res.clone();

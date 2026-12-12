@@ -1,5 +1,5 @@
 // Workout PWA v10 — Bespoke OLED fitness tracker
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG } from './muscles.js';
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG } from './muscles.js?v=10';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -2315,6 +2315,10 @@ function renderSettingsTab() {
         <span class="row-title">JSON Yedek İndir</span>
         <span class="row-right">${SVG_CHEV}</span>
       </button>
+      <button id="btnForceUpdate" class="inset-row" type="button">
+        <span class="row-title">Uygulamayı Güncelle</span>
+        <span class="row-right accent">Yenile ${SVG_CHEV}</span>
+      </button>
     </div>
     <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v10</div>
   `;
@@ -2416,6 +2420,21 @@ function renderSettingsTab() {
     a.href = URL.createObjectURL(blob);
     a.download = `workout_backup_${todayStr()}.json`;
     a.click();
+  });
+
+  el.querySelector('#btnForceUpdate')?.addEventListener('click', async () => {
+    showToast('Güncelleniyor...');
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch { /* ignore */ }
+    window.location.replace(`${window.location.pathname}?u=${Date.now()}`);
   });
 }
 
@@ -2628,7 +2647,21 @@ async function init() {
   });
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let swReloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (swReloading) return;
+      swReloading = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
   }
 
   await loadBundledFallback();
