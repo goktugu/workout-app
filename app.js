@@ -1,5 +1,5 @@
-// Workout PWA v10 — Bespoke OLED fitness tracker
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG } from './muscles.js?v=10';
+// Workout PWA v11 — Bespoke OLED fitness tracker
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG } from './muscles.js?v=11';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -393,10 +393,13 @@ function getCurrentWeekDays() {
 
 function triggerHaptic(style = 'light') {
   if (!state.config.haptic) return;
-  // iOS 17.4+ Native Taptic Engine via hidden <input type="checkbox" switch>
+  // iOS 17.4+ Native Taptic Engine via hidden <label for="iosHaptic"> (skip while typing so keyboard never dismisses)
   try {
-    const sw = document.getElementById('iosHaptic');
-    if (sw) sw.click();
+    const tag = document.activeElement?.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      const lbl = document.getElementById('iosHapticLabel') || document.getElementById('iosHaptic');
+      if (lbl) lbl.click();
+    }
   } catch {}
   // Android / supported browsers
   try {
@@ -1254,7 +1257,7 @@ function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode =
     });
   });
 
-  document.getElementById('progressModal').classList.remove('hidden');
+  openModal('progressModal');
 }
 
 function openWorkoutSummaryModal(workout, prsHit = []) {
@@ -1368,7 +1371,7 @@ function openWorkoutSummaryModal(workout, prsHit = []) {
   });
   body.querySelector('#btnSummaryDone')?.addEventListener('click', () => closeModal('summaryModal'));
 
-  document.getElementById('summaryModal').classList.remove('hidden');
+  openModal('summaryModal');
 }
 
 async function finishActiveWorkout() {
@@ -1572,7 +1575,7 @@ function renderWorkoutTab() {
       </div>
       <div class="live-metric">
         <span class="live-lbl">Hacim</span>
-        <span class="live-val">${doneVol.toLocaleString('tr-TR')} kg</span>
+        <span id="liveVolume" class="live-val">${doneVol.toLocaleString('tr-TR')} kg</span>
       </div>
       <div class="live-metric">
         <span class="live-lbl">Set</span>
@@ -1734,6 +1737,8 @@ function renderWorkoutTab() {
       const [ei, si, field] = inp.dataset.setField.split(':');
       state.active.exercises[ei].sets[si][field] = e.target.value;
       persistActive();
+      const volEl = document.getElementById('liveVolume');
+      if (volEl) volEl.textContent = `${calcVolume(state.active).toLocaleString('tr-TR')} kg`;
     });
   });
 
@@ -1805,7 +1810,13 @@ function renderWorkoutTab() {
 
   el.querySelectorAll('[data-remove-ex]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.active.exercises.splice(Number(btn.dataset.removeEx), 1);
+      const idx = Number(btn.dataset.removeEx);
+      const ex = state.active.exercises[idx];
+      const hasDone = ex?.sets?.some((s) => s.done);
+      if (hasDone && !confirm(`${ex.name} hareketini ve tamamlanan setlerini kaldırmak istiyor musun?`)) {
+        return;
+      }
+      state.active.exercises.splice(idx, 1);
       triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
@@ -1895,7 +1906,7 @@ function openSessionModal(workoutId) {
     }
   });
 
-  document.getElementById('sessionModal').classList.remove('hidden');
+  openModal('sessionModal');
 }
 
 function renderHistoryTab() {
@@ -1906,22 +1917,40 @@ function renderHistoryTab() {
   const monthCount = all.filter((w) => (w.date || '').startsWith(thisMonth)).length;
   const bars = buildMonthlyBars(all);
 
-  // Son 7 gün kas ısı haritası
+  // Son 7 gün kas ısı haritası (yerel YYYY-MM-DD karşılaştırması)
   const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 7);
-  const recent7d = all.filter((w) => new Date(w.date) >= cutoff);
+  cutoff.setDate(cutoff.getDate() - 6);
+  const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
+  const recent7d = all.filter((w) => (w.date || '') >= cutoffStr);
   const weekBreakdown = computeMuscleZoneBreakdown(recent7d);
 
-  const q = state.historyQuery.trim().toLowerCase();
-  const filtered = q
-    ? all.filter((w) =>
-        (w.name || '').toLowerCase().includes(q) ||
-        (w.date || '').includes(q) ||
-        (w.exercises || []).some((e) => e.name.toLowerCase().includes(q))
-      )
-    : all;
-
-  const visible = filtered.slice(0, state.historyLimit);
+  const renderHistoryRows = () => {
+    const q = state.historyQuery.trim().toLowerCase();
+    const filtered = q
+      ? all.filter((w) =>
+          (w.name || '').toLowerCase().includes(q) ||
+          (w.date || '').includes(q) ||
+          (w.exercises || []).some((e) => e.name.toLowerCase().includes(q))
+        )
+      : all;
+    const visible = filtered.slice(0, state.historyLimit);
+    return `
+      <div class="inset-list">
+        ${visible.length === 0 ? '<div class="inset-row static caption">Kayıt bulunamadı.</div>' : visible.map((w) => `
+          <button class="inset-row" type="button" data-open-session="${esc(w.id)}">
+            <div style="min-width:0;">
+              <div class="row-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(w.name)}</div>
+              <div class="row-sub">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set</div>
+            </div>
+            <span class="row-right mono">${calcVolume(w).toLocaleString('tr-TR')} kg ${SVG_CHEV}</span>
+          </button>
+        `).join('')}
+      </div>
+      ${filtered.length > visible.length ? `
+        <button id="btnMoreHistory" class="btn btn-secondary btn-block" type="button">Daha Fazla (${filtered.length - visible.length})</button>
+      ` : ''}
+    `;
+  };
 
   el.innerHTML = `
     <div class="summary-strip">
@@ -1971,22 +2000,22 @@ function renderHistoryTab() {
       <input id="historySearch" type="search" class="field-input" placeholder="Hareket veya tarih ara..." value="${esc(state.historyQuery)}" autocomplete="off" />
     </div>
 
-    <div class="inset-list">
-      ${visible.length === 0 ? '<div class="inset-row static caption">Kayıt bulunamadı.</div>' : visible.map((w) => `
-        <button class="inset-row" type="button" data-open-session="${esc(w.id)}">
-          <div style="min-width:0;">
-            <div class="row-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(w.name)}</div>
-            <div class="row-sub">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set</div>
-          </div>
-          <span class="row-right mono">${calcVolume(w).toLocaleString('tr-TR')} kg ${SVG_CHEV}</span>
-        </button>
-      `).join('')}
-    </div>
-
-    ${filtered.length > visible.length ? `
-      <button id="btnMoreHistory" class="btn btn-secondary btn-block" type="button">Daha Fazla (${filtered.length - visible.length})</button>
-    ` : ''}
+    <div id="historyListWrap">${renderHistoryRows()}</div>
   `;
+
+  const bindHistoryRows = () => {
+    const wrap = el.querySelector('#historyListWrap');
+    if (!wrap) return;
+    wrap.querySelectorAll('[data-open-session]').forEach((row) => {
+      row.addEventListener('click', () => openSessionModal(row.dataset.openSession));
+    });
+    wrap.querySelector('#btnMoreHistory')?.addEventListener('click', () => {
+      state.historyLimit += 25;
+      wrap.innerHTML = renderHistoryRows();
+      bindHistoryRows();
+    });
+  };
+  bindHistoryRows();
 
   const histMapWrap = el.querySelector('#historyMuscleWrap');
   if (histMapWrap) {
@@ -2009,12 +2038,10 @@ function renderHistoryTab() {
   el.querySelector('#historySearch')?.addEventListener('input', (e) => {
     state.historyQuery = e.target.value;
     state.historyLimit = 20;
-    const pos = e.target.selectionStart;
-    renderHistoryTab();
-    const inp = document.getElementById('historySearch');
-    if (inp) {
-      inp.focus();
-      inp.setSelectionRange(pos, pos);
+    const wrap = el.querySelector('#historyListWrap');
+    if (wrap) {
+      wrap.innerHTML = renderHistoryRows();
+      bindHistoryRows();
     }
   });
 
@@ -2024,15 +2051,6 @@ function renderHistoryTab() {
       triggerHaptic('light');
       renderHistoryTab();
     });
-  });
-
-  el.querySelectorAll('[data-open-session]').forEach((row) => {
-    row.addEventListener('click', () => openSessionModal(row.dataset.openSession));
-  });
-
-  el.querySelector('#btnMoreHistory')?.addEventListener('click', () => {
-    state.historyLimit += 25;
-    renderHistoryTab();
   });
 }
 
@@ -2129,7 +2147,7 @@ function openBodyModal() {
     });
   });
 
-  document.getElementById('bodyModal').classList.remove('hidden');
+  openModal('bodyModal');
 }
 
 function renderBodyTab() {
@@ -2210,9 +2228,13 @@ function renderBodyTab() {
   `;
 
   el.querySelector('#btnQuickWater')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    playTapPop();
     saveTodayMeasurement({ waterL: Math.round((curWater + 0.5) * 100) / 100 });
   });
   el.querySelector('#btnQuickProtein')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    playTapPop();
     saveTodayMeasurement({ proteinG: curProtein + 30 });
   });
   el.querySelector('#btnOpenBodyModal')?.addEventListener('click', openBodyModal);
@@ -2320,7 +2342,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v10</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v11</div>
   `;
 
   el.querySelectorAll('[data-rest-sec]').forEach((btn) => {
@@ -2440,13 +2462,22 @@ function renderSettingsTab() {
 
 // ---------------- Exercise Modal ----------------
 
+function openModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  document.body.classList.add('modal-open');
+  const list = modal.querySelector('.modal-list');
+  if (list) list.scrollTop = 0;
+}
+
 function openExerciseModal() {
   document.getElementById('exerciseSearch').value = '';
   state.muscleFilter = 'Tümü';
   state.pickerMuscleZone = null;
   state.pickerShowMap = false;
   renderExerciseModalList();
-  document.getElementById('exerciseModal').classList.remove('hidden');
+  openModal('exerciseModal');
 }
 
 function closeModal(id) {
@@ -2458,6 +2489,9 @@ function closeModal(id) {
     sheet.style.transform = '';
   }
   modal?.classList.add('hidden');
+  if (!document.querySelector('.modal:not(.hidden)')) {
+    document.body.classList.remove('modal-open');
+  }
 }
 
 function initSwipeToDismiss() {
@@ -2468,21 +2502,31 @@ function initSwipeToDismiss() {
     if (!sheet) return;
     let startY = 0;
     let deltaY = 0;
+    let tracking = false;
     let dragging = false;
 
     const onStart = (e) => {
       if (e.touches.length !== 1) return;
+      if (e.target.closest('button, a, input, select, textarea, [data-close-modal]')) return;
       startY = e.touches[0].clientY;
       deltaY = 0;
-      dragging = true;
-      sheet.classList.add('dragging');
+      tracking = true;
+      dragging = false;
     };
     const onMove = (e) => {
-      if (!dragging) return;
+      if (!tracking) return;
       deltaY = Math.max(0, e.touches[0].clientY - startY);
-      sheet.style.transform = `translateY(${deltaY}px)`;
+      if (!dragging && deltaY > 8) {
+        dragging = true;
+        sheet.classList.add('dragging');
+      }
+      if (dragging) {
+        sheet.style.transform = `translateY(${deltaY}px)`;
+      }
     };
     const onEnd = () => {
+      if (!tracking) return;
+      tracking = false;
       if (!dragging) return;
       dragging = false;
       sheet.classList.remove('dragging');
@@ -2498,6 +2542,7 @@ function initSwipeToDismiss() {
       el.addEventListener('touchstart', onStart, { passive: true });
       el.addEventListener('touchmove', onMove, { passive: true });
       el.addEventListener('touchend', onEnd, { passive: true });
+      el.addEventListener('touchcancel', onEnd, { passive: true });
     });
   });
 }
@@ -2629,7 +2674,17 @@ async function init() {
   });
 
   document.querySelectorAll('[data-close-modal]').forEach((el) => {
-    el.addEventListener('click', () => closeModal(el.dataset.closeModal));
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerHaptic('light');
+      closeModal(el.dataset.closeModal);
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const openModals = Array.from(document.querySelectorAll('.modal:not(.hidden)'));
+    const top = openModals[openModals.length - 1];
+    if (top) closeModal(top.id);
   });
   initSwipeToDismiss();
   document.getElementById('exerciseSearch').addEventListener('input', renderExerciseModalList);
