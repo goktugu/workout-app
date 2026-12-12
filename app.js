@@ -458,12 +458,13 @@ async function releaseWakeLock() {
 }
 
 let ntfyAdjustTimeout = null;
+const NTFY_REST_SEQ = 'workout-rest';
 
 function cleanNtfyTopic(raw = '') {
   return raw.trim().replace(/^https?:\/\/ntfy\.sh\//i, '').replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
-async function cancelNtfyPush(seqId) {
+async function cancelNtfyPush(seqId = NTFY_REST_SEQ) {
   const topic = cleanNtfyTopic(state.config.ntfyTopic);
   if (!topic || !seqId) return;
   try {
@@ -473,11 +474,12 @@ async function cancelNtfyPush(seqId) {
   } catch {}
 }
 
-async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null) {
+async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, seqId = NTFY_REST_SEQ) {
   const topic = cleanNtfyTopic(state.config.ntfyTopic);
   const sec = Math.round(delaySec);
-  if (!topic || sec < 10) return '';
-  const seqId = `wt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  if (!topic || sec < 10) return false;
+  // Önce aynı kimlikli bekleyen bildirimi temizle ki asla üst üste binmesin
+  await cancelNtfyPush(seqId);
   try {
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -489,16 +491,14 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null) 
         priority: 4,
         delay: `${sec}s`,
         sequence_id: seqId,
-        icon: 'https://goktugu.github.io/workout-app/icon-192.png',
         attach: 'https://goktugu.github.io/workout-app/icon-192.png',
         filename: 'workout.png',
         click: 'https://goktugu.github.io/workout-app/',
       }),
     });
-    if (!res.ok) return '';
-    return seqId;
+    return res.ok;
   } catch {
-    return '';
+    return false;
   }
 }
 
@@ -532,14 +532,12 @@ function tickRestTimer() {
 function startRestTimer(seconds, exerciseName = '') {
   unlockAudio();
   clearTimeout(ntfyAdjustTimeout);
-  const prevSeq = state.timer.ntfySeqId;
-  if (prevSeq) cancelNtfyPush(prevSeq);
 
   const sec = seconds ?? (Number(state.config.restSec) || 90);
   state.timer = {
     endAt: Date.now() + sec * 1000,
     totalSec: sec,
-    ntfySeqId: '',
+    ntfySeqId: NTFY_REST_SEQ,
     exerciseName: exerciseName || '',
   };
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
@@ -548,13 +546,13 @@ function startRestTimer(seconds, exerciseName = '') {
   renderRestBanner();
   state.restInterval = setInterval(tickRestTimer, 250);
 
-  if (cleanNtfyTopic(state.config.ntfyTopic) && sec >= 10) {
-    scheduleNtfyPush(sec, exerciseName).then((seqId) => {
-      if (seqId && state.timer.endAt > Date.now()) {
-        state.timer.ntfySeqId = seqId;
-        saveJSON(STORAGE_KEYS.TIMER, state.timer);
+  if (cleanNtfyTopic(state.config.ntfyTopic)) {
+    ntfyAdjustTimeout = setTimeout(() => {
+      const remSec = Math.round(getRestRemainingMs() / 1000);
+      if (remSec >= 10) {
+        scheduleNtfyPush(remSec, state.timer.exerciseName, null, NTFY_REST_SEQ);
       }
-    });
+    }, 250);
   }
 }
 
@@ -569,27 +567,19 @@ function adjustRestTimer(deltaSec) {
   if (cleanNtfyTopic(state.config.ntfyTopic)) {
     clearTimeout(ntfyAdjustTimeout);
     ntfyAdjustTimeout = setTimeout(async () => {
-      if (state.timer.ntfySeqId) {
-        await cancelNtfyPush(state.timer.ntfySeqId);
-        state.timer.ntfySeqId = '';
-      }
       const remSec = Math.round(getRestRemainingMs() / 1000);
       if (remSec >= 10) {
-        const seqId = await scheduleNtfyPush(remSec, state.timer.exerciseName);
-        if (seqId && state.timer.endAt > Date.now()) {
-          state.timer.ntfySeqId = seqId;
-        }
+        await scheduleNtfyPush(remSec, state.timer.exerciseName, null, NTFY_REST_SEQ);
+      } else {
+        await cancelNtfyPush(NTFY_REST_SEQ);
       }
-      saveJSON(STORAGE_KEYS.TIMER, state.timer);
-    }, 450);
+    }, 500);
   }
 }
 
 function stopRestTimer() {
   clearTimeout(ntfyAdjustTimeout);
-  if (state.timer.ntfySeqId) {
-    cancelNtfyPush(state.timer.ntfySeqId);
-  }
+  cancelNtfyPush(NTFY_REST_SEQ);
   state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, ntfySeqId: '', exerciseName: '' };
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   clearInterval(state.restInterval);
@@ -1527,6 +1517,7 @@ function renderSettingsTab() {
         <span class="row-right">${SVG_CHEV}</span>
       </button>
     </div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v7</div>
   `;
 
   el.querySelectorAll('[data-rest-sec]').forEach((btn) => {
@@ -1567,20 +1558,24 @@ function renderSettingsTab() {
     showToast(topic ? 'ntfy kanalı kaydedildi' : 'ntfy kapatıldı');
   });
 
-  el.querySelector('#btnTestNtfy')?.addEventListener('click', async () => {
+  el.querySelector('#btnTestNtfy')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
     const topic = cleanNtfyTopic(el.querySelector('#cfgNtfyTopic').value);
     if (!topic) {
       showToast('Önce kanal adı gir veya Oluştur\'a bas');
       return;
     }
+    btn.disabled = true;
     state.config.ntfyTopic = topic;
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
-    const seqId = await scheduleNtfyPush(10, '', 'Test başarılı! Kilit ekranı bildirimi çalışıyor.');
-    if (seqId) {
+    const ok = await scheduleNtfyPush(10, '', 'Test başarılı! Kilit ekranı bildirimi çalışıyor.', 'workout-test');
+    if (ok) {
       showToast('10 sn sonrası ayarlandı — ekranı kilitle!');
     } else {
       showToast('ntfy.sh bağlantı hatası');
     }
+    setTimeout(() => { btn.disabled = false; }, 3500);
   });
 
   el.querySelector('#btnToggleGhForm')?.addEventListener('click', () => {
