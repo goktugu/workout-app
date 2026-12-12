@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Workout" />
+  <title>Workout</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar" id="topBar">
+      <div class="top-bar-left" id="headerLeft">
+        <h1 id="headerTitle" class="header-title">Antrenman</h1>
+      </div>
+      <div class="top-bar-right" id="headerRight">
+        <button id="syncBtn" class="icon-status-btn" type="button" aria-label="Senkronize et">
+          <span id="syncDot" class="status-dot"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Rest Timer Compact Bar -->
+    <div id="restBanner" class="rest-bar hidden" role="status" aria-live="polite">
+      <div class="rest-bar-track"><div id="restProgress" class="rest-bar-fill"></div></div>
+      <div class="rest-bar-inner">
+        <div class="rest-bar-left">
+          <svg class="rest-ring" viewBox="0 0 32 32" aria-hidden="true">
+            <circle class="rest-ring-bg" cx="16" cy="16" r="13"/>
+            <circle id="restRingCircle" class="rest-ring-fg" cx="16" cy="16" r="13"/>
+          </svg>
+          <div>
+            <div class="rest-label">Dinlenme</div>
+            <div id="restClock" class="rest-clock">01:30</div>
+          </div>
+        </div>
+        <div class="rest-bar-actions">
+          <button id="restMinus" class="rest-chip" type="button">−15s</button>
+          <button id="restPlus" class="rest-chip" type="button">+15s</button>
+          <button id="restSkip" class="rest-chip rest-skip" type="button">Atla</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- iOS 17.4+ Native Taptic Engine Haptic Bridge -->
+    <label id="iosHapticLabel" for="iosHaptic" class="sr-only" aria-hidden="true" tabindex="-1"><input id="iosHaptic" type="checkbox" switch tabindex="-1" /></label>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content">
+      <section id="tab-workout" class="tab-panel active"></section>
+      <section id="tab-history" class="tab-panel"></section>
+      <section id="tab-body" class="tab-panel"></section>
+      <section id="tab-settings" class="tab-panel"></section>
+    </main>
+
+    <!-- Native Tab Bar -->
+    <nav class="bottom-nav" aria-label="Ana menü">
+      <button class="nav-btn active" data-tab="workout" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M4 9.5v5"/><path d="M20 9.5v5"/><path d="M7 7v10"/><path d="M17 7v10"/><path d="M7 12h10"/></svg>
+        <span>Antrenman</span>
+      </button>
+      <button class="nav-btn" data-tab="history" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+        <span>Geçmiş</span>
+      </button>
+      <button class="nav-btn" data-tab="body" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+        <span>Ölçüm</span>
+      </button>
+      <button class="nav-btn" data-tab="settings" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="var(--bg)"/><circle cx="15" cy="17" r="2.2" fill="var(--bg)"/></svg>
+        <span>Ayarlar</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Exercise Picker Bottom Sheet -->
+  <div id="exerciseModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" data-close-modal="exerciseModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <h2 id="modalTitle">Hareket Ekle</h2>
+        <button class="close-btn" type="button" data-close-modal="exerciseModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-controls">
+        <div class="picker-search-row">
+          <input id="exerciseSearch" type="search" class="field-input" placeholder="Hareket ara..." autocomplete="off" />
+          <button id="btnTogglePickerMap" class="map-toggle-btn" type="button" aria-pressed="false" title="Kas Haritasından Seç">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><path d="M8 9.5h8l1.2 5.2-1.8.4-.9-3.6v8.5h-2v-4.5h-1V20h-2v-8.5l-.9 3.6-1.8-.4L8 9.5z"/></svg>
+            <span>Harita</span>
+          </button>
+        </div>
+        <div id="muscleFilters" class="chip-row"></div>
+      </div>
+      <div id="exerciseList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- History Session Detail Bottom Sheet -->
+  <div id="sessionModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle">
+    <div class="modal-backdrop" data-close-modal="sessionModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h2 id="sessionModalTitle">Seans</h2>
+          <div id="sessionModalSub" class="caption"></div>
+        </div>
+        <button class="close-btn" type="button" data-close-modal="sessionModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="sessionModalBody" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- Body Measurement Entry Bottom Sheet -->
+  <div id="bodyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bodyModalTitle">
+    <div class="modal-backdrop" data-close-modal="bodyModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <h2 id="bodyModalTitle">Ölçüm Gir</h2>
+        <button class="close-btn" type="button" data-close-modal="bodyModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="bodyModalBody" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- Exercise Progress Chart Bottom Sheet -->
+  <div id="progressModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="progressModalTitle">
+    <div class="modal-backdrop" data-close-modal="progressModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h2 id="progressModalTitle">Hareket</h2>
+          <div id="progressModalSub" class="caption"></div>
+        </div>
+        <button class="close-btn" type="button" data-close-modal="progressModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="progressModalBody" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- Post-Workout Summary Bottom Sheet -->
+  <div id="summaryModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="summaryModalTitle">
+    <div class="modal-backdrop" data-close-modal="summaryModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h2 id="summaryModalTitle">Antrenman Tamamlandı</h2>
+          <div id="summaryModalSub" class="caption"></div>
+        </div>
+        <button class="close-btn" type="button" data-close-modal="summaryModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="summaryModalBody" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js?v=12" type="module"></script>
+</body>
+</html>
