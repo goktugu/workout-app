@@ -1,5 +1,6 @@
 // Workout PWA v11 — Bespoke OLED fitness tracker
 import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG } from './muscles.js?v=11b';
+import { EXERCISE_META } from './exercise-meta.js?v=11c';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -377,9 +378,15 @@ function getExerciseInfo(name) {
     equipment: 'Machine',
     step: 2.5,
   };
-  if (base.primary && base.primary.length > 0) return base;
+  const meta = EXERCISE_META[name] || {};
   const inferred = inferMuscleZones(base.name || name, base.muscle);
-  return { ...base, primary: inferred.primary, secondary: base.secondary?.length ? base.secondary : inferred.secondary };
+  return {
+    ...base,
+    imgId: base.imgId || meta.imgId || '',
+    primary: base.primary?.length ? base.primary : (meta.primary?.length ? meta.primary : inferred.primary),
+    secondary: base.secondary?.length ? base.secondary : (meta.secondary?.length ? meta.secondary : inferred.secondary),
+    cues: base.cues?.length ? base.cues : (meta.cues || []),
+  };
 }
 
 function getLastPerformance(exerciseName) {
@@ -952,8 +959,9 @@ function getExercisesForZone(zone, excludeName = '') {
   const secondary = [];
   for (const ex of all) {
     if (excludeName && ex.name === excludeName) continue;
-    if ((ex.primary || []).some((z) => keys.includes(z))) primary.push(ex);
-    else if ((ex.secondary || []).some((z) => keys.includes(z))) secondary.push(ex);
+    const info = getExerciseInfo(ex.name);
+    if ((info.primary || []).some((z) => keys.includes(z))) primary.push(ex);
+    else if ((info.secondary || []).some((z) => keys.includes(z))) secondary.push(ex);
   }
   return [...primary, ...secondary];
 }
@@ -2609,8 +2617,9 @@ function renderExerciseModalList() {
   const zoneKeys = state.pickerMuscleZone ? getZoneMatchKeys(state.pickerMuscleZone) : null;
   const filtered = exercises.filter((e) => {
     if (zoneKeys) {
-      const hitP = (e.primary || []).some((z) => zoneKeys.includes(z));
-      const hitS = (e.secondary || []).some((z) => zoneKeys.includes(z));
+      const info = getExerciseInfo(e.name);
+      const hitP = (info.primary || []).some((z) => zoneKeys.includes(z));
+      const hitS = (info.secondary || []).some((z) => zoneKeys.includes(z));
       if (!hitP && !hitS) return false;
     } else if (state.muscleFilter !== 'Tümü' && e.muscle !== state.muscleFilter) {
       return false;
@@ -2621,8 +2630,8 @@ function renderExerciseModalList() {
 
   if (zoneKeys) {
     filtered.sort((a, b) => {
-      const aP = (a.primary || []).some((z) => zoneKeys.includes(z)) ? 0 : 1;
-      const bP = (b.primary || []).some((z) => zoneKeys.includes(z)) ? 0 : 1;
+      const aP = (getExerciseInfo(a.name).primary || []).some((z) => zoneKeys.includes(z)) ? 0 : 1;
+      const bP = (getExerciseInfo(b.name).primary || []).some((z) => zoneKeys.includes(z)) ? 0 : 1;
       return aP - bP;
     });
   }
