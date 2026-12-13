@@ -1,6 +1,8 @@
-// KADANS PWA v18 — Interactive Monthly Calendar & Isolated Muscle Highlighting
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=18';
-import { EXERCISE_META } from './exercise-meta.js?v=18';
+// KADANS PWA v19 — Logo, 50 Püf Noktası, Ağırlık Koçu, Isınma/Plaka, Toparlanma Radarı, Rutin Editörü, Süper Set, Haftalık Seri & PNG Seans Kartı
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=19';
+import { EXERCISE_META } from './exercise-meta.js?v=19';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=19';
+import { exportSessionCardPNG } from './share-card.js?v=19';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -13,6 +15,8 @@ const THEMES = [
   { id: 'kinetic',   name: 'Kinetic',   sub: 'Atletik · kırmızı',     themeColor: '#050507', bg: '#050507', card: '#14151c', accent: '#ff375f', bar: '#ffffff', burst: ['#ff375f', '#ff7a59', '#ffffff'] },
   { id: 'manifesto', name: 'MANİFESTO', sub: 'Brutalist · kağıt',     themeColor: '#ece9e0', bg: '#ece9e0', card: '#e2dfd5', accent: '#ff2600', bar: '#0a0a0c', burst: ['#ff2600', '#0a0a0c', '#ff6b4a'] },
 ];
+
+const KADANS_LOGO_SVG = `<svg class="brand-mark" width="21" height="21" viewBox="0 0 512 512" aria-hidden="true"><rect x="108" y="88" width="66" height="336" rx="10" fill="currentColor"/><polygon points="208,248 342,88 416,88 280,248" fill="currentColor"/><polygon points="208,266 282,266 416,424 338,424" fill="currentColor"/><rect x="208" y="234" width="74" height="44" rx="7" fill="var(--blue)"/></svg>`;
 
 const ICONS = {
   play: '<svg class="ui-ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
@@ -28,6 +32,15 @@ const ICONS = {
   water: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l5.7 6.8a7.4 7.4 0 1 1-11.4 0L12 2.7z"/></svg>',
   flame: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.2 3.1 6 5.8 6 10.2a6 6 0 1 1-12 0c0-2.1.8-4 2.2-5.4.1 1.7 1.2 2.9 2.3 2.9-.5-2.6.2-5.2 1.5-7.7z"/></svg>',
   scale: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10a4 4 0 0 1 8 0"/><line x1="12" y1="10" x2="14.2" y2="7.8"/></svg>',
+  spark: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>',
+  refresh: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
+  star: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  starFilled: '<svg class="ui-ico" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+  link: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  share: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>',
+  edit: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+  arrowUp: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
+  arrowDown: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
 };
 
 function getRoutineIcon(tpl) {
@@ -56,6 +69,9 @@ const STORAGE_KEYS = {
   ACTIVE: 'wt_active_session_v1',
   PENDING: 'wt_pending_sync_v1',
   TIMER: 'wt_rest_timer_v2',
+  TIPS_FAVS: 'wt_tips_favs_v1',
+  TIPS_CUSTOM: 'wt_tips_custom_v1',
+  TIPS_SEEN: 'wt_tips_seen_v1',
 };
 
 const DEFAULT_CONFIG = {
@@ -71,6 +87,7 @@ const DEFAULT_CONFIG = {
   ntfyTopic: '',
   theme: 'classic',
   motion: true,
+  showTips: true,
 };
 
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -91,16 +108,26 @@ const state = {
   workouts: loadJSON(STORAGE_KEYS.WORKOUTS, []),
   measurements: loadJSON(STORAGE_KEYS.MEASUREMENTS, null),
   active: loadJSON(STORAGE_KEYS.ACTIVE, null),
-  pending: loadJSON(STORAGE_KEYS.PENDING, { workouts: false, measurements: false, sessions: [] }),
+  pending: loadJSON(STORAGE_KEYS.PENDING, { workouts: false, measurements: false, catalog: false, sessions: [] }),
   timer: loadJSON(STORAGE_KEYS.TIMER, { endAt: 0, totalSec: 90, ntfySeqId: '', exerciseName: '' }),
   syncStatus: 'local',
   historyQuery: '',
   historyLimit: 20,
   historyChartMode: 'calendar',
+  historyMuscleMode: 'volume',
   historySelectedMuscle: null,
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth(),
   calSelectedDate: null,
+  tipsFavs: loadJSON(STORAGE_KEYS.TIPS_FAVS, []),
+  tipsCustom: loadJSON(STORAGE_KEYS.TIPS_CUSTOM, []),
+  tipsSeen: loadJSON(STORAGE_KEYS.TIPS_SEEN, []),
+  activeTipId: null,
+  restTip: null,
+  tipsFilter: 'Tümü',
+  tipsFormOpen: false,
+  routineDraft: null,
+  routineSearch: '',
   muscleFilter: 'Tümü',
   pickerShowMap: false,
   pickerMuscleZone: null,
@@ -300,7 +327,7 @@ function setSyncStatus(status) {
 }
 
 function refreshSyncIndicator() {
-  const hasPending = state.pending.workouts || state.pending.measurements || (state.pending.sessions?.length > 0);
+  const hasPending = state.pending.workouts || state.pending.measurements || state.pending.catalog || (state.pending.sessions?.length > 0);
   if (!hasGitHubConfig()) setSyncStatus('local');
   else if (hasPending) setSyncStatus('pending');
   else setSyncStatus('synced');
@@ -319,8 +346,10 @@ async function pullFromGitHub(silent = false) {
       ghReadJSON('data/measurements.json'),
     ]);
 
-    state.catalog = catRes.content;
-    saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+    if (!state.pending.catalog) {
+      state.catalog = catRes.content;
+      saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+    }
 
     const remoteWorkouts = woRes.content.workouts || [];
     const byId = new Map(remoteWorkouts.map((w) => [w.id, w]));
@@ -353,7 +382,7 @@ async function pushPendingToGitHub(silent = false) {
     refreshSyncIndicator();
     return false;
   }
-  const hasPending = state.pending.workouts || state.pending.measurements || (state.pending.sessions?.length > 0);
+  const hasPending = state.pending.workouts || state.pending.measurements || state.pending.catalog || (state.pending.sessions?.length > 0);
   if (!hasPending) {
     refreshSyncIndicator();
     if (!silent) showToast('Tüm veriler güncel');
@@ -389,6 +418,11 @@ async function pushPendingToGitHub(silent = false) {
     if (state.pending.measurements && state.measurements) {
       await ghWriteJSON('data/measurements.json', state.measurements, `measurements: update (${todayStr()})`);
       state.pending.measurements = false;
+      saveJSON(STORAGE_KEYS.PENDING, state.pending);
+    }
+    if (state.pending.catalog && state.catalog) {
+      await ghWriteJSON('data/catalog.json', state.catalog, `routines: update catalog.json (${todayStr()})`);
+      state.pending.catalog = false;
       saveJSON(STORAGE_KEYS.PENDING, state.pending);
     }
 
@@ -521,6 +555,265 @@ function getCurrentWeekDays() {
     days.push({ label: TR_DAYS[i], iso, isToday: i === dayIdx, trained: trainedDates.has(iso) });
   }
   return days;
+}
+
+// ---------------- KADANS v19 Engines: Streak, 50 Tips, Coach, Recovery, Plates & Share ----------------
+
+function getMondayIso(isoStr) {
+  const [y, m, d] = (isoStr || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const dt = new Date(y, m - 1, d);
+  const offset = (dt.getDay() + 6) % 7;
+  dt.setDate(dt.getDate() - offset);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+}
+
+function computeWeeklyStreak(workouts, weeklyGoal = 3) {
+  const countsByWeek = new Map();
+  for (const w of workouts || []) {
+    const mon = getMondayIso(w.date);
+    if (!mon) continue;
+    countsByWeek.set(mon, (countsByWeek.get(mon) || 0) + 1);
+  }
+  const now = new Date();
+  const dayIdx = (now.getDay() + 6) % 7;
+  const curMon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayIdx);
+  const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  let streak = 0;
+  const thisMonIso = toIso(curMon);
+  const thisWeekHit = (countsByWeek.get(thisMonIso) || 0) >= weeklyGoal;
+  if (thisWeekHit) streak = 1;
+
+  for (let wk = 1; wk <= 52; wk++) {
+    const prevMon = new Date(curMon);
+    prevMon.setDate(curMon.getDate() - wk * 7);
+    const cnt = countsByWeek.get(toIso(prevMon)) || 0;
+    if (cnt >= weeklyGoal) streak++;
+    else break;
+  }
+  return streak;
+}
+
+function getAllTips() {
+  const custom = (state.tipsCustom || []).map((t) => ({ ...t, custom: true }));
+  return [...custom, ...BUILTIN_TIPS];
+}
+
+function isTipFav(tipId) {
+  return (state.tipsFavs || []).includes(String(tipId));
+}
+
+function toggleTipFav(tipId) {
+  const key = String(tipId);
+  const set = new Set(state.tipsFavs || []);
+  if (set.has(key)) set.delete(key);
+  else set.add(key);
+  state.tipsFavs = Array.from(set);
+  saveJSON(STORAGE_KEYS.TIPS_FAVS, state.tipsFavs);
+}
+
+function pickRandomTip({ excludeId = null, preferZones = null } = {}) {
+  const all = getAllTips();
+  if (!all.length) return null;
+  let pool = all;
+  if (preferZones?.length) {
+    const matched = all.filter((t) => (t.zones || []).some((z) => preferZones.includes(z)));
+    if (matched.length) pool = matched;
+  }
+  const recent = new Set((state.tipsSeen || []).slice(-15).map(String));
+  let candidates = pool.filter((t) => String(t.id) !== String(excludeId) && !recent.has(String(t.id)));
+  if (!candidates.length) {
+    candidates = pool.filter((t) => String(t.id) !== String(excludeId));
+  }
+  if (!candidates.length) candidates = pool;
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  if (chosen) {
+    state.tipsSeen = [...(state.tipsSeen || []).filter((x) => String(x) !== String(chosen.id)), String(chosen.id)].slice(-20);
+    saveJSON(STORAGE_KEYS.TIPS_SEEN, state.tipsSeen);
+  }
+  return chosen;
+}
+
+function getActiveHomeTip() {
+  const all = getAllTips();
+  if (!all.length) return null;
+  if (state.activeTipId != null) {
+    const found = all.find((t) => String(t.id) === String(state.activeTipId));
+    if (found) return found;
+  }
+  const picked = pickRandomTip();
+  if (picked) state.activeTipId = picked.id;
+  return picked;
+}
+
+function getProgressiveOverloadCoach(exerciseName, targetRepsStr = '10-12') {
+  const last = getLastPerformance(exerciseName);
+  if (!last || !last.sets?.length) return null;
+  const info = getExerciseInfo(exerciseName);
+  const nums = String(targetRepsStr || '10-12').match(/\d+/g)?.map(Number) || [10, 12];
+  const upperRep = nums[nums.length - 1] || 12;
+  const topW = Number(last.top?.weight) || 0;
+  if (topW <= 0) return null;
+
+  const workSets = last.sets.filter((s) => !s.warmup && Number(s.weight) > 0 && Number(s.reps) > 0);
+  if (!workSets.length) return null;
+  const hitUpperCount = workSets.filter((s) => Number(s.weight) >= topW && Number(s.reps) >= upperRep).length;
+  const needed = Math.min(2, workSets.length);
+
+  if (hitUpperCount >= needed) {
+    const isDb = /dumbbell|dambıl/i.test(info.equipment || exerciseName);
+    const step = info.step || (isDb && topW <= 20 ? 2 : 2.5);
+    const nextW = Math.round((topW + step) * 10) / 10;
+    return {
+      mode: 'up',
+      suggestedWeight: nextW,
+      step,
+      text: `+${step} kg dene (${nextW} kg)`,
+    };
+  }
+  return {
+    mode: 'reps',
+    suggestedWeight: topW,
+    step: 0,
+    text: `${topW} kg · +1 tekrar hedefle`,
+  };
+}
+
+function computeMuscleRecoveryHours(workouts) {
+  const hoursMap = {};
+  const lastInfoMap = {};
+  const nowMs = Date.now();
+
+  for (const w of workouts || []) {
+    if (!w.date) continue;
+    const [y, m, d] = w.date.split('-').map(Number);
+    if (!y || !m || !d) continue;
+    const [hh, mm] = (w.startTime || '12:00').split(':').map(Number);
+    const ts = new Date(y, m - 1, d, Number.isFinite(hh) ? hh : 12, Number.isFinite(mm) ? mm : 0).getTime();
+    const diffH = Math.max(0.5, (nowMs - ts) / 3600000);
+
+    for (const ex of w.exercises || []) {
+      const workSets = (ex.sets || []).filter((s) => !s.warmup && s.done !== false).length;
+      if (workSets <= 0) continue;
+      const info = getExerciseInfo(ex.name);
+      for (const z of info.primary || []) {
+        if (hoursMap[z] == null || diffH < hoursMap[z]) {
+          hoursMap[z] = diffH;
+          lastInfoMap[z] = { date: w.date, exercise: ex.name, sets: workSets, role: 'birincil' };
+        }
+      }
+      for (const z of info.secondary || []) {
+        const effH = diffH + 12; // ikincil kaslar daha hızlı toparlanır
+        if (hoursMap[z] == null || effH < hoursMap[z]) {
+          hoursMap[z] = effH;
+          lastInfoMap[z] = { date: w.date, exercise: ex.name, sets: workSets, role: 'ikincil' };
+        }
+      }
+    }
+  }
+  return { hoursMap, lastInfoMap };
+}
+
+function getUnderworkedMuscles(weekCounts) {
+  const keyGroups = [
+    { key: 'side_delts', label: 'Yan Omuz' },
+    { key: 'rear_delts', label: 'Arka Omuz' },
+    { key: 'hamstrings', label: 'Arka Bacak' },
+    { key: 'lats', label: 'Kanat (Lat)' },
+    { key: 'mid_back', label: 'Orta Sırt' },
+    { key: 'quads', label: 'Ön Bacak' },
+    { key: 'chest', label: 'Göğüs' },
+    { key: 'calves', label: 'Kalf' },
+  ];
+  return keyGroups
+    .map((g) => ({ ...g, sets: Number(weekCounts?.[g.key] || 0) }))
+    .filter((g) => g.sets < 3)
+    .sort((a, b) => a.sets - b.sets)
+    .slice(0, 3);
+}
+
+function renderRecoveryInspector(zone, recovery) {
+  if (!zone) return '';
+  const label = MUSCLE_TR[zone] || zone;
+  const hours = recovery.hoursMap?.[zone];
+  const meta = recovery.lastInfoMap?.[zone];
+  let statusTxt = 'Tamamen Hazır';
+  let pillCls = 'hot';
+  let detailTxt = 'Son günlerde çalışılmadı — yüksek verimle yüklenebilirsin.';
+
+  if (typeof hours === 'number') {
+    const hRound = Math.max(1, Math.round(hours));
+    const timeLbl = hRound >= 48 ? `${Math.round(hRound / 24)} gün önce` : `${hRound} saat önce`;
+    if (hours <= 24) {
+      statusTxt = 'Dinleniyor';
+      pillCls = 'rest';
+      detailTxt = `Son çalışma: ${meta?.exercise || 'Antrenman'} (${timeLbl}). En az 24–48 saat dinlenme önerilir.`;
+    } else if (hours <= 48) {
+      statusTxt = 'Toparlanıyor';
+      pillCls = 'mid';
+      detailTxt = `Son çalışma: ${meta?.exercise || 'Antrenman'} (${timeLbl}). Hafif/ikincil çalışma uygun, tam yük yarın ideal.`;
+    } else {
+      statusTxt = 'Hazır';
+      pillCls = 'hot';
+      detailTxt = `Son çalışma: ${meta?.exercise || 'Antrenman'} (${timeLbl}). Kas tamamen toparlandı.`;
+    }
+  }
+
+  return `
+    <div class="muscle-inspector">
+      <div class="muscle-inspector-top">
+        <div class="muscle-inspector-title">
+          <span>${esc(label)}</span>
+          <span class="muscle-role-pill ${pillCls}">${statusTxt}</span>
+        </div>
+        <button class="muscle-inspector-close" type="button" data-close-inspector aria-label="Kapat">${SVG_X}</button>
+      </div>
+      <div class="caption" style="color:var(--text-2); line-height:1.45;">${esc(detailTxt)}</div>
+    </div>
+  `;
+}
+
+function buildPlateBreakdown(totalKg, barKg = 20) {
+  const total = Number(totalKg) || 0;
+  if (total <= barKg) return { perSide: [], remainder: 0, note: total > 0 ? `Bar (${barKg} kg) veya makine pini` : '—' };
+  let rem = (total - barKg) / 2;
+  const plates = [20, 15, 10, 5, 2.5, 1.25];
+  const perSide = [];
+  for (const p of plates) {
+    while (rem >= p - 0.001) {
+      perSide.push(p);
+      rem -= p;
+    }
+  }
+  return { perSide, remainder: Math.round(rem * 100) / 100 };
+}
+
+async function handleExportSessionCard(workout, btnEl = null) {
+  if (!workout) return;
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const themeMeta = getActiveThemeMeta();
+    const breakdown = computeMuscleZoneBreakdown([workout]);
+    const svgPair = renderRawHeatmapSVGs(breakdown.counts);
+    const res = await exportSessionCardPNG(workout, {
+      themeId: themeMeta.id,
+      themeName: themeMeta.name,
+      vol: calcVolume(workout),
+      setsCount: calcSets(workout),
+      dateLabel: fmtShortDate(workout.date).toUpperCase(),
+      svgPair,
+    });
+    if (res?.ok) {
+      triggerHaptic('success');
+      showToast(res.method === 'share' ? 'Seans kartı paylaşıldı' : 'Seans kartı PNG indirildi');
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('Kart oluşturulamadı');
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
 }
 
 // ---------------- Haptics & Web Audio Sound Engine ----------------
@@ -746,6 +1039,8 @@ function startRestTimer(seconds, exerciseName = '') {
   clearTimeout(ntfyAdjustTimeout);
 
   const sec = seconds ?? (Number(state.config.restSec) || 90);
+  const exZones = exerciseName ? getExerciseInfo(exerciseName).primary : null;
+  state.restTip = pickRandomTip({ excludeId: state.restTip?.id, preferZones: exZones });
   state.timer = {
     endAt: Date.now() + sec * 1000,
     totalSec: sec,
@@ -793,6 +1088,7 @@ function stopRestTimer() {
   clearTimeout(ntfyAdjustTimeout);
   cancelNtfyPush(NTFY_REST_SEQ);
   state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, ntfySeqId: '', exerciseName: '' };
+  state.restTip = null;
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   clearInterval(state.restInterval);
   state.restInterval = null;
@@ -802,6 +1098,7 @@ function stopRestTimer() {
 
 function renderRestBanner() {
   const banner = document.getElementById('restBanner');
+  const tipEl = document.getElementById('restTipLine');
   const remMs = getRestRemainingMs();
   if (remMs > 0) {
     banner.classList.remove('hidden');
@@ -816,6 +1113,19 @@ function renderRestBanner() {
       ring.style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(2);
     }
 
+    if (tipEl) {
+      if (!state.restTip) {
+        const exZones = state.timer.exerciseName ? getExerciseInfo(state.timer.exerciseName).primary : null;
+        state.restTip = pickRandomTip({ preferZones: exZones });
+      }
+      if (state.restTip) {
+        tipEl.innerHTML = `<span class="rest-tip-tag">${ICONS.spark}<span>${esc(state.restTip.cat)}</span></span><span class="rest-tip-text"><strong>${esc(state.restTip.title)}:</strong> ${esc(state.restTip.text)}</span>`;
+        tipEl.classList.remove('hidden');
+      } else {
+        tipEl.classList.add('hidden');
+      }
+    }
+
     const isUrgent = remSec <= 3;
     banner.classList.toggle('urgent', isUrgent);
     if (isUrgent && remSec !== state.lastCountdownSec) {
@@ -828,6 +1138,7 @@ function renderRestBanner() {
   } else {
     banner.classList.add('hidden');
     banner.classList.remove('urgent');
+    if (tipEl) tipEl.classList.add('hidden');
     state.lastCountdownSec = 0;
   }
 }
@@ -877,7 +1188,10 @@ function renderHeader() {
     left.innerHTML = `
       <div class="brand-lockup">
         <span class="brand-date">${formatHeaderDate()}</span>
-        <h1 id="headerTitle" class="header-title brand-wordmark">KADANS</h1>
+        <div class="brand-row">
+          ${KADANS_LOGO_SVG}
+          <h1 id="headerTitle" class="header-title brand-wordmark">KADANS</h1>
+        </div>
       </div>
     `;
   } else {
@@ -893,7 +1207,7 @@ function renderHeader() {
 
   document.getElementById('syncBtn').addEventListener('click', () => {
     if (!hasGitHubConfig()) switchTab('settings');
-    else if (state.pending.workouts || state.pending.measurements || state.pending.sessions?.length) pushPendingToGitHub(false);
+    else if (state.pending.workouts || state.pending.measurements || state.pending.catalog || state.pending.sessions?.length) pushPendingToGitHub(false);
     else pullFromGitHub(false);
   });
 }
@@ -1408,6 +1722,38 @@ function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode =
         ${buildProgressChartSVG(points, ' kg')}
       </div>
 
+      ${(() => {
+        const baseRM = rec.bestRM || (rec.maxW ? Math.round(rec.maxW * 1.25) : 60);
+        const pcts = [
+          { p: 50, lbl: '50% Isınma' },
+          { p: 70, lbl: '70% 12+ tkr' },
+          { p: 80, lbl: '80% 8 tkr' },
+          { p: 85, lbl: '85% 6 tkr' },
+          { p: 90, lbl: '90% 4 tkr' },
+        ];
+        const plateInit = rec.maxW || Math.round((baseRM * 0.8) / 2.5) * 2.5;
+        const pb = buildPlateBreakdown(plateInit, 20);
+        return `
+          <div class="chart-box" id="plateCalcBox">
+            <div class="row-between" style="margin-bottom:8px;">
+              <span style="font-size:13px; font-weight:700;">%1RM & Plaka Hesaplayıcı</span>
+              <span class="caption mono">Baz 1RM: ${baseRM} kg</span>
+            </div>
+            <div class="pct-grid">
+              ${pcts.map((x) => {
+                const kg = Math.max(2.5, Math.round((baseRM * (x.p / 100)) / 2.5) * 2.5);
+                return `<button type="button" class="pct-pill" data-pick-plate-kg="${kg}"><strong>${kg} kg</strong><span>${x.lbl}</span></button>`;
+              }).join('')}
+            </div>
+            <div class="plate-calc-row">
+              <label for="plateInputKg" class="caption">Hedef KG (20 kg bar):</label>
+              <input id="plateInputKg" class="field-input mono plate-input" type="number" inputmode="decimal" step="2.5" value="${plateInit}" />
+            </div>
+            <div id="plateOutput" class="plate-output mono">${pb.perSide.length ? `Tek taraf: ${pb.perSide.join(' + ')} kg` : (pb.note || '—')}</div>
+          </div>
+        `;
+      })()}
+
       <div class="section-title" style="margin:6px 2px 2px;">Son Seanslar</div>
       ${rec.hist.length === 0 ? '<div class="caption" style="padding:8px 2px;">Bu hareket için henüz geçmiş kayıt yok.</div>' : rec.hist.slice(0, 15).map((h) => `
         <div class="session-ex-card">
@@ -1419,6 +1765,25 @@ function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode =
         </div>
       `).join('')}
     `;
+
+    const plateInput = body.querySelector('#plateInputKg');
+    const plateOutput = body.querySelector('#plateOutput');
+    const updatePlates = (val) => {
+      const res = buildPlateBreakdown(val, 20);
+      if (plateOutput) {
+        plateOutput.textContent = res.perSide.length
+          ? `Tek taraf: ${res.perSide.join(' + ')} kg${res.remainder ? ` (+${res.remainder} kg)` : ''}`
+          : (res.note || '—');
+      }
+    };
+    plateInput?.addEventListener('input', (e) => updatePlates(e.target.value));
+    body.querySelectorAll('[data-pick-plate-kg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        triggerHaptic('light');
+        if (plateInput) plateInput.value = btn.dataset.pickPlateKg;
+        updatePlates(btn.dataset.pickPlateKg);
+      });
+    });
 
     body.querySelectorAll('[data-chart-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1509,9 +1874,10 @@ function openWorkoutSummaryModal(workout, prsHit = []) {
     ` : ''}
 
     <div class="grid-2" style="margin-top:4px;">
+      <button id="btnSummaryPng" class="btn btn-tinted" type="button">${ICONS.share}<span>Seans Kartı</span></button>
       <button id="btnSummaryCopy" class="btn btn-tinted" type="button">Özeti Kopyala</button>
-      <button id="btnSummaryDone" class="btn btn-primary" type="button">Tamam</button>
     </div>
+    <button id="btnSummaryDone" class="btn btn-primary btn-block" type="button" style="margin-top:2px;">Tamam</button>
   `;
 
   const wireSummaryMap = (curZone) => {
@@ -1539,6 +1905,7 @@ function openWorkoutSummaryModal(workout, prsHit = []) {
   };
   wireSummaryMap(null);
 
+  body.querySelector('#btnSummaryPng')?.addEventListener('click', (e) => handleExportSessionCard(workout, e.currentTarget));
   body.querySelector('#btnSummaryCopy')?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(workoutToText(workout));
@@ -1715,6 +2082,9 @@ function renderWorkoutTab() {
     const templates = state.catalog?.templates || [];
     const weekDays = getCurrentWeekDays();
     const weekCount = weekDays.filter((d) => d.trained).length;
+    const weeklyStreak = computeWeeklyStreak(state.workouts || [], 3);
+    const tip = state.config.showTips !== false ? getActiveHomeTip() : null;
+    const tipFav = tip ? isTipFav(tip.id) : false;
 
     if (templates.length === 0) {
       el.innerHTML = `
@@ -1760,6 +2130,7 @@ function renderWorkoutTab() {
         <div class="row-between">
           <span class="card-head-ico">${ICONS.calendar}<span>Bu Hafta</span></span>
           <span class="week-card-right">
+            ${weeklyStreak >= 1 ? `<span class="streak-pill">${ICONS.flame}<span>${weeklyStreak} hf</span></span>` : ''}
             <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:rgba(255,255,255,0.07); color:var(--text-2);'}">${weekCount} / 3 seans</span>
             ${SVG_CHEV}
           </span>
@@ -1774,7 +2145,29 @@ function renderWorkoutTab() {
         </div>
       </button>
 
-      <div class="section-title">Rutinler</div>
+      ${tip ? `
+        <div class="tip-strip" id="homeTipStrip">
+          <div class="tip-strip-head">
+            <button class="tip-strip-meta" id="btnOpenTipsModal" type="button">
+              ${ICONS.spark}
+              <span>${tip.custom ? 'KENDİ NOTUN' : `PÜF #${tip.id} / 50`} · ${esc(tip.cat.toUpperCase())}</span>
+            </button>
+            <div class="tip-strip-actions">
+              <button class="tip-ico-btn ${tipFav ? 'is-fav' : ''}" id="btnFavHomeTip" type="button" aria-label="Favorile">${tipFav ? ICONS.starFilled : ICONS.star}</button>
+              <button class="tip-ico-btn" id="btnNextHomeTip" type="button" aria-label="Sonraki püf noktası">${ICONS.refresh}</button>
+            </div>
+          </div>
+          <button class="tip-strip-body" id="btnOpenTipsFromBody" type="button">
+            <div class="tip-strip-title">${esc(tip.title)}</div>
+            <div class="tip-strip-text">${esc(tip.text)}</div>
+          </button>
+        </div>
+      ` : ''}
+
+      <div class="section-row">
+        <div class="section-title" style="margin:0;">Rutinler</div>
+        <button id="btnOpenRoutineManager" class="section-action-btn" type="button">${ICONS.edit}<span>Düzenle</span></button>
+      </div>
       <div class="routine-grid">
         ${others.map((t) => {
           const lastLbl = getTemplateLastDoneLabel(t);
@@ -1801,6 +2194,34 @@ function renderWorkoutTab() {
       playTapPop();
       openCalendarModal();
     });
+    el.querySelector('#btnOpenTipsModal')?.addEventListener('click', () => {
+      triggerHaptic('light');
+      openTipsModal();
+    });
+    el.querySelector('#btnOpenTipsFromBody')?.addEventListener('click', () => {
+      triggerHaptic('light');
+      openTipsModal();
+    });
+    el.querySelector('#btnNextHomeTip')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerHaptic('light');
+      playTapPop();
+      const next = pickRandomTip({ excludeId: state.activeTipId });
+      if (next) state.activeTipId = next.id;
+      renderWorkoutTab();
+    });
+    el.querySelector('#btnFavHomeTip')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!tip) return;
+      triggerHaptic('light');
+      toggleTipFav(tip.id);
+      renderWorkoutTab();
+      showToast(isTipFav(tip.id) ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı');
+    });
+    el.querySelector('#btnOpenRoutineManager')?.addEventListener('click', () => {
+      triggerHaptic('light');
+      openRoutineModal();
+    });
     el.querySelectorAll('[data-start-template]').forEach((btn) => {
       btn.addEventListener('click', () => startWorkoutFromTemplate(btn.dataset.startTemplate));
     });
@@ -1808,7 +2229,7 @@ function renderWorkoutTab() {
     return;
   }
 
-  // Active workout (v12 Sticky Live Strip + 2.5px Progress + Active Set Spotlight + Form Info Badge)
+  // Active workout (v19 Coach + Warmup Ramp + Superset Link + Live Strip)
   const elapsed = (Date.now() - state.active.startedAt) / 1000;
   const doneSets = calcSets(state.active);
   const totalWorkSets = (state.active.exercises || []).reduce(
@@ -1842,13 +2263,21 @@ function renderWorkoutTab() {
     ${state.active.exercises.map((ex, exIdx) => {
       const workDone = ex.sets.filter((s) => s.done && !s.warmup);
       const hasPR = ex.sets.some((s) => s.done && s.pr);
+      const prevEx = exIdx > 0 ? state.active.exercises[exIdx - 1] : null;
+      const nextEx = exIdx < state.active.exercises.length - 1 ? state.active.exercises[exIdx + 1] : null;
+      const ssId = ex.supersetId || null;
+      const ssLinkedPrev = Boolean(ssId && prevEx?.supersetId === ssId);
+      const ssLinkedNext = Boolean(ssId && nextEx?.supersetId === ssId);
+      const inSuperset = ssLinkedPrev || ssLinkedNext;
+      const ssCls = `${inSuperset ? 'is-superset' : ''}${ssLinkedNext ? ' ss-top' : ''}${ssLinkedPrev ? ' ss-bottom' : ''}`;
 
       if (ex.collapsed) {
         const topW = workDone.reduce((m, s) => Math.max(m, Number(s.weight) || 0), 0);
         return `
-          <button class="ex-collapsed ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}" type="button" data-toggle-collapse="${exIdx}">
+          <button class="ex-collapsed ${ssCls} ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}" type="button" data-toggle-collapse="${exIdx}">
             <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
               <span class="ex-done-dot">${SVG_CHECK}</span>
+              ${inSuperset ? '<span class="ss-mini-badge">SS</span>' : ''}
               <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(ex.name)}</span>
               ${hasPR ? '<span class="pr-pill" style="margin-left:0; flex-shrink:0;">PR</span>' : ''}
             </div>
@@ -1859,6 +2288,7 @@ function renderWorkoutTab() {
 
       const info = getExerciseInfo(ex.name);
       const last = getLastPerformance(ex.name);
+      const coach = getProgressiveOverloadCoach(ex.name, ex.targetReps);
       const metaBits = [];
       if (last?.top) metaBits.push(`Son ${last.top.weight}×${last.top.reps}`);
       else if (info.targetW1) metaBits.push(`Hedef ${info.targetW1} kg`);
@@ -1886,16 +2316,28 @@ function renderWorkoutTab() {
       }).join('');
 
       return `
-        <div class="ex-block ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}">
+        <div class="ex-block ${ssCls} ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}">
+          ${inSuperset ? `<div class="ss-banner-row"><span class="ss-mini-badge">SÜPER SET</span><span class="caption">${ssLinkedNext ? 'Sonraki hareketle bağlı' : 'Önceki hareketle bağlı'}</span></div>` : ''}
           <div class="ex-block-head">
-            <div style="min-width:0;">
+            <div style="min-width:0; flex:1;">
               <button class="ex-name-btn" type="button" data-open-progress="${esc(ex.name)}">
                 <span class="ex-name">${esc(ex.name)}</span>
                 <span class="ex-info-badge" aria-hidden="true">i</span>
               </button>
               ${metaBits.length ? `<div class="ex-history-line mono">${esc(metaBits.join(' · '))}</div>` : ''}
+              ${coach ? `
+                <button class="ex-coach-btn ${coach.mode === 'up' ? 'is-up' : ''}" type="button" data-apply-coach="${exIdx}:${coach.suggestedWeight}" title="Önerilen ağırlığı uygula">
+                  <span class="coach-arrow">${coach.mode === 'up' ? '↗' : '→'}</span>
+                  <span>Koç: ${esc(coach.text)}</span>
+                </button>
+              ` : ''}
             </div>
-            <button class="icon-quiet-btn" type="button" data-remove-ex="${exIdx}" aria-label="Hareketi kaldır">${SVG_X}</button>
+            <div class="ex-head-actions">
+              ${(nextEx || inSuperset) ? `
+                <button class="icon-quiet-btn ${inSuperset ? 'is-ss-active' : ''}" type="button" data-toggle-superset="${exIdx}" title="${inSuperset ? 'Süper seti ayır' : 'Alttaki hareketle süper set yap'}" aria-label="Süper set">${ICONS.link}</button>
+              ` : ''}
+              <button class="icon-quiet-btn" type="button" data-remove-ex="${exIdx}" aria-label="Hareketi kaldır">${SVG_X}</button>
+            </div>
           </div>
 
           <div class="set-head">
@@ -1909,13 +2351,14 @@ function renderWorkoutTab() {
 
           <div class="ex-add-row">
             <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ Set Ekle</button>
+            <button class="btn btn-tinted btn-sm" type="button" data-add-warmup="${exIdx}" title="Çalışma ağırlığının %50 ve %75'inden ısınma seti ekle">+ Isınma</button>
             <button class="btn btn-tinted btn-sm" type="button" data-del-set="${exIdx}" aria-label="Son seti sil">−</button>
           </div>
         </div>
       `;
     }).join('')}
 
-    <button id="btnOpenExPicker" class="btn btn-primary btn-block" style="margin-bottom:14px; border-radius:999px;" type="button">+ Hareket Ekle</button>
+    <button id="btnOpenExPicker" class="btn btn-primary btn-block" style="margin-bottom:14px;" type="button">+ Hareket Ekle</button>
 
     <div class="inset-list">
       <button class="inset-row" id="btnToggleCardio" type="button">
@@ -1970,6 +2413,70 @@ function renderWorkoutTab() {
 
   el.querySelectorAll('[data-open-progress]').forEach((btn) => {
     btn.addEventListener('click', () => openExerciseProgressModal(btn.dataset.openProgress));
+  });
+
+  el.querySelectorAll('[data-apply-coach]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [ei, w] = btn.dataset.applyCoach.split(':').map(Number);
+      const ex = state.active.exercises[ei];
+      if (!ex || !w) return;
+      for (const s of ex.sets) {
+        if (!s.done && !s.warmup) s.weight = w;
+      }
+      triggerHaptic('light');
+      playTapPop();
+      persistActive();
+      renderWorkoutTab();
+      showToast(`${w} kg tüm setlere uygulandı`);
+    });
+  });
+
+  el.querySelectorAll('[data-toggle-superset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.toggleSuperset);
+      const ex = state.active.exercises[idx];
+      if (!ex) return;
+      if (ex.supersetId) {
+        const oldId = ex.supersetId;
+        state.active.exercises.forEach((item) => {
+          if (item.supersetId === oldId) delete item.supersetId;
+        });
+        showToast('Süper set ayrıldı');
+      } else if (idx < state.active.exercises.length - 1) {
+        const gid = `ss_${Date.now()}`;
+        ex.supersetId = gid;
+        state.active.exercises[idx + 1].supersetId = gid;
+        showToast('Süper set bağlandı');
+      }
+      triggerHaptic('light');
+      playTapPop();
+      persistActive();
+      renderWorkoutTab();
+    });
+  });
+
+  el.querySelectorAll('[data-add-warmup]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ei = Number(btn.dataset.addWarmup);
+      const ex = state.active.exercises[ei];
+      if (!ex) return;
+      const firstWork = ex.sets.find((s) => !s.warmup && Number(s.weight) > 0);
+      const baseW = Number(firstWork?.weight) || 40;
+      const round25 = (v) => Math.max(5, Math.round(v / 2.5) * 2.5);
+      const warmups = baseW >= 25
+        ? [
+            { weight: round25(baseW * 0.5), reps: 10, warmup: true, done: false },
+            { weight: round25(baseW * 0.75), reps: 5, warmup: true, done: false },
+          ]
+        : [{ weight: Math.max(2, Math.round(baseW * 0.6)), reps: 10, warmup: true, done: false }];
+      ex.sets.unshift(...warmups);
+      ex.collapsed = false;
+      triggerHaptic('light');
+      playTapPop();
+      persistActive();
+      renderWorkoutTab();
+      showToast(`${warmups.length} ısınma seti eklendi`);
+    });
   });
 
   el.querySelectorAll('[data-toggle-collapse]').forEach((btn) => {
@@ -2030,7 +2537,13 @@ function renderWorkoutTab() {
           playTapPop();
           triggerHaptic('light');
         }
-        startRestTimer(undefined, ex.name || '');
+        const nextEx = state.active.exercises[ei + 1];
+        const isFirstOfSuperset = Boolean(ex.supersetId && nextEx?.supersetId === ex.supersetId && nextEx.sets.some((x) => !x.done));
+        if (isFirstOfSuperset) {
+          showToast(`Süper Set → ${nextEx.name}`);
+        } else {
+          startRestTimer(undefined, ex.name || '');
+        }
         // Tüm setler bittiyse hareketi otomatik katla
         if (ex.sets.length > 0 && ex.sets.every((x) => x.done)) {
           ex.collapsed = true;
@@ -2077,6 +2590,10 @@ function renderWorkoutTab() {
       const hasDone = ex?.sets?.some((s) => s.done);
       if (hasDone && !confirm(`${ex.name} hareketini ve tamamlanan setlerini kaldırmak istiyor musun?`)) {
         return;
+      }
+      if (ex?.supersetId) {
+        const sid = ex.supersetId;
+        state.active.exercises.forEach((item) => { if (item.supersetId === sid) delete item.supersetId; });
       }
       state.active.exercises.splice(idx, 1);
       triggerHaptic('light');
@@ -2152,13 +2669,17 @@ function openSessionModal(workoutId) {
     }).join('')}
     ${w.cardio ? `<div class="session-ex-card"><div class="session-ex-top" style="margin:0;"><span class="session-ex-name">Kardiyo</span><span class="session-ex-rm">${w.cardio.durationMin} dk · %${w.cardio.inclinePct}</span></div></div>` : ''}
     ${w.notes ? `<div class="caption" style="padding:4px 2px;">${esc(w.notes)}</div>` : ''}
-    <button class="btn btn-tinted btn-block" id="btnCopySession" type="button" style="margin-top:4px;">Özeti Kopyala</button>
+    <div class="grid-2" style="margin-top:4px;">
+      <button class="btn btn-primary" id="btnSessionPng" type="button">${ICONS.share}<span>Seans Kartı</span></button>
+      <button class="btn btn-tinted" id="btnCopySession" type="button">Özeti Kopyala</button>
+    </div>
   `;
 
   body.querySelectorAll('[data-open-progress]').forEach((btn) => {
     btn.addEventListener('click', () => openExerciseProgressModal(btn.dataset.openProgress));
   });
 
+  body.querySelector('#btnSessionPng')?.addEventListener('click', (e) => handleExportSessionCard(w, e.currentTarget));
   body.querySelector('#btnCopySession')?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(workoutToText(w));
@@ -2169,6 +2690,408 @@ function openSessionModal(workoutId) {
   });
 
   openModal('sessionModal');
+}
+
+// ---------------- 50 Püf Noktası & Kendi Notların Modalı ----------------
+
+function openTipsModal(initialFilter = null) {
+  if (initialFilter) state.tipsFilter = initialFilter;
+  state.tipsFormOpen = false;
+  renderTipsModal();
+  openModal('tipsModal');
+}
+
+function renderTipsModal() {
+  const all = getAllTips();
+  const favCount = (state.tipsFavs || []).length;
+  const customCount = (state.tipsCustom || []).length;
+  const subEl = document.getElementById('tipsModalSub');
+  if (subEl) {
+    subEl.textContent = `${BUILTIN_TIPS.length} yerleşik${customCount ? ` · ${customCount} kişisel` : ''}${favCount ? ` · ${favCount} favori` : ''}`;
+  }
+
+  const filtered = all.filter((t) => {
+    if (state.tipsFilter === 'Tümü') return true;
+    if (state.tipsFilter === 'Favoriler') return isTipFav(t.id);
+    if (state.tipsFilter === 'Notlarım') return Boolean(t.custom);
+    return t.cat === state.tipsFilter;
+  });
+
+  const body = document.getElementById('tipsModalBody');
+  body.innerHTML = `
+    <div class="chip-row" style="margin-bottom:8px;">
+      ${TIP_CATEGORIES.map((c) => `
+        <button class="chip ${state.tipsFilter === c ? 'active' : ''}" type="button" data-tip-cat="${esc(c)}">${esc(c)}</button>
+      `).join('')}
+    </div>
+
+    ${state.tipsFormOpen ? `
+      <div class="surface tip-add-box" style="margin-bottom:10px; padding:12px;">
+        <div class="field"><label>Başlık</label><input id="newTipTitle" class="field-input" placeholder="Örn: Kablo açışta dirsek açısı" /></div>
+        <div class="field">
+          <label>Kategori</label>
+          <select id="newTipCat" class="field-input">
+            <option value="Teknik">Teknik</option>
+            <option value="Strateji">Strateji</option>
+            <option value="Beslenme">Beslenme</option>
+            <option value="Toparlanma">Toparlanma</option>
+          </select>
+        </div>
+        <div class="field"><label>Not</label><textarea id="newTipText" class="field-input" rows="2" placeholder="Kısa, uygulanabilir püf noktası..."></textarea></div>
+        <div class="grid-2">
+          <button id="btnCancelNewTip" class="btn btn-tinted btn-sm" style="height:40px;" type="button">Vazgeç</button>
+          <button id="btnSaveNewTip" class="btn btn-primary btn-sm" style="height:40px;" type="button">Ekle</button>
+        </div>
+      </div>
+    ` : `
+      <button id="btnShowNewTip" class="btn btn-tinted btn-block btn-sm" style="height:40px; margin-bottom:10px;" type="button">${ICONS.plus}<span>Kendi Püf Noktanı Ekle</span></button>
+    `}
+
+    ${filtered.length === 0 ? `
+      <div class="caption" style="padding:14px 4px; text-align:center;">
+        ${state.tipsFilter === 'Favoriler' ? 'Henüz favori eklemedin — yıldız ikonuna dokunarak saklayabilirsin.' : 'Bu kategoride not yok.'}
+      </div>
+    ` : filtered.map((t) => {
+      const fav = isTipFav(t.id);
+      return `
+        <div class="tip-card-item">
+          <div class="tip-card-top">
+            <span class="tip-card-badge mono">${t.custom ? 'NOTUM' : `#${t.id}`} · ${esc(t.cat)}</span>
+            <div class="tip-strip-actions">
+              <button class="tip-ico-btn ${fav ? 'is-fav' : ''}" type="button" data-toggle-tip-fav="${esc(String(t.id))}" aria-label="Favorile">${fav ? ICONS.starFilled : ICONS.star}</button>
+              ${t.custom ? `<button class="tip-ico-btn" type="button" data-del-custom-tip="${esc(String(t.id))}" aria-label="Sil">${SVG_X}</button>` : ''}
+            </div>
+          </div>
+          <div class="tip-card-title">${esc(t.title)}</div>
+          <div class="tip-card-text">${esc(t.text)}</div>
+        </div>
+      `;
+    }).join('')}
+  `;
+
+  body.querySelectorAll('[data-tip-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      state.tipsFilter = btn.dataset.tipCat;
+      renderTipsModal();
+    });
+  });
+
+  body.querySelector('#btnShowNewTip')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    state.tipsFormOpen = true;
+    renderTipsModal();
+  });
+
+  body.querySelector('#btnCancelNewTip')?.addEventListener('click', () => {
+    state.tipsFormOpen = false;
+    renderTipsModal();
+  });
+
+  body.querySelector('#btnSaveNewTip')?.addEventListener('click', () => {
+    const title = body.querySelector('#newTipTitle')?.value.trim() || '';
+    const text = body.querySelector('#newTipText')?.value.trim() || '';
+    const cat = body.querySelector('#newTipCat')?.value || 'Teknik';
+    if (!title || !text) {
+      showToast('Başlık ve not alanını doldur');
+      return;
+    }
+    const newTip = { id: `c_${Date.now()}`, cat, title, text, custom: true };
+    state.tipsCustom = [newTip, ...(state.tipsCustom || [])];
+    saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
+    state.activeTipId = newTip.id;
+    state.tipsFormOpen = false;
+    state.tipsFilter = 'Notlarım';
+    triggerHaptic('success');
+    renderTipsModal();
+    renderWorkoutTab();
+    showToast('Kişisel püf noktası eklendi');
+  });
+
+  body.querySelectorAll('[data-toggle-tip-fav]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      toggleTipFav(btn.dataset.toggleTipFav);
+      renderTipsModal();
+      renderWorkoutTab();
+    });
+  });
+
+  body.querySelectorAll('[data-del-custom-tip]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.delCustomTip;
+      state.tipsCustom = (state.tipsCustom || []).filter((t) => String(t.id) !== id);
+      saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
+      if (String(state.activeTipId) === id) state.activeTipId = null;
+      triggerHaptic('light');
+      renderTipsModal();
+      renderWorkoutTab();
+      showToast('Not silindi');
+    });
+  });
+}
+
+// ---------------- Rutin Oluşturucu & Editörü Modalı ----------------
+
+function openRoutineModal(editId = null) {
+  if (editId === '__new__') {
+    state.routineDraft = {
+      id: `custom_${Date.now()}`,
+      isNew: true,
+      name: '',
+      tag: 'Özel Plan',
+      exercises: [],
+    };
+  } else if (editId) {
+    const existing = (state.catalog?.templates || []).find((t) => t.id === editId);
+    if (existing) {
+      state.routineDraft = {
+        id: existing.id,
+        isNew: false,
+        name: existing.name || '',
+        tag: existing.tag || 'Plan',
+        exercises: (existing.exercises || []).map((e) => ({ ...e })),
+      };
+    } else {
+      state.routineDraft = null;
+    }
+  } else {
+    state.routineDraft = null;
+  }
+  state.routineSearch = '';
+  renderRoutineModal();
+  openModal('routineModal');
+}
+
+function renderRoutineModal() {
+  const titleEl = document.getElementById('routineModalTitle');
+  const subEl = document.getElementById('routineModalSub');
+  const body = document.getElementById('routineModalBody');
+  const templates = state.catalog?.templates || [];
+
+  if (!state.routineDraft) {
+    if (titleEl) titleEl.textContent = 'Rutinler';
+    if (subEl) subEl.textContent = `${templates.length} kayıtlı rutin · Düzenle veya yeni ekle`;
+    body.innerHTML = `
+      <button id="btnNewRoutine" class="btn btn-primary btn-block" style="margin-bottom:10px;" type="button">${ICONS.plus}<span>Yeni Rutin Oluştur</span></button>
+      <div class="inset-list">
+        ${templates.map((t, idx) => `
+          <div class="inset-row static routine-mgr-row">
+            <div style="min-width:0; flex:1;">
+              <div class="row-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(t.name)}</div>
+              <div class="row-sub">${esc(t.tag || 'Plan')} · ${(t.exercises || []).length} hareket${idx === 0 ? ' · Sıradaki Hero' : ''}</div>
+            </div>
+            <div class="routine-mgr-actions">
+              ${idx > 0 ? `<button class="tip-ico-btn" type="button" data-promote-routine="${esc(t.id)}" title="Sıradaki (Hero) yap">${ICONS.arrowUp}</button>` : ''}
+              <button class="btn btn-tinted btn-sm" type="button" data-edit-routine="${esc(t.id)}">Düzenle</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    body.querySelector('#btnNewRoutine')?.addEventListener('click', () => {
+      triggerHaptic('light');
+      openRoutineModal('__new__');
+    });
+    body.querySelectorAll('[data-edit-routine]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        triggerHaptic('light');
+        openRoutineModal(btn.dataset.editRoutine);
+      });
+    });
+    body.querySelectorAll('[data-promote-routine]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.promoteRoutine;
+        const idx = (state.catalog?.templates || []).findIndex((t) => t.id === id);
+        if (idx <= 0) return;
+        const [item] = state.catalog.templates.splice(idx, 1);
+        state.catalog.templates.unshift(item);
+        saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+        state.pending.catalog = true;
+        saveJSON(STORAGE_KEYS.PENDING, state.pending);
+        refreshSyncIndicator();
+        triggerHaptic('light');
+        renderRoutineModal();
+        renderWorkoutTab();
+        showToast(`${item.name} sıradaki yapıldı`);
+        if (hasGitHubConfig()) pushPendingToGitHub(true);
+      });
+    });
+    return;
+  }
+
+  const draft = state.routineDraft;
+  const catalogExercises = state.catalog?.exercises || [];
+  const q = (state.routineSearch || '').trim().toLowerCase();
+  const pickerList = catalogExercises
+    .filter((e) => !q || e.name.toLowerCase().includes(q) || (e.muscle || '').toLowerCase().includes(q))
+    .slice(0, 12);
+
+  if (titleEl) titleEl.textContent = draft.isNew ? 'Yeni Rutin' : 'Rutini Düzenle';
+  if (subEl) subEl.textContent = `${draft.exercises.length} hareket seçili`;
+
+  body.innerHTML = `
+    <div class="grid-2">
+      <div class="field"><label>Rutin Adı</label><input id="rtName" class="field-input" placeholder="Örn: Üst Vücut B" value="${esc(draft.name)}" /></div>
+      <div class="field"><label>Etiket</label><input id="rtTag" class="field-input" placeholder="Örn: Güç / Pump" value="${esc(draft.tag)}" /></div>
+    </div>
+
+    <div class="section-title" style="margin:2px 2px 6px;">Hareketler (${draft.exercises.length})</div>
+    <div class="routine-ex-list">
+      ${draft.exercises.length === 0 ? '<div class="caption" style="padding:10px 4px;">Aşağıdan hareket ekle.</div>' : draft.exercises.map((ex, i) => `
+        <div class="routine-ex-row">
+          <div style="min-width:0; flex:1;">
+            <div class="row-title" style="font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(ex.name)}</div>
+            <div class="routine-ex-inputs">
+              <label class="caption">Set</label>
+              <input class="field-input mono routine-mini-inp" type="number" min="1" max="10" value="${ex.sets || 3}" data-rt-field="${i}:sets" />
+              <label class="caption">Tekrar</label>
+              <input class="field-input mono routine-mini-inp" style="width:68px;" value="${esc(ex.targetReps || '10-12')}" data-rt-field="${i}:targetReps" />
+            </div>
+          </div>
+          <div class="routine-ex-btns">
+            <button class="tip-ico-btn" type="button" data-rt-move="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Yukarı">${ICONS.arrowUp}</button>
+            <button class="tip-ico-btn" type="button" data-rt-move="${i}:1" ${i === draft.exercises.length - 1 ? 'disabled' : ''} aria-label="Aşağı">${ICONS.arrowDown}</button>
+            <button class="tip-ico-btn" type="button" data-rt-del="${i}" aria-label="Kaldır">${SVG_X}</button>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="section-title" style="margin:10px 2px 6px;">Hareket Ekle</div>
+    <div class="field" style="margin-bottom:8px;">
+      <input id="rtExSearch" type="search" class="field-input" placeholder="Katalogda ara..." value="${esc(state.routineSearch)}" autocomplete="off" />
+    </div>
+    <div class="routine-pick-list">
+      ${pickerList.map((e) => `
+        <button class="ex-pick" type="button" data-rt-add="${esc(e.name)}">
+          <div style="min-width:0;">
+            <div class="row-title" style="font-size:13.5px;">${esc(e.name)}</div>
+            <div class="row-sub">${esc(e.muscle || '')} · ${esc(e.equipment || '')}</div>
+          </div>
+          <span class="row-right accent">+ Ekle</span>
+        </button>
+      `).join('')}
+    </div>
+
+    <div class="grid-2" style="margin-top:10px;">
+      <button id="btnRtBack" class="btn btn-tinted" type="button">Geri</button>
+      <button id="btnRtSave" class="btn btn-primary" type="button">Kaydet</button>
+    </div>
+    ${!draft.isNew && templates.length > 1 ? `
+      <button id="btnRtDelete" class="btn btn-danger-ghost btn-block" type="button">Bu Rutini Sil</button>
+    ` : ''}
+  `;
+
+  body.querySelector('#rtName')?.addEventListener('input', (e) => { draft.name = e.target.value; });
+  body.querySelector('#rtTag')?.addEventListener('input', (e) => { draft.tag = e.target.value; });
+  body.querySelector('#rtExSearch')?.addEventListener('input', (e) => {
+    state.routineSearch = e.target.value;
+    const pos = e.target.selectionStart;
+    renderRoutineModal();
+    const inp = document.getElementById('rtExSearch');
+    if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+  });
+
+  body.querySelectorAll('[data-rt-field]').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      const [idx, key] = inp.dataset.rtField.split(':');
+      draft.exercises[Number(idx)][key] = key === 'sets' ? Math.max(1, Number(e.target.value) || 3) : e.target.value;
+    });
+  });
+
+  body.querySelectorAll('[data-rt-move]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [idx, dir] = btn.dataset.rtMove.split(':').map(Number);
+      const target = idx + dir;
+      if (target < 0 || target >= draft.exercises.length) return;
+      const [moved] = draft.exercises.splice(idx, 1);
+      draft.exercises.splice(target, 0, moved);
+      triggerHaptic('light');
+      renderRoutineModal();
+    });
+  });
+
+  body.querySelectorAll('[data-rt-del]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draft.exercises.splice(Number(btn.dataset.rtDel), 1);
+      triggerHaptic('light');
+      renderRoutineModal();
+    });
+  });
+
+  body.querySelectorAll('[data-rt-add]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const exName = btn.dataset.rtAdd;
+      const info = getExerciseInfo(exName);
+      draft.exercises.push({
+        name: exName,
+        sets: 3,
+        targetReps: '10-12',
+        targetWeight: info.targetW1 || undefined,
+      });
+      triggerHaptic('light');
+      playTapPop();
+      renderRoutineModal();
+    });
+  });
+
+  body.querySelector('#btnRtBack')?.addEventListener('click', () => {
+    state.routineDraft = null;
+    renderRoutineModal();
+  });
+
+  body.querySelector('#btnRtSave')?.addEventListener('click', async () => {
+    const cleanName = (draft.name || '').trim();
+    if (!cleanName) { showToast('Rutin adı gir'); return; }
+    if (!draft.exercises.length) { showToast('En az 1 hareket ekle'); return; }
+    if (!state.catalog) state.catalog = { templates: [], exercises: [] };
+    if (!Array.isArray(state.catalog.templates)) state.catalog.templates = [];
+
+    const saved = {
+      id: draft.id,
+      name: cleanName,
+      tag: (draft.tag || 'Plan').trim(),
+      exercises: draft.exercises.map((e) => ({
+        name: e.name,
+        sets: Number(e.sets) || 3,
+        targetReps: e.targetReps || '10-12',
+        ...(e.targetWeight ? { targetWeight: Number(e.targetWeight) } : {}),
+        ...(e.warmup ? { warmup: true } : {}),
+      })),
+    };
+
+    const existingIdx = state.catalog.templates.findIndex((t) => t.id === saved.id);
+    if (existingIdx >= 0) state.catalog.templates[existingIdx] = saved;
+    else state.catalog.templates.push(saved);
+
+    saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+    state.pending.catalog = true;
+    saveJSON(STORAGE_KEYS.PENDING, state.pending);
+    refreshSyncIndicator();
+    state.routineDraft = null;
+    triggerHaptic('success');
+    renderRoutineModal();
+    renderWorkoutTab();
+    showToast('Rutin kaydedildi');
+    if (hasGitHubConfig()) await pushPendingToGitHub(true);
+  });
+
+  body.querySelector('#btnRtDelete')?.addEventListener('click', async () => {
+    if (!confirm(`"${draft.name}" rutinini silmek istiyor musun?`)) return;
+    state.catalog.templates = (state.catalog?.templates || []).filter((t) => t.id !== draft.id);
+    saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+    state.pending.catalog = true;
+    saveJSON(STORAGE_KEYS.PENDING, state.pending);
+    refreshSyncIndicator();
+    state.routineDraft = null;
+    triggerHaptic('light');
+    renderRoutineModal();
+    renderWorkoutTab();
+    showToast('Rutin silindi');
+    if (hasGitHubConfig()) await pushPendingToGitHub(true);
+  });
 }
 
 function openCalendarModal(initialIso = null) {
@@ -2444,10 +3367,13 @@ function renderHistoryTab() {
   const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
   const recent7d = all.filter((w) => (w.date || '') >= cutoffStr);
   const weekBreakdown = computeMuscleZoneBreakdown(recent7d);
+  const recovery = computeMuscleRecoveryHours(all);
+  const underworked = getUnderworkedMuscles(weekBreakdown.counts);
 
   const chartTitle =
-    state.historyChartMode === 'muscles' ? 'Haftalık Kaslar' :
-    state.historyChartMode === 'calendar' ? 'Aktivite Takvimi' : 'Aylık Sıklık';
+    state.historyChartMode === 'muscles'
+      ? (state.historyMuscleMode === 'recovery' ? 'Kas Toparlanma' : 'Haftalık Kaslar')
+      : state.historyChartMode === 'calendar' ? 'Aktivite Takvimi' : 'Aylık Sıklık';
 
   const renderHistoryRows = () => {
     const q = state.historyQuery.trim().toLowerCase();
@@ -2507,9 +3433,24 @@ function renderHistoryTab() {
           </div>
         </div>
         ${state.historyChartMode === 'muscles' ? `
-          <div id="historyMuscleWrap" style="margin-top:8px;">
-            ${renderMuscleHeatmapSVG(weekBreakdown.counts, { selectedZone: state.historySelectedMuscle, hint: !state.historySelectedMuscle })}
-            ${renderHeatmapInspector(state.historySelectedMuscle, weekBreakdown, 'Son 7 günde çalışılmadı')}
+          <div class="muscle-sub-bar">
+            <button class="muscle-sub-btn ${state.historyMuscleMode === 'volume' ? 'active' : ''}" type="button" data-muscle-sub="volume">Hacim (7g)</button>
+            <button class="muscle-sub-btn ${state.historyMuscleMode === 'recovery' ? 'active' : ''}" type="button" data-muscle-sub="recovery">Toparlanma</button>
+          </div>
+          <div id="historyMuscleWrap" style="margin-top:6px;">
+            ${state.historyMuscleMode === 'recovery' ? `
+              ${renderMuscleRecoverySVG(recovery.hoursMap, { selectedZone: state.historySelectedMuscle, hint: !state.historySelectedMuscle })}
+              ${renderRecoveryInspector(state.historySelectedMuscle, recovery)}
+            ` : `
+              ${renderMuscleHeatmapSVG(weekBreakdown.counts, { selectedZone: state.historySelectedMuscle, hint: !state.historySelectedMuscle })}
+              ${renderHeatmapInspector(state.historySelectedMuscle, weekBreakdown, 'Son 7 günde çalışılmadı')}
+              ${underworked.length && !state.historySelectedMuscle ? `
+                <div class="balance-radar-bar">
+                  ${ICONS.target}
+                  <span>Bu hafta az çalışılan: <strong>${underworked.map((u) => esc(u.label)).join(', ')}</strong></span>
+                </div>
+              ` : ''}
+            `}
           </div>
         ` : state.historyChartMode === 'calendar' ? `
           ${renderActivityCalendar(all)}
@@ -2560,6 +3501,15 @@ function renderHistoryTab() {
       } else {
         openCalendarModal(iso);
       }
+    });
+  });
+
+  el.querySelectorAll('[data-muscle-sub]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.historyMuscleMode = btn.dataset.muscleSub;
+      state.historySelectedMuscle = null;
+      triggerHaptic('light');
+      renderHistoryTab();
     });
   });
 
@@ -2842,11 +3792,13 @@ function renderSettingsTab() {
   const el = document.getElementById('tab-settings');
   const connected = hasGitHubConfig();
   const showForm = !connected || state.ghFormOpen;
-  const pendingCount = (state.pending.sessions?.length || 0) + (state.pending.measurements ? 1 : 0);
+  const pendingCount = (state.pending.sessions?.length || 0) + (state.pending.measurements ? 1 : 0) + (state.pending.catalog ? 1 : 0);
   const restChoices = [60, 90, 120, 150];
 
   const curTheme = getActiveThemeMeta().id;
   const motionOn = state.config.motion !== false;
+  const tipsOn = state.config.showTips !== false;
+  const favTipsCount = (state.tipsFavs || []).length;
 
   el.innerHTML = `
     <div class="section-title">Görünüm & Tema</div>
@@ -2881,6 +3833,27 @@ function renderSettingsTab() {
         </div>
         <label class="switch"><input type="checkbox" id="swMotion" ${motionOn ? 'checked' : ''} /><span class="slider"></span></label>
       </div>
+      <div class="inset-row static">
+        <div>
+          <div class="row-title">Ana Sayfada Püf Noktası</div>
+          <div class="row-sub">Her açılışta 50 püf noktasından rastgele biri</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="swShowTips" ${tipsOn ? 'checked' : ''} /><span class="slider"></span></label>
+      </div>
+      <button class="inset-row" id="btnSettingsTips" type="button">
+        <div>
+          <div class="row-title">50 Püf Noktası & Favoriler</div>
+          <div class="row-sub">${BUILTIN_TIPS.length + (state.tipsCustom?.length || 0)} not${favTipsCount ? ` · ${favTipsCount} favori` : ''}</div>
+        </div>
+        <span class="row-right">${SVG_CHEV}</span>
+      </button>
+      <button class="inset-row" id="btnSettingsRoutines" type="button">
+        <div>
+          <div class="row-title">Rutin Oluştur & Düzenle</div>
+          <div class="row-sub">${(state.catalog?.templates || []).length} kayıtlı rutin</div>
+        </div>
+        <span class="row-right">${SVG_CHEV}</span>
+      </button>
     </div>
 
     <div class="section-title">Dinlenme Süresi</div>
@@ -2975,7 +3948,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v18</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v19</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {
@@ -2998,6 +3971,24 @@ function renderSettingsTab() {
     applyAppearance();
     triggerHaptic('light');
     showToast(e.target.checked ? 'Canlı hareketler açıldı' : 'Sade mod aktif');
+  });
+
+  el.querySelector('#swShowTips')?.addEventListener('change', (e) => {
+    state.config.showTips = e.target.checked;
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    triggerHaptic('light');
+    renderWorkoutTab();
+    showToast(e.target.checked ? 'Ana sayfa ipucu açıldı' : 'Ana sayfa ipucu gizlendi');
+  });
+
+  el.querySelector('#btnSettingsTips')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    openTipsModal();
+  });
+
+  el.querySelector('#btnSettingsRoutines')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    openRoutineModal();
   });
 
   el.querySelectorAll('[data-rest-sec]').forEach((btn) => {

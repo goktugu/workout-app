@@ -4351,6 +4351,597 @@ body[data-theme="manifesto"] .mcal-legend-swatch {
   color: #ffffff;
 }
 
+/* ============================================================================
+   KADANS v19 — Logo, 50 Püf Noktası, Koç, Plaka, Toparlanma, Süper Set & Rutinler
+   ============================================================================ */
+
+/* Brand Monogram in Top Header */
+.brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-mark {
+  width: 21px;
+  height: 21px;
+  color: var(--text);
+  flex-shrink: 0;
+  display: block;
+}
+
+/* Rest Timer Contextual Tip Line */
+.rest-tip-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--hairline);
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--text-2);
+}
+
+.rest-tip-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.rest-tip-tag .ui-ico {
+  width: 11px;
+  height: 11px;
+}
+
+.rest-tip-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.rest-tip-text strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Weekly Streak Pill inside Bu Hafta */
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(255, 159, 10, 0.14);
+  color: #ffb340;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.streak-pill .ui-ico {
+  width: 11.5px;
+  height: 11.5px;
+}
+
+/* Minimal Home Tip Strip */
+.tip-strip {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: 11px 13px 12px;
+  margin-bottom: 14px;
+}
+
+.tip-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tip-strip-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.tip-strip-meta .ui-ico {
+  width: 12.5px;
+  height: 12.5px;
+}
+
+.tip-strip-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tip-ico-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.tip-ico-btn:active {
+  transform: scale(0.9);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.tip-ico-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.tip-ico-btn.is-fav {
+  color: #ffb340;
+}
+
+.tip-ico-btn .ui-ico,
+.tip-ico-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tip-strip-body {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tip-strip-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+  margin-bottom: 3px;
+}
+
+.tip-strip-text {
+  font-size: 12px;
+  line-height: 1.42;
+  color: var(--text-2);
+}
+
+/* Tips Library Modal Cards */
+.tip-card-item {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  margin-bottom: 8px;
+}
+
+.tip-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.tip-card-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--blue);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tip-card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 3px;
+}
+
+.tip-card-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+/* Section Row with Action (Rutinler · Düzenle) */
+.section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 2px 8px;
+}
+
+.section-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.section-action-btn .ui-ico {
+  width: 12px;
+  height: 12px;
+}
+
+.section-action-btn:active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Active Workout: Progressive Overload Coach & Superset Rail */
+.ex-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.icon-quiet-btn.is-ss-active {
+  color: var(--blue);
+  background: rgba(10, 132, 255, 0.14);
+}
+
+.ex-coach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease;
+}
+
+.ex-coach-btn.is-up {
+  border-color: rgba(48, 209, 88, 0.38);
+  background: rgba(48, 209, 88, 0.12);
+  color: var(--green);
+}
+
+.ex-coach-btn:active {
+  transform: scale(0.96);
+}
+
+.coach-arrow {
+  font-weight: 800;
+}
+
+.ex-block.is-superset,
+.ex-collapsed.is-superset {
+  border-left: 3px solid var(--blue);
+}
+
+.ex-block.ss-top,
+.ex-collapsed.ss-top {
+  margin-bottom: 5px;
+}
+
+.ss-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ss-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(10, 132, 255, 0.18);
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+/* 1RM & Plate Calculator inside Progress Modal */
+.pct-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.pct-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 3px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease;
+}
+
+.pct-pill strong {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.pct-pill span {
+  font-size: 9px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.pct-pill:active {
+  transform: scale(0.94);
+  border-color: var(--blue);
+}
+
+.plate-calc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.plate-input {
+  width: 96px;
+  height: 36px;
+  padding: 0 10px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.plate-output {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--blue);
+  background: var(--surface-2);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+/* Muscle Recovery Sub-Toggle & Balance Radar */
+.muscle-sub-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 3px;
+  background: var(--surface-2);
+  border-radius: 9px;
+}
+
+.muscle-sub-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.muscle-sub-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.balance-radar-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.35;
+}
+
+.balance-radar-bar .ui-ico {
+  width: 14px;
+  height: 14px;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+
+.balance-radar-bar strong {
+  color: var(--text);
+}
+
+.muscle-role-pill.rest {
+  background: rgba(255, 69, 58, 0.18);
+  color: #ff6961;
+}
+
+.muscle-role-pill.mid {
+  background: rgba(255, 159, 10, 0.18);
+  color: #ffb340;
+}
+
+/* Routine Builder & Editor Modal */
+.routine-mgr-row {
+  gap: 10px;
+}
+
+.routine-mgr-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.routine-ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.routine-ex-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+}
+
+.routine-ex-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.routine-mini-inp {
+  width: 52px;
+  height: 30px;
+  padding: 0 6px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.routine-ex-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.routine-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+/* Theme-specific v19 refinements */
+body[data-theme="daylight"] .streak-pill {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+body[data-theme="daylight"] .rest-tip-tag {
+  background: rgba(0, 87, 255, 0.1);
+}
+
+body[data-theme="daylight"] .ex-coach-btn.is-up {
+  background: rgba(21, 128, 61, 0.1);
+  border-color: rgba(21, 128, 61, 0.35);
+  color: #15803d;
+}
+
+body[data-theme="daylight"] .muscle-role-pill.rest {
+  background: rgba(217, 45, 32, 0.12);
+  color: #b42318;
+}
+
+body[data-theme="daylight"] .muscle-role-pill.mid {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+body[data-theme="manifesto"] .tip-strip,
+body[data-theme="manifesto"] .tip-card-item,
+body[data-theme="manifesto"] .section-action-btn,
+body[data-theme="manifesto"] .ex-coach-btn,
+body[data-theme="manifesto"] .pct-pill,
+body[data-theme="manifesto"] .plate-output,
+body[data-theme="manifesto"] .muscle-sub-bar,
+body[data-theme="manifesto"] .muscle-sub-btn,
+body[data-theme="manifesto"] .balance-radar-bar,
+body[data-theme="manifesto"] .routine-ex-row,
+body[data-theme="manifesto"] .streak-pill,
+body[data-theme="manifesto"] .ss-mini-badge,
+body[data-theme="manifesto"] .rest-tip-tag {
+  border-radius: 0 !important;
+}
+
+body[data-theme="manifesto"] .rest-tip-line {
+  border-top-color: rgba(236, 233, 224, 0.22);
+  color: rgba(236, 233, 224, 0.85);
+}
+
+body[data-theme="manifesto"] .rest-tip-text strong {
+  color: #ffffff;
+}
+
+body[data-theme="manifesto"] .rest-tip-tag {
+  background: #ff2600;
+  color: #ffffff;
+}
+
+body[data-theme="manifesto"] .streak-pill {
+  background: #0a0a0c;
+  color: #ece9e0;
+}
+
+body[data-theme="manifesto"] .tip-strip,
+body[data-theme="manifesto"] .tip-card-item,
+body[data-theme="manifesto"] .balance-radar-bar,
+body[data-theme="manifesto"] .routine-ex-row {
+  border: 1.5px solid #0a0a0c;
+}
+
+
 
 
 

@@ -166,8 +166,12 @@ const THEME_MUSCLE_PALETTES = {
   },
 };
 
+function getActiveThemeId() {
+  return (typeof document !== 'undefined' && document.body?.dataset?.theme) || 'classic';
+}
+
 function getMusclePalette(data = {}) {
-  const theme = (typeof document !== 'undefined' && document.body?.dataset?.theme) || 'classic';
+  const theme = getActiveThemeId();
   if (theme === 'daylight' && data.darkSurface) return THEME_MUSCLE_PALETTES.daylightDark;
   return THEME_MUSCLE_PALETTES[theme] || THEME_MUSCLE_PALETTES.classic;
 }
@@ -240,6 +244,57 @@ function resolveZoneVisual(group, mode, data, pal) {
       fill: pal.inactive,
       stroke: pal.seam,
       strokeWidth: 2.2,
+      active: false,
+      selected: false,
+    };
+  }
+
+  // Recovery mode: color by hours elapsed since last worked (0-24h resting, 24-48h recovering, 48h+ ready)
+  if (mode === 'recovery') {
+    const isLight = getActiveThemeId() === 'daylight' || getActiveThemeId() === 'manifesto';
+    const recColors = {
+      rest: { fill: isLight ? '#d92d20' : '#ff453a', stroke: isLight ? '#912018' : '#ff8a80' },
+      mid:  { fill: isLight ? '#d97706' : '#ff9f0a', stroke: isLight ? '#92400e' : '#ffd17a' },
+      ready:{ fill: isLight ? '#15803d' : '#30d158', stroke: isLight ? '#166534' : '#7ae896' },
+    };
+    let minHours = Infinity;
+    for (const z of zones) {
+      const h = data.hoursMap?.[z];
+      if (typeof h === 'number' && h < minHours) minHours = h;
+    }
+    const status = minHours <= 24 ? 'rest' : (minHours <= 48 ? 'mid' : (minHours < Infinity ? 'ready' : 'fresh'));
+    if (data.selectedZone) {
+      if (selected) {
+        const c = status === 'rest' ? recColors.rest : (status === 'mid' ? recColors.mid : recColors.ready);
+        return {
+          fill: c.fill,
+          stroke: pal.selectedStroke,
+          strokeWidth: 5.0,
+          active: true,
+          selected: true,
+        };
+      }
+      return {
+        fill: pal.inactive,
+        stroke: pal.seam,
+        strokeWidth: 2.0,
+        active: false,
+        selected: false,
+      };
+    }
+    if (status === 'rest') {
+      return { fill: recColors.rest.fill, stroke: recColors.rest.stroke, strokeWidth: 2.6, active: true, selected: false };
+    }
+    if (status === 'mid') {
+      return { fill: recColors.mid.fill, stroke: recColors.mid.stroke, strokeWidth: 2.4, active: true, selected: false };
+    }
+    if (status === 'ready') {
+      return { fill: recColors.ready.fill, stroke: recColors.ready.stroke, strokeWidth: 2.2, active: false, selected: false };
+    }
+    return {
+      fill: pal.inactive,
+      stroke: pal.seam,
+      strokeWidth: 2.0,
       active: false,
       selected: false,
     };
@@ -324,6 +379,15 @@ function resolveTapZone(group, mode, data) {
     }
     return best;
   }
+  if (mode === 'recovery') {
+    let best = group.id;
+    let minH = Infinity;
+    for (const z of group.zones) {
+      const h = data.hoursMap?.[z];
+      if (typeof h === 'number' && h < minH) { minH = h; best = z; }
+    }
+    return best;
+  }
   return group.id;
 }
 
@@ -353,7 +417,7 @@ function renderBodySVG(side, mode, data) {
   }).join('');
 
   return `
-    <svg viewBox="${viewBox}" class="muscle-svg" aria-label="${label}">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" class="muscle-svg" aria-label="${label}">
       <path d="${outline}" fill="${pal.shell}" stroke="${pal.shellStroke}" stroke-width="3.2" stroke-linejoin="round"/>
       ${structHtml}
       ${musclesHtml}
@@ -422,6 +486,32 @@ export function renderMuscleHeatmapSVG(counts = {}, opts = {}) {
     ` : '<div class="caption" style="text-align:center; margin-top:8px;">Son 7 günde kayıtlı set yok.</div>'}
     ${opts.hint !== false ? '<div class="muscle-tap-hint">Kas set dağılımını görmek için dokun</div>' : ''}
   `;
+}
+
+export function renderMuscleRecoverySVG(hoursMap = {}, opts = {}) {
+  const isLight = getActiveThemeId() === 'daylight' || getActiveThemeId() === 'manifesto';
+  const cRest = isLight ? '#d92d20' : '#ff453a';
+  const cMid = isLight ? '#d97706' : '#ff9f0a';
+  const cReady = isLight ? '#15803d' : '#30d158';
+  return `
+    ${renderDualSVG('recovery', { hoursMap, selectedZone: opts.selectedZone || null, mapId: opts.mapId || '' })}
+    <div class="muscle-legend" style="margin-top:10px;">
+      <span class="legend-item"><span class="legend-dot" style="background:${cRest};"></span>Dinleniyor (&lt;24s)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:${cMid};"></span>Toparlanıyor (24–48s)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:${cReady};"></span>Hazır (48s+)</span>
+    </div>
+    ${opts.hint !== false ? '<div class="muscle-tap-hint">Hazırlık durumunu görmek için bir kasa dokun</div>' : ''}
+  `;
+}
+
+export function renderRawHeatmapSVGs(counts = {}) {
+  const vals = Object.values(counts).filter((v) => v > 0);
+  const max = Math.max(1, ...vals);
+  const data = { counts, max, selectedZone: null };
+  return {
+    front: renderBodySVG('front', 'heatmap', data),
+    back: renderBodySVG('back', 'heatmap', data),
+  };
 }
 
 export function renderMusclePickerSVG(selectedZone = null, opts = {}) {
