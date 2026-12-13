@@ -42,10 +42,9 @@ function resolveZoneVisual(group, mode, data, uid) {
   if (mode === 'picker') {
     if (selected) {
       return {
-        fill: `url(#mGradPrimary-${uid})`,
+        fill: '#1688ff',
         stroke: '#ffffff',
         strokeWidth: 4.5,
-        filter: `url(#mGlowBlue-${uid})`,
         active: true,
         selected: true,
       };
@@ -54,7 +53,6 @@ function resolveZoneVisual(group, mode, data, uid) {
       fill: '#2a2c38',
       stroke: '#121319',
       strokeWidth: 2.2,
-      filter: '',
       active: false,
       selected: false,
     };
@@ -65,29 +63,26 @@ function resolveZoneVisual(group, mode, data, uid) {
     const isSecondary = !isPrimary && zones.some((z) => data.secondary?.includes(z));
     if (isPrimary) {
       return {
-        fill: `url(#mGradPrimary-${uid})`,
-        stroke: selected ? '#ffffff' : '#7ac2ff',
-        strokeWidth: selected ? 4.8 : 2.2,
-        filter: `url(#mGlowBlue-${uid})`,
+        fill: '#1688ff',
+        stroke: selected ? '#ffffff' : '#80c6ff',
+        strokeWidth: selected ? 4.8 : 2.6,
         active: true,
         selected,
       };
     }
     if (isSecondary) {
       return {
-        fill: 'rgba(10, 132, 255, 0.38)',
-        stroke: selected ? '#ffffff' : 'rgba(90, 172, 255, 0.55)',
-        strokeWidth: selected ? 4.5 : 2,
-        filter: '',
+        fill: '#1b4a7e',
+        stroke: selected ? '#ffffff' : '#438fe8',
+        strokeWidth: selected ? 4.5 : 2.2,
         active: true,
         selected,
       };
     }
     return {
-      fill: selected ? '#363848' : INACTIVE_FILL,
+      fill: selected ? '#3b3e50' : INACTIVE_FILL,
       stroke: selected ? '#ffffff' : '#121319',
-      strokeWidth: selected ? 4 : 2.2,
-      filter: '',
+      strokeWidth: selected ? 4.2 : 2.2,
       active: false,
       selected,
     };
@@ -101,10 +96,9 @@ function resolveZoneVisual(group, mode, data, uid) {
   }
   if (bestVal <= 0) {
     return {
-      fill: selected ? '#363848' : INACTIVE_FILL,
+      fill: selected ? '#3b3e50' : INACTIVE_FILL,
       stroke: selected ? '#ffffff' : '#121319',
-      strokeWidth: selected ? 4 : 2.2,
-      filter: '',
+      strokeWidth: selected ? 4.2 : 2.2,
       active: false,
       selected,
     };
@@ -112,29 +106,26 @@ function resolveZoneVisual(group, mode, data, uid) {
   const ratio = Math.min(1, bestVal / Math.max(1, data.max || 6));
   if (ratio >= 0.72) {
     return {
-      fill: `url(#mGradHot-${uid})`,
-      stroke: selected ? '#ffffff' : '#7ef09b',
-      strokeWidth: selected ? 4.8 : 2.2,
-      filter: `url(#mGlowGreen-${uid})`,
+      fill: '#2fd158',
+      stroke: selected ? '#ffffff' : '#8ef5a8',
+      strokeWidth: selected ? 4.8 : 2.6,
       active: true,
       selected,
     };
   }
   if (ratio >= 0.36) {
     return {
-      fill: `url(#mGradPrimary-${uid})`,
-      stroke: selected ? '#ffffff' : '#7ac2ff',
-      strokeWidth: selected ? 4.8 : 2.2,
-      filter: `url(#mGlowBlue-${uid})`,
+      fill: '#1688ff',
+      stroke: selected ? '#ffffff' : '#80c6ff',
+      strokeWidth: selected ? 4.8 : 2.6,
       active: true,
       selected,
     };
   }
   return {
-    fill: 'rgba(10, 132, 255, 0.44)',
-    stroke: selected ? '#ffffff' : 'rgba(90, 172, 255, 0.52)',
-    strokeWidth: selected ? 4.5 : 2,
-    filter: '',
+    fill: '#1b4a7e',
+    stroke: selected ? '#ffffff' : '#438fe8',
+    strokeWidth: selected ? 4.5 : 2.2,
     active: true,
     selected,
   };
@@ -159,7 +150,7 @@ function resolveTapZone(group, mode, data) {
   return group.id;
 }
 
-function renderBodySVG(side, mode, data, uid) {
+function renderBodySVG(side, mode, data) {
   const isFront = side === 'front';
   const viewBox = isFront ? '40 50 644 1340' : '764 50 644 1340';
   const outline = isFront ? FRONT_OUTLINE : BACK_OUTLINE;
@@ -167,45 +158,24 @@ function renderBodySVG(side, mode, data, uid) {
   const muscles = isFront ? FRONT_MUSCLES : BACK_MUSCLES;
   const label = isFront ? 'Ön kas haritası' : 'Arka kas haritası';
 
-  const defs = `
-    <defs>
-      <linearGradient id="mGradPrimary-${uid}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#3fa3ff"/>
-        <stop offset="100%" stop-color="#006be6"/>
-      </linearGradient>
-      <linearGradient id="mGradHot-${uid}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#4be374"/>
-        <stop offset="100%" stop-color="#1fb348"/>
-      </linearGradient>
-      <filter id="mGlowBlue-${uid}" x="-25%" y="-25%" width="150%" height="150%">
-        <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#0a84ff" flood-opacity="0.45"/>
-      </filter>
-      <filter id="mGlowGreen-${uid}" x="-25%" y="-25%" width="150%" height="150%">
-        <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#30d158" flood-opacity="0.45"/>
-      </filter>
-    </defs>
-  `;
-
   const structHtml = structs.map((s) => {
     const fill = s.slug === 'hair' ? HAIR_FILL : STRUCT_FILL;
-    return `<g fill="${fill}" stroke="#121319" stroke-width="1.5" pointer-events="none">${s.paths.map((d) => `<path d="${d}"/>`).join('')}</g>`;
+    return `<g fill="${fill}" stroke="#121319" stroke-width="1.5" pointer-events="none">${s.paths.map((d) => `<path d="${d}" fill="${fill}"/>`).join('')}</g>`;
   }).join('');
 
   const musclesHtml = muscles.map((g) => {
-    const v = resolveZoneVisual(g, mode, data, uid);
+    const v = resolveZoneVisual(g, mode, data);
     const tapZone = resolveTapZone(g, mode, data);
     const cls = `muscle-zone${v.active ? ' is-active' : ''}${v.selected ? ' is-selected' : ''}`;
-    const filterAttr = v.filter ? ` filter="${v.filter}"` : '';
     return `
-      <g class="${cls}" data-muscle="${tapZone}" data-muscle-zones="${g.zones.join(',')}" fill="${v.fill}" stroke="${v.stroke}" stroke-width="${v.strokeWidth}" stroke-linejoin="round"${filterAttr} role="button" tabindex="0" aria-label="${MUSCLE_TR[tapZone] || tapZone}">
-        ${g.paths.map((d) => `<path d="${d}"/>`).join('')}
+      <g class="${cls}" data-muscle="${tapZone}" data-muscle-zones="${g.zones.join(',')}" fill="${v.fill}" stroke="${v.stroke}" stroke-width="${v.strokeWidth}" stroke-linejoin="round" role="button" tabindex="0" aria-label="${MUSCLE_TR[tapZone] || tapZone}">
+        ${g.paths.map((d) => `<path d="${d}" fill="${v.fill}"/>`).join('')}
       </g>
     `;
   }).join('');
 
   return `
     <svg viewBox="${viewBox}" class="muscle-svg" aria-label="${label}">
-      ${defs}
       <path d="${outline}" fill="${SHELL_FILL}" stroke="${SHELL_STROKE}" stroke-width="3.2" stroke-linejoin="round"/>
       ${structHtml}
       ${musclesHtml}

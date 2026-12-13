@@ -1,5 +1,5 @@
 // Workout PWA v12 Önizleme — Sculptural OLED Visual Overhaul
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=12';
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=12b';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -358,13 +358,39 @@ async function loadBundledFallback() {
 
 // ---------------- Helpers ----------------
 
+function inferMuscleZones(name = '', muscle = '') {
+  const n = name.toLowerCase();
+  const m = muscle.toLowerCase();
+  if (/calf/.test(n)) return { primary: ['calves'], secondary: [] };
+  if (/leg curl|hamstring/.test(n)) return { primary: ['hamstrings'], secondary: ['glutes', 'calves'] };
+  if (/leg extension/.test(n)) return { primary: ['quads'], secondary: [] };
+  if (/adductor|hip adduction/.test(n)) return { primary: ['adductors'], secondary: ['quads'] };
+  if (/abductor|glute/.test(n)) return { primary: ['glutes'], secondary: ['hamstrings'] };
+  if (/leg press|hack|lunge|bacak/.test(n) || m === 'bacak') return { primary: ['quads', 'glutes'], secondary: ['hamstrings'] };
+  if (/face pull|reverse fly|rear delt|pull apart/.test(n)) return { primary: ['rear_delts', 'mid_back'], secondary: ['traps'] };
+  if (/lateral raise/.test(n)) return { primary: ['side_delts'], secondary: ['front_delts', 'traps'] };
+  if (/shrug|trap/.test(n)) return { primary: ['traps'], secondary: ['forearms'] };
+  if (/shoulder press|overhead|front raise|omuz/.test(n) || m === 'omuz') return { primary: ['front_delts', 'side_delts'], secondary: ['triceps', 'traps'] };
+  if (/pullover|lat pulldown|vertical traction|straight arm/.test(n)) return { primary: ['lats'], secondary: ['mid_back', 'biceps', 'rear_delts'] };
+  if (/row|sırt|back/.test(n) || m === 'sırt') return { primary: ['mid_back', 'lats'], secondary: ['rear_delts', 'biceps'] };
+  if (/fly|pec deck|crossover/.test(n)) return { primary: ['chest'], secondary: ['front_delts'] };
+  if (/chest|bench|press|göğüs/.test(n) || m === 'göğüs') return { primary: ['chest'], secondary: ['front_delts', 'triceps'] };
+  if (/tricep|pushdown|kickback|skull/.test(n) || m === 'triceps') return { primary: ['triceps'], secondary: [] };
+  if (/curl|bicep|hammer|preacher/.test(n) || m === 'biceps') return { primary: ['biceps'], secondary: ['forearms'] };
+  if (/crunch|ab |plank|karın/.test(n) || m === 'karın') return { primary: ['abs'], secondary: [] };
+  return { primary: ['chest'], secondary: [] };
+}
+
 function getExerciseInfo(name) {
-  return (state.catalog?.exercises || []).find((e) => e.name === name) || {
+  const base = (state.catalog?.exercises || []).find((e) => e.name === name) || {
     name,
     muscle: 'Diğer',
     equipment: 'Machine',
     step: 2.5,
   };
+  if (base.primary && base.primary.length > 0) return base;
+  const inferred = inferMuscleZones(base.name || name, base.muscle);
+  return { ...base, primary: inferred.primary, secondary: base.secondary?.length ? base.secondary : inferred.secondary };
 }
 
 function getLastPerformance(exerciseName) {
