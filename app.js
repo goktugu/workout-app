@@ -1,6 +1,6 @@
-// KADANS PWA v17 — Protruding Quick-Start Dumbbell, Anti-Slop Craft & 7 Themes
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=17';
-import { EXERCISE_META } from './exercise-meta.js?v=17';
+// KADANS PWA v18 — Interactive Monthly Calendar & Isolated Muscle Highlighting
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=18';
+import { EXERCISE_META } from './exercise-meta.js?v=18';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -74,10 +74,13 @@ const DEFAULT_CONFIG = {
 };
 
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const TR_MONTHS_FULL = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const TR_DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 const SVG_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 const SVG_CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+const SVG_CHEV_LEFT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
+const SVG_CHEV_RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
 const SVG_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 const SVG_SYNC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
 
@@ -95,6 +98,9 @@ const state = {
   historyLimit: 20,
   historyChartMode: 'calendar',
   historySelectedMuscle: null,
+  calYear: new Date().getFullYear(),
+  calMonth: new Date().getMonth(),
+  calSelectedDate: null,
   muscleFilter: 'Tümü',
   pickerShowMap: false,
   pickerMuscleZone: null,
@@ -1750,10 +1756,13 @@ function renderWorkoutTab() {
         <button class="btn btn-primary btn-block" data-start-template="${esc(featured.id)}" type="button">${ICONS.play}<span>Antrenmana Başla</span></button>
       </div>
 
-      <div class="surface week-card">
+      <button class="surface week-card is-clickable" id="btnOpenCalendar" type="button" aria-label="Antrenman takvimini aç">
         <div class="row-between">
           <span class="card-head-ico">${ICONS.calendar}<span>Bu Hafta</span></span>
-          <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:rgba(255,255,255,0.07); color:var(--text-2);'}">${weekCount} / 3 seans</span>
+          <span class="week-card-right">
+            <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:rgba(255,255,255,0.07); color:var(--text-2);'}">${weekCount} / 3 seans</span>
+            ${SVG_CHEV}
+          </span>
         </div>
         <div class="week-grid">
           ${weekDays.map((d) => `
@@ -1763,7 +1772,7 @@ function renderWorkoutTab() {
             </div>
           `).join('')}
         </div>
-      </div>
+      </button>
 
       <div class="section-title">Rutinler</div>
       <div class="routine-grid">
@@ -1787,6 +1796,11 @@ function renderWorkoutTab() {
       <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button">${ICONS.plus}<span>Serbest Antrenman</span></button>
     `;
 
+    el.querySelector('#btnOpenCalendar')?.addEventListener('click', () => {
+      triggerHaptic('light');
+      playTapPop();
+      openCalendarModal();
+    });
     el.querySelectorAll('[data-start-template]').forEach((btn) => {
       btn.addEventListener('click', () => startWorkoutFromTemplate(btn.dataset.startTemplate));
     });
@@ -2157,6 +2171,201 @@ function openSessionModal(workoutId) {
   openModal('sessionModal');
 }
 
+function openCalendarModal(initialIso = null) {
+  if (initialIso && /^\d{4}-\d{2}-\d{2}$/.test(initialIso)) {
+    const [y, m] = initialIso.split('-').map(Number);
+    state.calYear = y;
+    state.calMonth = m - 1;
+    state.calSelectedDate = initialIso;
+  } else {
+    const now = new Date();
+    state.calYear = now.getFullYear();
+    state.calMonth = now.getMonth();
+    state.calSelectedDate = null;
+  }
+  renderCalendarModal();
+  openModal('calendarModal');
+}
+
+function renderCalendarModal() {
+  const year = state.calYear;
+  const month = state.calMonth;
+  const ymPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const todayIso = todayStr();
+  const now = new Date();
+  const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
+
+  const byDate = new Map();
+  for (const w of state.workouts || []) {
+    if (!w.date) continue;
+    if (!byDate.has(w.date)) byDate.set(w.date, []);
+    byDate.get(w.date).push(w);
+  }
+
+  const monthWorkouts = (state.workouts || [])
+    .filter((w) => (w.date || '').startsWith(ymPrefix))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.startTime || '').localeCompare(a.startTime || ''));
+  const monthSets = monthWorkouts.reduce((sum, w) => sum + calcSets(w), 0);
+  const monthVol = monthWorkouts.reduce((sum, w) => sum + calcVolume(w), 0);
+  const monthVolTxt = monthVol >= 1000 ? `${(monthVol / 1000).toFixed(1)} ton` : `${monthVol} kg`;
+
+  const monthLabel = `${TR_MONTHS_FULL[month]} ${year}`;
+  const subEl = document.getElementById('calendarModalSub');
+  if (subEl) {
+    subEl.textContent = monthWorkouts.length
+      ? `${monthLabel} · ${monthWorkouts.length} seans · ${monthSets} set · ${monthVolTxt}`
+      : `${monthLabel} · Kayıtlı antrenman yok`;
+  }
+
+  const firstDay = new Date(year, month, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const cells = [];
+  for (let i = 0; i < startOffset; i++) {
+    cells.push('<span class="mcal-blank" aria-hidden="true"></span>');
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dayWorkouts = byDate.get(iso) || [];
+    const hasW = dayWorkouts.length > 0;
+    const isToday = iso === todayIso;
+    const isFuture = iso > todayIso;
+    const isSelected = state.calSelectedDate === iso;
+    const cls = [
+      'mcal-day',
+      hasW ? 'has-workout' : '',
+      isToday ? 'is-today' : '',
+      isFuture ? 'is-future' : '',
+      isSelected ? 'is-selected' : '',
+    ].filter(Boolean).join(' ');
+    const aria = hasW
+      ? `${d} ${TR_MONTHS_FULL[month]}, ${dayWorkouts.length} antrenman`
+      : `${d} ${TR_MONTHS_FULL[month]}`;
+    cells.push(`
+      <button type="button" class="${cls}" ${hasW ? `data-cal-day="${iso}"` : 'disabled'} aria-label="${aria}">
+        <span>${d}</span>
+        ${dayWorkouts.length > 1 ? `<span class="mcal-day-multi">×${dayWorkouts.length}</span>` : (hasW ? '<span class="mcal-day-dot" aria-hidden="true"></span>' : '')}
+      </button>
+    `);
+  }
+
+  const selectedDayWorkouts = state.calSelectedDate ? (byDate.get(state.calSelectedDate) || []) : [];
+  const listWorkouts = selectedDayWorkouts.length ? selectedDayWorkouts : monthWorkouts;
+  const listTitle = selectedDayWorkouts.length
+    ? `${fmtShortDate(state.calSelectedDate)} · ${selectedDayWorkouts.length} Antrenman`
+    : `${TR_MONTHS_FULL[month]} Antrenmanları`;
+
+  const body = document.getElementById('calendarModalBody');
+  body.innerHTML = `
+    <div class="mcal-nav">
+      <div class="mcal-nav-left">
+        <span class="mcal-month-title">${esc(monthLabel)}</span>
+      </div>
+      <div class="mcal-nav-actions">
+        ${!isCurrentMonth ? '<button id="btnCalToday" class="mcal-today-btn" type="button">Bugün</button>' : ''}
+        <button id="btnCalPrev" class="mcal-nav-btn" type="button" aria-label="Önceki ay">${SVG_CHEV_LEFT}</button>
+        <button id="btnCalNext" class="mcal-nav-btn" type="button" aria-label="Sonraki ay">${SVG_CHEV_RIGHT}</button>
+      </div>
+    </div>
+
+    <div class="mcal-card">
+      <div class="mcal-weekdays">
+        ${TR_DAYS.map((lbl) => `<span>${lbl}</span>`).join('')}
+      </div>
+      <div class="mcal-grid">
+        ${cells.join('')}
+      </div>
+      <div class="mcal-legend">
+        <span class="mcal-legend-item"><span class="mcal-legend-swatch"></span><span>Antrenman günü</span></span>
+        <span>Detay için güne dokun</span>
+      </div>
+    </div>
+
+    <div class="mcal-list-head">
+      <span class="mcal-list-title">${esc(listTitle)}</span>
+      ${selectedDayWorkouts.length ? '<button id="btnCalResetDay" class="mcal-reset-btn" type="button">Tüm ayı göster</button>' : ''}
+    </div>
+
+    <div class="inset-list" style="margin-bottom:4px;">
+      ${listWorkouts.length === 0 ? '<div class="inset-row static caption">Bu ayda kayıtlı antrenman yok.</div>' : listWorkouts.map((w) => `
+        <button class="inset-row" type="button" data-open-cal-session="${esc(w.id)}">
+          <div style="min-width:0;">
+            <div style="display:flex; align-items:center; gap:5px; min-width:0;">
+              <span class="row-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(w.name)}</span>
+              ${w.prs > 0 ? '<span class="pr-pill" style="margin-left:0; flex-shrink:0;">PR</span>' : ''}
+            </div>
+            <div class="row-sub">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set</div>
+          </div>
+          <span class="row-right mono">${calcVolume(w).toLocaleString('tr-TR')} kg ${SVG_CHEV}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
+
+  body.querySelector('#btnCalPrev')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    state.calSelectedDate = null;
+    if (state.calMonth === 0) {
+      state.calMonth = 11;
+      state.calYear -= 1;
+    } else {
+      state.calMonth -= 1;
+    }
+    renderCalendarModal();
+  });
+
+  body.querySelector('#btnCalNext')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    state.calSelectedDate = null;
+    if (state.calMonth === 11) {
+      state.calMonth = 0;
+      state.calYear += 1;
+    } else {
+      state.calMonth += 1;
+    }
+    renderCalendarModal();
+  });
+
+  body.querySelector('#btnCalToday')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    const cur = new Date();
+    state.calYear = cur.getFullYear();
+    state.calMonth = cur.getMonth();
+    state.calSelectedDate = null;
+    renderCalendarModal();
+  });
+
+  body.querySelector('#btnCalResetDay')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    state.calSelectedDate = null;
+    renderCalendarModal();
+  });
+
+  body.querySelectorAll('[data-cal-day]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const iso = btn.dataset.calDay;
+      const list = byDate.get(iso) || [];
+      if (!list.length) return;
+      triggerHaptic('light');
+      playTapPop();
+      if (list.length === 1) {
+        openSessionModal(list[0].id);
+      } else {
+        state.calSelectedDate = state.calSelectedDate === iso ? null : iso;
+        renderCalendarModal();
+      }
+    });
+  });
+
+  body.querySelectorAll('[data-open-cal-session]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      openSessionModal(btn.dataset.openCalSession);
+    });
+  });
+}
+
 function getSessionMuscleDots(w) {
   const seen = [];
   for (const ex of w.exercises || []) {
@@ -2195,7 +2404,8 @@ function renderActivityCalendar(workouts) {
     if (sets >= 16) lvl = 'lvl-3';
     else if (sets >= 10) lvl = 'lvl-2';
     else if (sets > 0) lvl = 'lvl-1';
-    cells.push(`<span class="cal-cell ${lvl} ${iso === todayIso ? 'is-today' : ''} ${isFuture ? 'is-future' : ''}" title="${iso}${sets ? ` · ${sets} set` : ''}"></span>`);
+    const clickAttr = sets > 0 ? ` data-cal-date="${iso}" role="button" tabindex="0"` : '';
+    cells.push(`<span class="cal-cell ${lvl} ${sets > 0 ? 'is-clickable' : ''} ${iso === todayIso ? 'is-today' : ''} ${isFuture ? 'is-future' : ''}"${clickAttr} title="${iso}${sets ? ` · ${sets} set` : ''}"></span>`);
   }
 
   return `
@@ -2337,6 +2547,21 @@ function renderHistoryTab() {
     });
   };
   bindHistoryRows();
+
+  el.querySelectorAll('.cal-cell[data-cal-date]').forEach((cell) => {
+    cell.addEventListener('click', () => {
+      const iso = cell.dataset.calDate;
+      const matches = all.filter((w) => w.date === iso);
+      if (!matches.length) return;
+      triggerHaptic('light');
+      playTapPop();
+      if (matches.length === 1) {
+        openSessionModal(matches[0].id);
+      } else {
+        openCalendarModal(iso);
+      }
+    });
+  });
 
   const histMapWrap = el.querySelector('#historyMuscleWrap');
   if (histMapWrap) {
@@ -2750,7 +2975,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v17</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v18</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {

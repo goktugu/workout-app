@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=17" />
+  <link rel="stylesheet" href="./styles.css?v=18" />
 </head>
 <body data-theme="classic" data-motion="on">
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -116,6 +116,24 @@
     </div>
   </div>
 
+  <!-- Monthly Workout Calendar Bottom Sheet (placed before sessionModal for clean stacking) -->
+  <div id="calendarModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="calendarModalTitle">
+    <div class="modal-backdrop" data-close-modal="calendarModal"></div>
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h2 id="calendarModalTitle">Antrenman Takvimi</h2>
+          <div id="calendarModalSub" class="caption"></div>
+        </div>
+        <button class="close-btn" type="button" data-close-modal="calendarModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="calendarModalBody" class="modal-list"></div>
+    </div>
+  </div>
+
   <!-- History Session Detail Bottom Sheet -->
   <div id="sessionModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle">
     <div class="modal-backdrop" data-close-modal="sessionModal"></div>
@@ -188,6 +206,6 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=17" type="module"></script>
+  <script src="./app.js?v=18" type="module"></script>
 </body>
 </html>

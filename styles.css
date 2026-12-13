@@ -4026,6 +4026,331 @@ body[data-theme="manifesto"] .nav-center-btn.is-live::after {
   box-shadow: 0 0 0 1.5px #ffffff;
 }
 
+/* ============================================================================
+   KADANS v18 — Interactive Monthly Calendar Modal & Clickable Week Card
+   ============================================================================ */
+.week-card.is-clickable {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.week-card.is-clickable:active {
+  transform: scale(0.985);
+}
+
+.week-card-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.week-card-right .chev {
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
+}
+
+.cal-cell.is-clickable {
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.cal-cell.is-clickable:active {
+  transform: scale(0.86);
+}
+
+/* Monthly Calendar Sheet */
+.mcal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mcal-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mcal-month-title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.mcal-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mcal-nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+
+.mcal-nav-btn:active {
+  transform: scale(0.92);
+  background: var(--surface-3);
+}
+
+.mcal-nav-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.mcal-today-btn {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mcal-today-btn:active {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.mcal-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+}
+
+.mcal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.mcal-weekdays span {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mcal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.mcal-blank {
+  aspect-ratio: 1;
+}
+
+.mcal-day {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: default;
+  transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.mcal-day.is-future {
+  opacity: 0.34;
+}
+
+.mcal-day.is-today {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: var(--text);
+}
+
+.mcal-day.has-workout {
+  background: var(--blue);
+  color: #ffffff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mcal-day.has-workout:active {
+  transform: scale(0.91);
+}
+
+.mcal-day.has-workout.is-today {
+  border-color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+}
+
+.mcal-day.is-selected {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.mcal-day-dot {
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.78;
+}
+
+.mcal-day-multi {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.9;
+}
+
+.mcal-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.mcal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mcal-legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--blue);
+  display: inline-block;
+}
+
+.mcal-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 2px 6px;
+}
+
+.mcal-list-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+
+.mcal-reset-btn {
+  border: none;
+  background: transparent;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+/* Theme-specific calendar contrast */
+body[data-theme="obsidiyen"] .mcal-day.has-workout,
+body[data-theme="obsidiyen"] .mcal-legend-swatch {
+  background: #c8ff2e;
+  color: #050702;
+}
+
+body[data-theme="monolit"] .mcal-day.has-workout,
+body[data-theme="monolit"] .mcal-legend-swatch {
+  background: #d8b473;
+  color: #0a0908;
+}
+
+body[data-theme="braun"] .mcal-day.has-workout,
+body[data-theme="braun"] .mcal-legend-swatch {
+  background: #ff4d00;
+  color: #ffffff;
+}
+
+body[data-theme="daylight"] .mcal-day {
+  background: rgba(15, 17, 22, 0.045);
+}
+
+body[data-theme="daylight"] .mcal-day.is-today {
+  border-color: rgba(15, 17, 22, 0.55);
+}
+
+body[data-theme="daylight"] .mcal-day.has-workout,
+body[data-theme="daylight"] .mcal-legend-swatch {
+  background: #0057ff;
+  color: #ffffff;
+}
+
+body[data-theme="kinetic"] .mcal-day.has-workout,
+body[data-theme="kinetic"] .mcal-legend-swatch {
+  background: #ff375f;
+  color: #ffffff;
+}
+
+body[data-theme="manifesto"] .mcal-card,
+body[data-theme="manifesto"] .mcal-nav-btn,
+body[data-theme="manifesto"] .mcal-today-btn,
+body[data-theme="manifesto"] .mcal-day,
+body[data-theme="manifesto"] .mcal-legend-swatch {
+  border-radius: 0 !important;
+}
+
+body[data-theme="manifesto"] .mcal-day {
+  background: rgba(10, 10, 12, 0.06);
+  color: #0a0a0c;
+}
+
+body[data-theme="manifesto"] .mcal-day.is-today {
+  border: 1.5px solid #0a0a0c;
+}
+
+body[data-theme="manifesto"] .mcal-day.has-workout,
+body[data-theme="manifesto"] .mcal-legend-swatch {
+  background: #ff2600;
+  color: #ffffff;
+}
+
 
 
 

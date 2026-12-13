@@ -198,36 +198,74 @@ function resolveZoneVisual(group, mode, data, pal) {
   }
 
   if (mode === 'anatomy') {
+    if (data.selectedZone) {
+      if (selected) {
+        return {
+          fill: pal.primary,
+          stroke: pal.selectedStroke,
+          strokeWidth: 4.8,
+          active: true,
+          selected: true,
+        };
+      }
+      return {
+        fill: pal.inactive,
+        stroke: pal.seam,
+        strokeWidth: 2.0,
+        active: false,
+        selected: false,
+      };
+    }
     const isPrimary = zones.some((z) => data.primary?.includes(z));
     const isSecondary = !isPrimary && zones.some((z) => data.secondary?.includes(z));
     if (isPrimary) {
       return {
         fill: pal.primary,
-        stroke: selected ? pal.selectedStroke : pal.primaryStroke,
-        strokeWidth: selected ? 4.8 : 2.6,
+        stroke: pal.primaryStroke,
+        strokeWidth: 2.6,
         active: true,
-        selected,
+        selected: false,
       };
     }
     if (isSecondary) {
       return {
         fill: pal.secondary,
-        stroke: selected ? pal.selectedStroke : pal.secondaryStroke,
-        strokeWidth: selected ? 4.5 : 2.2,
+        stroke: pal.secondaryStroke,
+        strokeWidth: 2.2,
         active: true,
-        selected,
+        selected: false,
       };
     }
     return {
-      fill: selected ? pal.selectedInactive : pal.inactive,
-      stroke: selected ? pal.selectedStroke : pal.seam,
-      strokeWidth: selected ? 4.2 : 2.2,
+      fill: pal.inactive,
+      stroke: pal.seam,
+      strokeWidth: 2.2,
       active: false,
-      selected,
+      selected: false,
     };
   }
 
-  // Heatmap mode: pick strongest intensity across zones mapped to this SVG group
+  // Heatmap mode: when a specific muscle is selected, isolate ONLY that muscle cleanly!
+  if (data.selectedZone) {
+    if (selected) {
+      return {
+        fill: pal.primary,
+        stroke: pal.selectedStroke,
+        strokeWidth: 5.0,
+        active: true,
+        selected: true,
+      };
+    }
+    return {
+      fill: pal.inactive,
+      stroke: pal.seam,
+      strokeWidth: 2.0,
+      active: false,
+      selected: false,
+    };
+  }
+
+  // Default full-body heatmap: pick strongest intensity across zones mapped to this SVG group
   let bestVal = 0;
   for (const z of zones) {
     const v = data.counts?.[z] || 0;
@@ -235,38 +273,38 @@ function resolveZoneVisual(group, mode, data, pal) {
   }
   if (bestVal <= 0) {
     return {
-      fill: selected ? pal.selectedInactive : pal.inactive,
-      stroke: selected ? pal.selectedStroke : pal.seam,
-      strokeWidth: selected ? 4.2 : 2.2,
+      fill: pal.inactive,
+      stroke: pal.seam,
+      strokeWidth: 2.2,
       active: false,
-      selected,
+      selected: false,
     };
   }
   const ratio = Math.min(1, bestVal / Math.max(1, data.max || 6));
   if (ratio >= 0.72) {
     return {
       fill: pal.high,
-      stroke: selected ? pal.selectedStroke : pal.highStroke,
-      strokeWidth: selected ? 4.8 : 2.6,
+      stroke: pal.highStroke,
+      strokeWidth: 2.6,
       active: true,
-      selected,
+      selected: false,
     };
   }
   if (ratio >= 0.36) {
     return {
       fill: pal.primary,
-      stroke: selected ? pal.selectedStroke : pal.primaryStroke,
-      strokeWidth: selected ? 4.8 : 2.6,
+      stroke: pal.primaryStroke,
+      strokeWidth: 2.6,
       active: true,
-      selected,
+      selected: false,
     };
   }
   return {
     fill: pal.secondary,
-    stroke: selected ? pal.selectedStroke : pal.secondaryStroke,
-    strokeWidth: selected ? 4.5 : 2.2,
+    stroke: pal.secondaryStroke,
+    strokeWidth: 2.2,
     active: true,
-    selected,
+    selected: false,
   };
 }
 
