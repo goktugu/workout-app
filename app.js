@@ -1,8 +1,8 @@
-// KADANS PWA v21 — Direct Ticker-to-Tip Jump & Highlight
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=21';
-import { EXERCISE_META } from './exercise-meta.js?v=21';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=21';
-import { exportSessionCardPNG } from './share-card.js?v=21';
+// KADANS PWA v22 — Auto-Rotation, Exercise Swap & Persistent Machine Setup Notes
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=22';
+import { EXERCISE_META } from './exercise-meta.js?v=22';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=22';
+import { exportSessionCardPNG } from './share-card.js?v=22';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -37,6 +37,8 @@ const ICONS = {
   star: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
   starFilled: '<svg class="ui-ico" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
   link: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+  swap: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+  sliders: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="8" r="2" fill="var(--surface)"/><circle cx="15" cy="16" r="2" fill="var(--surface)"/></svg>',
   share: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>',
   edit: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
   arrowUp: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
@@ -72,6 +74,7 @@ const STORAGE_KEYS = {
   TIPS_FAVS: 'wt_tips_favs_v1',
   TIPS_CUSTOM: 'wt_tips_custom_v1',
   TIPS_SEEN: 'wt_tips_seen_v1',
+  EX_NOTES: 'wt_ex_notes_v1',
 };
 
 const DEFAULT_CONFIG = {
@@ -122,12 +125,16 @@ const state = {
   tipsFavs: loadJSON(STORAGE_KEYS.TIPS_FAVS, []),
   tipsCustom: loadJSON(STORAGE_KEYS.TIPS_CUSTOM, []),
   tipsSeen: loadJSON(STORAGE_KEYS.TIPS_SEEN, []),
+  exNotes: loadJSON(STORAGE_KEYS.EX_NOTES, {}),
   activeTipId: null,
+  tipsFocusId: null,
   restTip: null,
   tipsFilter: 'Tümü',
   tipsFormOpen: false,
   routineDraft: null,
   routineSearch: '',
+  swapExIdx: null,
+  editingNoteEx: null,
   muscleFilter: 'Tümü',
   pickerShowMap: false,
   pickerMuscleZone: null,
@@ -349,6 +356,10 @@ async function pullFromGitHub(silent = false) {
     if (!state.pending.catalog) {
       state.catalog = catRes.content;
       saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+      if (state.catalog?.exerciseNotes) {
+        state.exNotes = { ...state.exNotes, ...state.catalog.exerciseNotes };
+        saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+      }
     }
 
     const remoteWorkouts = woRes.content.workouts || [];
@@ -1919,6 +1930,50 @@ function openWorkoutSummaryModal(workout, prsHit = []) {
   openModal('summaryModal');
 }
 
+function getExerciseSetupNote(name) {
+  if (!name) return '';
+  return String(state.exNotes?.[name] ?? state.catalog?.exerciseNotes?.[name] ?? '').trim();
+}
+
+function saveExerciseSetupNote(name, rawNote) {
+  if (!name) return;
+  const note = String(rawNote || '').trim().slice(0, 90);
+  const nextNotes = { ...(state.catalog?.exerciseNotes || {}), ...(state.exNotes || {}) };
+  if (note) nextNotes[name] = note;
+  else delete nextNotes[name];
+
+  state.exNotes = nextNotes;
+  saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+
+  if (state.catalog) {
+    state.catalog.exerciseNotes = { ...nextNotes };
+    saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+    state.pending.catalog = true;
+    saveJSON(STORAGE_KEYS.PENDING, state.pending);
+    refreshSyncIndicator();
+    if (hasGitHubConfig()) pushPendingToGitHub(true);
+  }
+}
+
+function rotateNextRoutineIfMain(finishedTemplateId) {
+  const templates = state.catalog?.templates;
+  if (!finishedTemplateId || !Array.isArray(templates) || templates.length < 2) return null;
+  const main = templates.filter((t) => t.tag !== 'Opsiyonel');
+  const opt = templates.filter((t) => t.tag === 'Opsiyonel');
+  const idx = main.findIndex((t) => t.id === finishedTemplateId);
+  if (idx === -1 || main.length < 2) return null;
+
+  const rotated = [...main.slice(idx + 1), ...main.slice(0, idx + 1)].map((t, i) => ({
+    ...t,
+    tag: i === 0 ? 'Sıradaki' : 'Ana Plan',
+  }));
+  state.catalog.templates = [...rotated, ...opt];
+  saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+  state.pending.catalog = true;
+  saveJSON(STORAGE_KEYS.PENDING, state.pending);
+  return rotated[0];
+}
+
 async function finishActiveWorkout() {
   if (!state.active) return;
 
@@ -1984,7 +2039,11 @@ async function finishActiveWorkout() {
   state.pending.sessions = [...(state.pending.sessions || []), newWorkout];
   saveJSON(STORAGE_KEYS.PENDING, state.pending);
 
+  const nextRoutine = rotateNextRoutineIfMain(newWorkout.templateId);
+
   state.active = null;
+  state.swapExIdx = null;
+  state.editingNoteEx = null;
   localStorage.removeItem(STORAGE_KEYS.ACTIVE);
   clearInterval(state.sessionInterval);
   stopRestTimer();
@@ -1992,6 +2051,9 @@ async function finishActiveWorkout() {
   switchTab('history');
   refreshSyncIndicator();
   openWorkoutSummaryModal(newWorkout, prsHit);
+  if (nextRoutine) {
+    showToast(`Sıradaki seans → ${nextRoutine.name}`, 3200);
+  }
 
   if (hasGitHubConfig()) {
     await pushPendingToGitHub(true);
@@ -2001,6 +2063,8 @@ async function finishActiveWorkout() {
 function cancelActiveWorkout() {
   if (!confirm('Antrenmanı kaydetmeden iptal etmek istiyor musun?')) return;
   state.active = null;
+  state.swapExIdx = null;
+  state.editingNoteEx = null;
   localStorage.removeItem(STORAGE_KEYS.ACTIVE);
   clearInterval(state.sessionInterval);
   stopRestTimer();
@@ -2027,6 +2091,40 @@ function addExerciseToActive(exerciseName) {
   persistActive();
   closeModal('exerciseModal');
   renderWorkoutTab();
+}
+
+function replaceExerciseInActive(exIdx, newExerciseName) {
+  if (!state.active || !Number.isInteger(exIdx) || !state.active.exercises[exIdx]) return;
+  const oldEx = state.active.exercises[exIdx];
+  const workCount = Math.max(1, oldEx.sets.filter((s) => !s.warmup).length || 3);
+  const info = getExerciseInfo(newExerciseName);
+  const last = getLastPerformance(newExerciseName);
+  const baseW = last?.top?.weight ?? info.targetW1 ?? '';
+  const baseR = last?.top?.reps ?? 10;
+
+  const sets = Array.from({ length: workCount }, (_, i) => {
+    const prev = last?.sets?.[i];
+    return {
+      weight: prev?.weight ?? baseW,
+      reps: prev?.reps ?? baseR,
+      warmup: false,
+      done: false,
+    };
+  });
+
+  state.active.exercises[exIdx] = {
+    name: newExerciseName,
+    targetReps: oldEx.targetReps || '10-12',
+    collapsed: false,
+    ...(oldEx.supersetId ? { supersetId: oldEx.supersetId } : {}),
+    sets,
+  };
+  if (state.editingNoteEx === oldEx.name) state.editingNoteEx = null;
+  state.swapExIdx = null;
+  persistActive();
+  closeModal('exerciseModal');
+  renderWorkoutTab();
+  showToast(`Değiştirildi → ${newExerciseName}`);
 }
 
 // ---------------- TAB 1: ANTRENMAN ----------------
@@ -2273,6 +2371,8 @@ function renderWorkoutTab() {
       const info = getExerciseInfo(ex.name);
       const last = getLastPerformance(ex.name);
       const coach = getProgressiveOverloadCoach(ex.name, ex.targetReps);
+      const setupNote = getExerciseSetupNote(ex.name);
+      const isEditingNote = state.editingNoteEx === ex.name;
       const metaBits = [];
       if (last?.top) metaBits.push(`Son ${last.top.weight}×${last.top.reps}`);
       else if (info.targetW1) metaBits.push(`Hedef ${info.targetW1} kg`);
@@ -2309,6 +2409,17 @@ function renderWorkoutTab() {
                 <span class="ex-info-badge" aria-hidden="true">i</span>
               </button>
               ${metaBits.length ? `<div class="ex-history-line mono">${esc(metaBits.join(' · '))}</div>` : ''}
+              ${isEditingNote ? `
+                <div class="ex-note-editor">
+                  <input id="exSetupNoteInput" class="ex-note-input" type="text" maxlength="90" placeholder="Örn: Koltuk 4 · Ped 3 · Tutuş orta" value="${esc(setupNote)}" autocomplete="off" />
+                  <button class="btn btn-tinted btn-sm" type="button" data-save-ex-note="${esc(ex.name)}">Kaydet</button>
+                </div>
+              ` : (setupNote ? `
+                <button class="ex-setup-note" type="button" data-edit-ex-note="${exIdx}" title="Makine ayar notunu düzenle">
+                  ${ICONS.sliders}
+                  <span>${esc(setupNote)}</span>
+                </button>
+              ` : '')}
               ${coach ? `
                 <button class="ex-coach-btn ${coach.mode === 'up' ? 'is-up' : ''}" type="button" data-apply-coach="${exIdx}:${coach.suggestedWeight}" title="Önerilen ağırlığı uygula">
                   <span class="coach-arrow">${coach.mode === 'up' ? '↗' : '→'}</span>
@@ -2317,6 +2428,8 @@ function renderWorkoutTab() {
               ` : ''}
             </div>
             <div class="ex-head-actions">
+              <button class="icon-quiet-btn" type="button" data-swap-ex="${exIdx}" title="Alternatif hareketle değiştir" aria-label="Alternatif hareketle değiştir">${ICONS.swap}</button>
+              <button class="icon-quiet-btn ${setupNote || isEditingNote ? 'is-note-active' : ''}" type="button" data-edit-ex-note="${exIdx}" title="Makine ayar notu" aria-label="Makine ayar notu">${ICONS.sliders}</button>
               ${(nextEx || inSuperset) ? `
                 <button class="icon-quiet-btn ${inSuperset ? 'is-ss-active' : ''}" type="button" data-toggle-superset="${exIdx}" title="${inSuperset ? 'Süper seti ayır' : 'Alttaki hareketle süper set yap'}" aria-label="Süper set">${ICONS.link}</button>
               ` : ''}
@@ -2377,7 +2490,7 @@ function renderWorkoutTab() {
     persistActive();
   });
   el.querySelector('#btnCancelActive')?.addEventListener('click', cancelActiveWorkout);
-  el.querySelector('#btnOpenExPicker')?.addEventListener('click', openExerciseModal);
+  el.querySelector('#btnOpenExPicker')?.addEventListener('click', () => openExerciseModal(null));
   el.querySelector('#btnToggleCardio')?.addEventListener('click', () => {
     state.activeCardioOpen = !state.activeCardioOpen;
     renderWorkoutTab();
@@ -2398,6 +2511,59 @@ function renderWorkoutTab() {
   el.querySelectorAll('[data-open-progress]').forEach((btn) => {
     btn.addEventListener('click', () => openExerciseProgressModal(btn.dataset.openProgress));
   });
+
+  el.querySelectorAll('[data-swap-ex]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      triggerHaptic('light');
+      openExerciseModal(Number(btn.dataset.swapEx));
+    });
+  });
+
+  el.querySelectorAll('[data-edit-ex-note]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ex = state.active.exercises[Number(btn.dataset.editExNote)];
+      if (!ex) return;
+      triggerHaptic('light');
+      state.editingNoteEx = state.editingNoteEx === ex.name ? null : ex.name;
+      renderWorkoutTab();
+      if (state.editingNoteEx) {
+        const inp = document.getElementById('exSetupNoteInput');
+        if (inp) {
+          inp.focus();
+          inp.setSelectionRange(inp.value.length, inp.value.length);
+        }
+      }
+    });
+  });
+
+  const commitExNote = (exName) => {
+    const inp = document.getElementById('exSetupNoteInput');
+    const val = inp ? inp.value.trim() : '';
+    saveExerciseSetupNote(exName, val);
+    state.editingNoteEx = null;
+    triggerHaptic('light');
+    playTapPop();
+    renderWorkoutTab();
+    showToast(val ? 'Makine notu kaydedildi' : 'Makine notu temizlendi');
+  };
+
+  el.querySelectorAll('[data-save-ex-note]').forEach((btn) => {
+    btn.addEventListener('click', () => commitExNote(btn.dataset.saveExNote));
+  });
+
+  const noteInputEl = el.querySelector('#exSetupNoteInput');
+  if (noteInputEl) {
+    noteInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitExNote(state.editingNoteEx);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        state.editingNoteEx = null;
+        renderWorkoutTab();
+      }
+    });
+  }
 
   el.querySelectorAll('[data-apply-coach]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3944,7 +4110,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v21</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v22</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {
@@ -4113,9 +4279,20 @@ function openModal(id) {
   if (list) list.scrollTop = 0;
 }
 
-function openExerciseModal() {
+function openExerciseModal(swapIdx = null) {
+  const isSwap = typeof swapIdx === 'number' && Number.isInteger(swapIdx) && Boolean(state.active?.exercises?.[swapIdx]);
+  state.swapExIdx = isSwap ? swapIdx : null;
   document.getElementById('exerciseSearch').value = '';
-  state.muscleFilter = 'Tümü';
+  const titleEl = document.getElementById('modalTitle');
+  if (titleEl) titleEl.textContent = isSwap ? 'Alternatif Seç' : 'Hareket Ekle';
+
+  const validMuscles = ['Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps'];
+  if (isSwap) {
+    const curMuscle = getExerciseInfo(state.active.exercises[swapIdx].name).muscle;
+    state.muscleFilter = validMuscles.includes(curMuscle) ? curMuscle : 'Tümü';
+  } else {
+    state.muscleFilter = 'Tümü';
+  }
   state.pickerMuscleZone = null;
   state.pickerShowMap = false;
   renderExerciseModalList();
@@ -4124,6 +4301,7 @@ function openExerciseModal() {
 
 function closeModal(id) {
   if (id === 'progressModal') stopMotionLoop();
+  if (id === 'exerciseModal') state.swapExIdx = null;
   const modal = document.getElementById(id);
   const sheet = modal?.querySelector('.modal-sheet');
   if (sheet) {
@@ -4193,6 +4371,8 @@ function renderExerciseModalList() {
   const exercises = state.catalog?.exercises || [];
   const muscles = ['Tümü', 'Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps'];
   const q = document.getElementById('exerciseSearch').value.trim().toLowerCase();
+  const isSwap = typeof state.swapExIdx === 'number' && Boolean(state.active?.exercises?.[state.swapExIdx]);
+  const swappingName = isSwap ? state.active.exercises[state.swapExIdx].name : null;
 
   const toggleBtn = document.getElementById('btnTogglePickerMap');
   if (toggleBtn) {
@@ -4224,6 +4404,7 @@ function renderExerciseModalList() {
 
   const zoneKeys = state.pickerMuscleZone ? getZoneMatchKeys(state.pickerMuscleZone) : null;
   const filtered = exercises.filter((e) => {
+    if (swappingName && e.name === swappingName) return false;
     if (zoneKeys) {
       const info = getExerciseInfo(e.name);
       const hitP = (info.primary || []).some((z) => zoneKeys.includes(z));
@@ -4259,7 +4440,7 @@ function renderExerciseModalList() {
           <div class="row-title" style="font-size:14.5px;">${esc(e.name)}</div>
           <div class="row-sub mono">${esc(e.muscle)}${livePR ? ` · PR ${livePR.weight}×${livePR.reps}` : ''}</div>
         </div>
-        <span class="row-right accent">Ekle</span>
+        <span class="row-right accent">${isSwap ? 'Değiştir' : 'Ekle'}</span>
       </button>
     `;
   }).join('') || '<div class="caption" style="padding:12px;">Hareket bulunamadı.</div>');
@@ -4276,7 +4457,8 @@ function renderExerciseModalList() {
   listEl.querySelectorAll('[data-pick-ex]').forEach((btn) => {
     btn.addEventListener('click', () => {
       triggerHaptic('light');
-      addExerciseToActive(btn.dataset.pickEx);
+      if (isSwap) replaceExerciseInActive(state.swapExIdx, btn.dataset.pickEx);
+      else addExerciseToActive(btn.dataset.pickEx);
     });
   });
 }
