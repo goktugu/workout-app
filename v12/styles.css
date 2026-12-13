@@ -2074,6 +2074,23 @@ body {
 }
 
 /* Sticky Active Workout Live Bar + 2px Session Progress */
+.rest-bar {
+  background: rgba(18, 20, 28, 0.94);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(10, 132, 255, 0.28);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  top: calc(60px + var(--safe-top));
+}
+
+.rest-bar.urgent {
+  border-color: rgba(48, 209, 88, 0.45);
+}
+
+.app-shell:has(#restBanner:not(.hidden)) .live-strip-sticky {
+  position: static;
+}
+
 .live-strip-sticky {
   position: sticky;
   top: calc(56px + var(--safe-top));

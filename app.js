@@ -277,6 +277,9 @@ async function pullFromGitHub(silent = false) {
   }
 }
 
+let pushInFlight = false;
+let pushQueued = false;
+
 async function pushPendingToGitHub(silent = false) {
   if (!hasGitHubConfig()) {
     refreshSyncIndicator();
@@ -288,30 +291,39 @@ async function pushPendingToGitHub(silent = false) {
     if (!silent) showToast('Tüm veriler güncel');
     return true;
   }
+  if (pushInFlight) {
+    pushQueued = true;
+    return true;
+  }
 
+  pushInFlight = true;
   setSyncStatus('syncing');
   try {
-    const remainingSessions = [];
-    for (const sess of state.pending.sessions || []) {
-      try {
+    const queue = [...(state.pending.sessions || [])];
+    const doneIds = new Set();
+    try {
+      for (const sess of queue) {
         await ghWriteJSON(`data/sessions/${sess.id}.json`, sess, `workout: ${sess.date} ${sess.name}`);
-      } catch (e) {
-        remainingSessions.push(sess);
-        throw e;
+        doneIds.add(sess.id);
+      }
+    } finally {
+      if (doneIds.size > 0) {
+        state.pending.sessions = (state.pending.sessions || []).filter((s) => !doneIds.has(s.id));
+        saveJSON(STORAGE_KEYS.PENDING, state.pending);
       }
     }
-    state.pending.sessions = remainingSessions;
 
     if (state.pending.workouts) {
       await ghWriteJSON('data/workouts.json', { workouts: state.workouts }, `workout: update workouts.json (${todayStr()})`);
       state.pending.workouts = false;
+      saveJSON(STORAGE_KEYS.PENDING, state.pending);
     }
     if (state.pending.measurements && state.measurements) {
       await ghWriteJSON('data/measurements.json', state.measurements, `measurements: update (${todayStr()})`);
       state.pending.measurements = false;
+      saveJSON(STORAGE_KEYS.PENDING, state.pending);
     }
 
-    saveJSON(STORAGE_KEYS.PENDING, state.pending);
     refreshSyncIndicator();
     if (!silent) showToast('Kaydedildi');
     return true;
@@ -321,10 +333,30 @@ async function pushPendingToGitHub(silent = false) {
     setSyncStatus('error');
     if (!silent) showToast(`Kayıt hatası: ${err.message}`, 4000);
     return false;
+  } finally {
+    pushInFlight = false;
+    if (pushQueued) {
+      pushQueued = false;
+      setTimeout(() => pushPendingToGitHub(true), 250);
+    }
   }
 }
 
+function toNum(v) {
+  const n = Number(String(v ?? '').trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function parseOptNum(v) {
+  const s = String(v ?? '').trim().replace(',', '.');
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
 async function loadBundledFallback() {
+  const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (!isLocal) return;
   try {
     const res = await fetch('./seed.json');
     if (!res.ok) return;
@@ -879,6 +911,15 @@ function getExerciseRecords(exerciseName) {
   return { count: hist.length, bestRM, maxW, bestVol, bestSet, hist };
 }
 
+function getLivePeakPR(exerciseName, info = null) {
+  const rec = getExerciseRecords(exerciseName);
+  const histBest = rec.bestSet;
+  const catBest = info?.peakPR || null;
+  if (!histBest) return catBest;
+  if (!catBest) return histBest;
+  return est1RM(histBest.weight, histBest.reps) >= est1RM(catBest.weight, catBest.reps) ? histBest : catBest;
+}
+
 function detectSetPR(exerciseName, weight, reps) {
   const wVal = Number(weight) || 0;
   const rVal = Number(reps) || 0;
@@ -1415,10 +1456,10 @@ async function finishActiveWorkout() {
   const completedExercises = state.active.exercises
     .map((ex) => {
       const doneSets = ex.sets
-        .filter((s) => s.done && Number(s.reps) > 0)
+        .filter((s) => s.done && toNum(s.reps) > 0)
         .map((s) => {
-          const wVal = Number(s.weight) || 0;
-          const rVal = Number(s.reps) || 0;
+          const wVal = toNum(s.weight);
+          const rVal = Math.round(toNum(s.reps));
           if (!s.warmup) {
             const prType = s.pr || detectSetPR(ex.name, wVal, rVal);
             if (prType && !prsHit.some((p) => p.exercise === ex.name)) {
@@ -1443,13 +1484,13 @@ async function finishActiveWorkout() {
 
   const durationMin = Math.max(1, Math.round((Date.now() - state.active.startedAt) / 60000));
   const id = `${state.active.date}_${state.active.startTime.replace(':', '')}`;
-  const hasCardio = Number(state.active.cardio?.durationMin) > 0;
+  const hasCardio = toNum(state.active.cardio?.durationMin) > 0;
   const cardio = hasCardio
     ? {
         type: state.active.cardio.type || 'Eğimli Yürüyüş',
-        durationMin: Number(state.active.cardio.durationMin) || 0,
-        inclinePct: Number(state.active.cardio.inclinePct) || 0,
-        speedKmh: Number(state.active.cardio.speedKmh) || 0,
+        durationMin: toNum(state.active.cardio.durationMin),
+        inclinePct: toNum(state.active.cardio.inclinePct),
+        speedKmh: toNum(state.active.cardio.speedKmh),
       }
     : null;
 
@@ -1460,6 +1501,7 @@ async function finishActiveWorkout() {
     durationMin,
     name: state.active.name.trim() || 'Antrenman',
     templateId: state.active.templateId,
+    prs: prsHit.length,
     notes: state.active.notes.trim(),
     cardio,
     exercises: completedExercises,
@@ -1640,7 +1682,8 @@ function renderWorkoutTab() {
       const metaBits = [];
       if (last?.top) metaBits.push(`Son ${last.top.weight}×${last.top.reps}`);
       else if (info.targetW1) metaBits.push(`Hedef ${info.targetW1} kg`);
-      if (info.peakPR) metaBits.push(`PR ${info.peakPR.weight}×${info.peakPR.reps}`);
+      const livePR = getLivePeakPR(ex.name, info);
+      if (livePR) metaBits.push(`PR ${livePR.weight}×${livePR.reps}`);
 
       let workNum = 0;
       const rows = ex.sets.map((s, setIdx) => {
@@ -2643,15 +2686,18 @@ function renderExerciseModalList() {
     </div>
   ` : '';
 
-  listEl.innerHTML = mapHtml + (filtered.map((e) => `
-    <button class="ex-pick" type="button" data-pick-ex="${esc(e.name)}">
-      <div style="min-width:0;">
-        <div class="row-title" style="font-size:14.5px;">${esc(e.name)}</div>
-        <div class="row-sub mono">${esc(e.muscle)}${e.peakPR ? ` · PR ${e.peakPR.weight}×${e.peakPR.reps}` : ''}</div>
-      </div>
-      <span class="row-right accent">Ekle</span>
-    </button>
-  `).join('') || '<div class="caption" style="padding:12px;">Hareket bulunamadı.</div>');
+  listEl.innerHTML = mapHtml + (filtered.map((e) => {
+    const livePR = getLivePeakPR(e.name, e);
+    return `
+      <button class="ex-pick" type="button" data-pick-ex="${esc(e.name)}">
+        <div style="min-width:0;">
+          <div class="row-title" style="font-size:14.5px;">${esc(e.name)}</div>
+          <div class="row-sub mono">${esc(e.muscle)}${livePR ? ` · PR ${livePR.weight}×${livePR.reps}` : ''}</div>
+        </div>
+        <span class="row-right accent">Ekle</span>
+      </button>
+    `;
+  }).join('') || '<div class="caption" style="padding:12px;">Hareket bulunamadı.</div>');
 
   const mapCard = listEl.querySelector('#pickerMuscleCard');
   if (mapCard) {
