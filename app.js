@@ -1,8 +1,8 @@
-// KADANS PWA v19 — Logo, 50 Püf Noktası, Ağırlık Koçu, Isınma/Plaka, Toparlanma Radarı, Rutin Editörü, Süper Set, Haftalık Seri & PNG Seans Kartı
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=19';
-import { EXERCISE_META } from './exercise-meta.js?v=19';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=19';
-import { exportSessionCardPNG } from './share-card.js?v=19';
+// KADANS PWA v20 — Option B Split & Flowing Advice Ticker
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=20';
+import { EXERCISE_META } from './exercise-meta.js?v=20';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=20';
+import { exportSessionCardPNG } from './share-card.js?v=20';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -45,8 +45,8 @@ const ICONS = {
 
 function getRoutineIcon(tpl) {
   const n = (tpl?.name || '').toLocaleLowerCase('tr-TR');
-  if (n.includes('itiş') || n.includes('push')) return ICONS.push;
-  if (n.includes('çekiş') || n.includes('pull')) return ICONS.pull;
+  if (n.includes('itiş') || n.includes('göğüs') || n.includes('push')) return ICONS.push;
+  if (n.includes('çekiş') || n.includes('sırt') || n.includes('pull')) return ICONS.pull;
   if (n.includes('pump') || n.includes('detay')) return ICONS.bolt;
   return ICONS.balance;
 }
@@ -2146,21 +2146,17 @@ function renderWorkoutTab() {
       </button>
 
       ${tip ? `
-        <div class="tip-strip" id="homeTipStrip">
-          <div class="tip-strip-head">
-            <button class="tip-strip-meta" id="btnOpenTipsModal" type="button">
-              ${ICONS.spark}
-              <span>${tip.custom ? 'KENDİ NOTUN' : `PÜF #${tip.id} / 50`} · ${esc(tip.cat.toUpperCase())}</span>
-            </button>
-            <div class="tip-strip-actions">
-              <button class="tip-ico-btn ${tipFav ? 'is-fav' : ''}" id="btnFavHomeTip" type="button" aria-label="Favorile">${tipFav ? ICONS.starFilled : ICONS.star}</button>
-              <button class="tip-ico-btn" id="btnNextHomeTip" type="button" aria-label="Sonraki püf noktası">${ICONS.refresh}</button>
-            </div>
-          </div>
-          <button class="tip-strip-body" id="btnOpenTipsFromBody" type="button">
-            <div class="tip-strip-title">${esc(tip.title)}</div>
-            <div class="tip-strip-text">${esc(tip.text)}</div>
+        <div class="tip-ticker" id="homeTipStrip">
+          <span class="tip-ticker-ico" aria-hidden="true">${ICONS.spark}</span>
+          <button class="tip-ticker-viewport" id="btnOpenTipsModal" type="button" aria-label="Tüm tavsiyeleri gör">
+            <span class="tip-ticker-track">
+              <span class="tip-ticker-item"><strong>${esc(tip.title)}</strong> — ${esc(tip.text)}</span>
+              <span class="tip-ticker-sep" aria-hidden="true">·</span>
+              <span class="tip-ticker-item" aria-hidden="true"><strong>${esc(tip.title)}</strong> — ${esc(tip.text)}</span>
+              <span class="tip-ticker-sep" aria-hidden="true">·</span>
+            </span>
           </button>
+          <button class="tip-ticker-next" id="btnNextHomeTip" type="button" aria-label="Sonraki tavsiye">${ICONS.refresh}</button>
         </div>
       ` : ''}
 
@@ -2198,10 +2194,6 @@ function renderWorkoutTab() {
       triggerHaptic('light');
       openTipsModal();
     });
-    el.querySelector('#btnOpenTipsFromBody')?.addEventListener('click', () => {
-      triggerHaptic('light');
-      openTipsModal();
-    });
     el.querySelector('#btnNextHomeTip')?.addEventListener('click', (e) => {
       e.stopPropagation();
       triggerHaptic('light');
@@ -2209,14 +2201,6 @@ function renderWorkoutTab() {
       const next = pickRandomTip({ excludeId: state.activeTipId });
       if (next) state.activeTipId = next.id;
       renderWorkoutTab();
-    });
-    el.querySelector('#btnFavHomeTip')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!tip) return;
-      triggerHaptic('light');
-      toggleTipFav(tip.id);
-      renderWorkoutTab();
-      showToast(isTipFav(tip.id) ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı');
     });
     el.querySelector('#btnOpenRoutineManager')?.addEventListener('click', () => {
       triggerHaptic('light');
@@ -2756,7 +2740,7 @@ function renderTipsModal() {
       return `
         <div class="tip-card-item">
           <div class="tip-card-top">
-            <span class="tip-card-badge mono">${t.custom ? 'NOTUM' : `#${t.id}`} · ${esc(t.cat)}</span>
+            <span class="tip-card-badge mono">${t.custom ? `NOTUM · ${esc(t.cat)}` : esc(t.cat)}</span>
             <div class="tip-strip-actions">
               <button class="tip-ico-btn ${fav ? 'is-fav' : ''}" type="button" data-toggle-tip-fav="${esc(String(t.id))}" aria-label="Favorile">${fav ? ICONS.starFilled : ICONS.star}</button>
               ${t.custom ? `<button class="tip-ico-btn" type="button" data-del-custom-tip="${esc(String(t.id))}" aria-label="Sil">${SVG_X}</button>` : ''}
@@ -3948,7 +3932,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v19</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v20</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {

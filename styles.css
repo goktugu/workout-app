@@ -4941,6 +4941,146 @@ body[data-theme="manifesto"] .routine-ex-row {
   border: 1.5px solid #0a0a0c;
 }
 
+/* ============================================================================
+   KADANS v20 — Clean Flowing Advice Ticker Ribbon (Zero Counters)
+   ============================================================================ */
+.tip-ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 6px 0 11px;
+  margin-bottom: 14px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.tip-ticker-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+
+.tip-ticker-ico .ui-ico {
+  width: 13.5px;
+  height: 13.5px;
+}
+
+.tip-ticker-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+}
+
+.tip-ticker-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+  animation: tipTickerFlow 26s linear infinite;
+}
+
+.tip-ticker:hover .tip-ticker-track,
+.tip-ticker:active .tip-ticker-track {
+  animation-play-state: paused;
+}
+
+.tip-ticker-item {
+  font-size: 12.5px;
+  line-height: 1;
+  color: var(--text-2);
+  padding-right: 20px;
+}
+
+.tip-ticker-item strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.tip-ticker-sep {
+  color: var(--blue);
+  opacity: 0.6;
+  padding-right: 20px;
+  font-weight: 800;
+}
+
+@keyframes tipTickerFlow {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+/* Reduced / static mode when user disables Canlı Hareketler */
+body[data-motion="off"] .tip-ticker-track {
+  animation: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+body[data-motion="off"] .tip-ticker-sep,
+body[data-motion="off"] .tip-ticker-item:nth-of-type(n + 2) {
+  display: none;
+}
+
+body[data-motion="off"] .tip-ticker-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 0;
+}
+
+.tip-ticker-next {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+.tip-ticker-next .ui-ico {
+  width: 13px;
+  height: 13px;
+}
+
+.tip-ticker-next:active {
+  transform: rotate(90deg) scale(0.92);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+body[data-theme="manifesto"] .tip-ticker,
+body[data-theme="manifesto"] .tip-ticker-next {
+  border-radius: 0 !important;
+}
+
+body[data-theme="manifesto"] .tip-ticker {
+  border: 1.5px solid #0a0a0c;
+}
+
+
 
 
 
