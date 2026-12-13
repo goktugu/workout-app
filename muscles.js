@@ -251,3 +251,15 @@ export function renderMusclePickerSVG(selectedZone = null, opts = {}) {
     <div class="muscle-tap-hint">${selectedZone ? `Filtre: <strong>${MUSCLE_TR[selectedZone] || selectedZone}</strong> · Kaldırmak için tekrar dokun` : 'Filtrelemek için vücuttan bir kas seç'}</div>
   `;
 }
+
+export function renderMiniMusclePreviewSVG(primary = [], secondary = []) {
+  const uidF = ++svgUid;
+  const uidB = ++svgUid;
+  const data = { primary, secondary, selectedZone: null };
+  return `
+    <div class="hero-mini-anatomy" aria-hidden="true">
+      ${renderBodySVG('front', 'anatomy', data, uidF)}
+      ${renderBodySVG('back', 'anatomy', data, uidB)}
+    </div>
+  `;
+}

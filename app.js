@@ -1,8 +1,18 @@
-// Workout PWA v11 — Bespoke OLED fitness tracker
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG } from './muscles.js?v=11b';
-import { EXERCISE_META } from './exercise-meta.js?v=11c';
+// Workout PWA v12 — Sculptural OLED Visual Overhaul
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=12';
+import { EXERCISE_META } from './exercise-meta.js?v=12';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
+
+const MUSCLE_COLORS = {
+  'Göğüs': '#0a84ff',
+  'Sırt': '#30d158',
+  'Omuz': '#bf5af2',
+  'Bacak': '#ff9f0a',
+  'Biceps': '#64d2ff',
+  'Triceps': '#ff6482',
+  'Karın': '#ffd60a',
+};
 
 const STORAGE_KEYS = {
   CONFIG: 'wt_gh_config_v1',
@@ -47,7 +57,7 @@ const state = {
   syncStatus: 'local',
   historyQuery: '',
   historyLimit: 20,
-  historyChartMode: 'monthly',
+  historyChartMode: 'calendar',
   historySelectedMuscle: null,
   muscleFilter: 'Tümü',
   pickerShowMap: false,
@@ -358,7 +368,8 @@ async function loadBundledFallback() {
   const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if (!isLocal) return;
   try {
-    const res = await fetch('./seed.json');
+    let res = await fetch('./seed.json');
+    if (!res.ok) res = await fetch('../seed.json');
     if (!res.ok) return;
     const seed = await res.json();
     if (!state.catalog && seed.catalog) {
@@ -1561,6 +1572,51 @@ function addExerciseToActive(exerciseName) {
 
 // ---------------- TAB 1: ANTRENMAN ----------------
 
+function getTemplateAnatomy(tpl) {
+  const pSet = new Set();
+  const sSet = new Set();
+  let totalSets = 0;
+  for (const te of tpl?.exercises || []) {
+    totalSets += Number(te.sets || 3);
+    const info = getExerciseInfo(te.name);
+    for (const z of info.primary || []) pSet.add(z);
+    for (const z of info.secondary || []) sSet.add(z);
+  }
+  const primary = Array.from(pSet);
+  const secondary = Array.from(sSet).filter((z) => !pSet.has(z));
+  const estMin = Math.max(25, Math.round(totalSets * 2.6));
+  return { primary, secondary, totalSets, estMin };
+}
+
+function getTemplateMuscleDots(tpl) {
+  const seen = [];
+  for (const te of tpl?.exercises || []) {
+    const m = getExerciseInfo(te.name).muscle;
+    if (m && MUSCLE_COLORS[m] && !seen.includes(m)) seen.push(m);
+    if (seen.length >= 3) break;
+  }
+  return seen.map((m) => `<span class="m-dot" style="background:${MUSCLE_COLORS[m]};" title="${esc(m)}"></span>`).join('');
+}
+
+function getTemplateLastDoneLabel(tpl) {
+  const tplNames = new Set((tpl?.exercises || []).map((e) => e.name));
+  if (!tplNames.size) return '';
+  const match = (state.workouts || []).find((w) => {
+    const overlap = (w.exercises || []).filter((e) => tplNames.has(e.name)).length;
+    return overlap >= Math.min(2, tplNames.size);
+  });
+  if (!match?.date) return '';
+  const [y, m, d] = match.date.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const now = new Date();
+  const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((todayMid - dt) / 86400000);
+  if (diffDays <= 0) return 'Bugün yapıldı';
+  if (diffDays === 1) return 'Dün yapıldı';
+  if (diffDays < 30) return `${diffDays} gün önce`;
+  return fmtShortDate(match.date);
+}
+
 function renderWorkoutTab() {
   const el = document.getElementById('tab-workout');
   if (!state.active) {
@@ -1571,9 +1627,9 @@ function renderWorkoutTab() {
     if (templates.length === 0) {
       el.innerHTML = `
         <div class="featured-card">
-          <div class="eyebrow">Kurulum</div>
-          <div class="featured-title">GitHub Bağlantısı</div>
-          <div class="featured-ex">Programlarını ve geçmiş kayıtlarını çekmek için Ayarlar'dan bağlan.</div>
+          <div class="hero-eyebrow-pill">Kurulum</div>
+          <div class="hero-title">GitHub Bağlantısı</div>
+          <div class="hero-ex-line" style="margin-bottom:16px;">Programlarını ve geçmiş kayıtlarını çekmek için Ayarlar'dan bağlan.</div>
           <button class="btn btn-primary btn-block" id="btnGoSync" type="button">Ayarlara Git</button>
         </div>
         <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button">Serbest Antrenman</button>
@@ -1585,13 +1641,14 @@ function renderWorkoutTab() {
 
     const featured = templates[0];
     const others = templates.slice(1);
-    const featuredNames = featured.exercises.map((e) => e.name.replace(/\s*\([^)]*\)/g, '')).join(', ');
+    const featuredNames = featured.exercises.map((e) => e.name.replace(/\s*\([^)]*\)/g, '')).join(' · ');
+    const heroMeta = getTemplateAnatomy(featured);
 
     el.innerHTML = `
       <div class="surface">
         <div class="row-between">
           <span style="font-size:14px; font-weight:700;">Bu Hafta</span>
-          <span class="caption mono">${weekCount}/3 gün</span>
+          <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:rgba(255,255,255,0.07); color:var(--text-2);'}">${weekCount}/3 gün</span>
         </div>
         <div class="week-grid">
           ${weekDays.map((d) => `
@@ -1604,29 +1661,42 @@ function renderWorkoutTab() {
       </div>
 
       <div class="featured-card">
-        <div class="row-between">
-          <span class="eyebrow">${esc(featured.tag || 'Sıradaki')}</span>
-          <span class="caption">${featured.exercises.length} hareket</span>
+        <div class="hero-top">
+          <div style="min-width:0;">
+            <span class="hero-eyebrow-pill">${esc(featured.tag || 'Sıradaki')}</span>
+            <div class="hero-title">${esc(featured.name)}</div>
+            <div class="hero-meta-row">
+              <span class="hero-meta-pill">~${heroMeta.estMin} dk</span>
+              <span class="hero-meta-pill">${featured.exercises.length} hareket</span>
+              <span class="hero-meta-pill">${heroMeta.totalSets} set</span>
+            </div>
+            <div class="hero-ex-line">${esc(featuredNames)}</div>
+          </div>
+          ${renderMiniMusclePreviewSVG(heroMeta.primary, heroMeta.secondary)}
         </div>
-        <div class="featured-title">${esc(featured.name)}</div>
-        <div class="featured-ex">${esc(featuredNames)}</div>
         <button class="btn btn-primary btn-block" data-start-template="${esc(featured.id)}" type="button">Antrenmana Başla</button>
       </div>
 
       <div class="section-title">Rutinler</div>
       <div class="routine-grid">
-        ${others.map((t) => `
-          <button class="routine-card" type="button" data-start-template="${esc(t.id)}">
-            <span class="routine-kicker">${esc(t.tag || 'Plan')}</span>
-            <div>
-              <div class="routine-name">${esc(t.name)}</div>
-              <div class="routine-meta">${t.exercises.length} hareket</div>
-            </div>
-          </button>
-        `).join('')}
+        ${others.map((t) => {
+          const lastLbl = getTemplateLastDoneLabel(t);
+          return `
+            <button class="routine-card" type="button" data-start-template="${esc(t.id)}">
+              <div class="routine-top-row">
+                <span class="routine-kicker">${esc(t.tag || 'Plan')}</span>
+                <span class="routine-dots">${getTemplateMuscleDots(t)}</span>
+              </div>
+              <div>
+                <div class="routine-name">${esc(t.name)}</div>
+                <div class="routine-meta">${t.exercises.length} hareket${lastLbl ? ` · ${esc(lastLbl)}` : ''}</div>
+              </div>
+            </button>
+          `;
+        }).join('')}
       </div>
 
-      <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button">+ Serbest Antrenman</button>
+      <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button" style="border-radius:999px;">+ Serbest Antrenman</button>
     `;
 
     el.querySelectorAll('[data-start-template]').forEach((btn) => {
@@ -1636,27 +1706,35 @@ function renderWorkoutTab() {
     return;
   }
 
-  // Active workout (Hevy / Strong layout + Auto-Collapse + Live PR)
+  // Active workout (v12 Sticky Live Strip + 2.5px Progress + Active Set Spotlight + Form Info Badge)
   const elapsed = (Date.now() - state.active.startedAt) / 1000;
   const doneSets = calcSets(state.active);
+  const totalWorkSets = (state.active.exercises || []).reduce(
+    (sum, ex) => sum + (ex.sets || []).filter((s) => !s.warmup).length,
+    0
+  );
+  const progressPct = totalWorkSets > 0 ? Math.min(100, Math.round((doneSets / totalWorkSets) * 100)) : 0;
   const doneVol = calcVolume(state.active);
   const cardioSummary = Number(state.active.cardio?.durationMin) > 0 ? `${state.active.cardio.durationMin} dk` : 'Ekle';
   const noteSummary = state.active.notes?.trim() ? 'Düzenle' : 'Ekle';
 
   el.innerHTML = `
-    <div class="live-strip">
-      <div class="live-metric">
-        <span class="live-lbl">Süre</span>
-        <span id="liveDuration" class="live-val">${fmtDuration(elapsed)}</span>
+    <div class="live-strip-sticky">
+      <div class="live-strip-grid">
+        <div class="live-metric">
+          <span class="live-lbl">Süre</span>
+          <span id="liveDuration" class="live-val">${fmtDuration(elapsed)}</span>
+        </div>
+        <div class="live-metric">
+          <span class="live-lbl">Hacim</span>
+          <span id="liveVolume" class="live-val">${doneVol.toLocaleString('tr-TR')} kg</span>
+        </div>
+        <div class="live-metric">
+          <span class="live-lbl">Set</span>
+          <span class="live-val">${doneSets}${totalWorkSets ? `<span style="color:var(--text-3); font-size:12px;">/${totalWorkSets}</span>` : ''}</span>
+        </div>
       </div>
-      <div class="live-metric">
-        <span class="live-lbl">Hacim</span>
-        <span id="liveVolume" class="live-val">${doneVol.toLocaleString('tr-TR')} kg</span>
-      </div>
-      <div class="live-metric">
-        <span class="live-lbl">Set</span>
-        <span class="live-val">${doneSets}</span>
-      </div>
+      <div class="live-progress-track"><div class="live-progress-fill" style="width:${progressPct}%;"></div></div>
     </div>
 
     ${state.active.exercises.map((ex, exIdx) => {
@@ -1685,13 +1763,15 @@ function renderWorkoutTab() {
       const livePR = getLivePeakPR(ex.name, info);
       if (livePR) metaBits.push(`PR ${livePR.weight}×${livePR.reps}`);
 
+      const firstUndoneIdx = ex.sets.findIndex((x) => !x.done);
       let workNum = 0;
       const rows = ex.sets.map((s, setIdx) => {
         if (!s.warmup) workNum++;
         const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
         const prevTxt = s.warmup ? 'Isınma' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
+        const isNext = setIdx === firstUndoneIdx;
         return `
-          <div class="set-row ${s.done ? 'done' : ''}">
+          <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
             <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}">${s.warmup ? 'W' : workNum}</button>
             <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${prevSet ? prevSet.weight : ''}:${prevSet ? prevSet.reps : ''}">
               ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
@@ -1709,6 +1789,7 @@ function renderWorkoutTab() {
             <div style="min-width:0;">
               <button class="ex-name-btn" type="button" data-open-progress="${esc(ex.name)}">
                 <span class="ex-name">${esc(ex.name)}</span>
+                <span class="ex-info-badge" aria-hidden="true">i</span>
               </button>
               ${metaBits.length ? `<div class="ex-history-line mono">${esc(metaBits.join(' · '))}</div>` : ''}
             </div>
@@ -1732,7 +1813,7 @@ function renderWorkoutTab() {
       `;
     }).join('')}
 
-    <button id="btnOpenExPicker" class="btn btn-primary btn-block" style="margin-bottom:14px;" type="button">+ Hareket Ekle</button>
+    <button id="btnOpenExPicker" class="btn btn-primary btn-block" style="margin-bottom:14px; border-radius:999px;" type="button">+ Hareket Ekle</button>
 
     <div class="inset-list">
       <button class="inset-row" id="btnToggleCardio" type="button">
@@ -1986,6 +2067,69 @@ function openSessionModal(workoutId) {
   openModal('sessionModal');
 }
 
+function getSessionMuscleDots(w) {
+  const seen = [];
+  for (const ex of w.exercises || []) {
+    const m = getExerciseInfo(ex.name).muscle;
+    if (m && MUSCLE_COLORS[m] && !seen.includes(m)) seen.push(m);
+    if (seen.length >= 3) break;
+  }
+  if (!seen.length) return '';
+  return `<span class="session-dots-row">${seen.map((m) => `<span class="m-dot" style="background:${MUSCLE_COLORS[m]};" title="${esc(m)}"></span>`).join('')}</span>`;
+}
+
+function renderActivityCalendar(workouts) {
+  const setsByDate = new Map();
+  for (const w of workouts || []) {
+    if (!w.date) continue;
+    setsByDate.set(w.date, (setsByDate.get(w.date) || 0) + calcSets(w));
+  }
+  const today = new Date();
+  const todayIso = todayStr();
+  const dayIdx = (today.getDay() + 6) % 7; // Mon=0..Sun=6
+  const thisMonday = new Date(today);
+  thisMonday.setDate(today.getDate() - dayIdx);
+  const startMonday = new Date(thisMonday);
+  startMonday.setDate(thisMonday.getDate() - 11 * 7); // 12 weeks total
+
+  const cells = [];
+  let activeDays = 0;
+  for (let i = 0; i < 84; i++) {
+    const d = new Date(startMonday);
+    d.setDate(startMonday.getDate() + i);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const isFuture = iso > todayIso;
+    const sets = setsByDate.get(iso) || 0;
+    if (sets > 0) activeDays++;
+    let lvl = '';
+    if (sets >= 16) lvl = 'lvl-3';
+    else if (sets >= 10) lvl = 'lvl-2';
+    else if (sets > 0) lvl = 'lvl-1';
+    cells.push(`<span class="cal-cell ${lvl} ${iso === todayIso ? 'is-today' : ''} ${isFuture ? 'is-future' : ''}" title="${iso}${sets ? ` · ${sets} set` : ''}"></span>`);
+  }
+
+  return `
+    <div class="cal-head">
+      <span class="caption">Son 12 hafta</span>
+      <span class="cal-stat-pill">${activeDays} aktif gün</span>
+    </div>
+    <div class="cal-grid-wrap">
+      <div class="cal-day-labels">
+        <span>Pt</span><span></span><span>Ça</span><span></span><span>Cu</span><span></span><span>Pz</span>
+      </div>
+      <div class="cal-grid">${cells.join('')}</div>
+    </div>
+    <div class="cal-legend">
+      <span>Az</span>
+      <span class="cal-cell"></span>
+      <span class="cal-cell lvl-1"></span>
+      <span class="cal-cell lvl-2"></span>
+      <span class="cal-cell lvl-3"></span>
+      <span>Yoğun</span>
+    </div>
+  `;
+}
+
 function renderHistoryTab() {
   const el = document.getElementById('tab-history');
   const all = state.workouts || [];
@@ -2000,6 +2144,10 @@ function renderHistoryTab() {
   const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
   const recent7d = all.filter((w) => (w.date || '') >= cutoffStr);
   const weekBreakdown = computeMuscleZoneBreakdown(recent7d);
+
+  const chartTitle =
+    state.historyChartMode === 'muscles' ? 'Haftalık Kaslar' :
+    state.historyChartMode === 'calendar' ? 'Aktivite Takvimi' : 'Aylık Sıklık';
 
   const renderHistoryRows = () => {
     const q = state.historyQuery.trim().toLowerCase();
@@ -2016,8 +2164,11 @@ function renderHistoryTab() {
         ${visible.length === 0 ? '<div class="inset-row static caption">Kayıt bulunamadı.</div>' : visible.map((w) => `
           <button class="inset-row" type="button" data-open-session="${esc(w.id)}">
             <div style="min-width:0;">
-              <div class="row-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(w.name)}</div>
-              <div class="row-sub">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set</div>
+              <div style="display:flex; align-items:center; gap:5px; min-width:0;">
+                <span class="row-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(w.name)}</span>
+                ${w.prs > 0 ? '<span class="pr-pill" style="margin-left:0; flex-shrink:0;">PR</span>' : ''}
+              </div>
+              <div class="row-sub">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set${getSessionMuscleDots(w)}</div>
             </div>
             <span class="row-right mono">${calcVolume(w).toLocaleString('tr-TR')} kg ${SVG_CHEV}</span>
           </button>
@@ -2047,11 +2198,12 @@ function renderHistoryTab() {
 
     ${bars.length > 0 ? `
       <div class="surface">
-        <div class="row-between">
-          <span style="font-size:14px; font-weight:700;">${state.historyChartMode === 'muscles' ? 'Haftalık Kaslar' : 'Aylık Sıklık'}</span>
-          <div class="chart-mode-bar">
+        <div class="row-between" style="gap:8px;">
+          <span style="font-size:14px; font-weight:700; white-space:nowrap;">${chartTitle}</span>
+          <div class="chart-mode-bar cols-3">
+            <button class="chart-mode-btn ${state.historyChartMode === 'calendar' ? 'active' : ''}" type="button" data-hist-mode="calendar">Takvim</button>
             <button class="chart-mode-btn ${state.historyChartMode === 'monthly' ? 'active' : ''}" type="button" data-hist-mode="monthly">Aylık</button>
-            <button class="chart-mode-btn ${state.historyChartMode === 'muscles' ? 'active' : ''}" type="button" data-hist-mode="muscles">Kaslar (7g)</button>
+            <button class="chart-mode-btn ${state.historyChartMode === 'muscles' ? 'active' : ''}" type="button" data-hist-mode="muscles">Kaslar</button>
           </div>
         </div>
         ${state.historyChartMode === 'muscles' ? `
@@ -2059,6 +2211,8 @@ function renderHistoryTab() {
             ${renderMuscleHeatmapSVG(weekBreakdown.counts, { selectedZone: state.historySelectedMuscle, hint: !state.historySelectedMuscle })}
             ${renderHeatmapInspector(state.historySelectedMuscle, weekBreakdown, 'Son 7 günde çalışılmadı')}
           </div>
+        ` : state.historyChartMode === 'calendar' ? `
+          ${renderActivityCalendar(all)}
         ` : `
           <div class="bar-chart">
             ${bars.map((b) => `
@@ -2133,26 +2287,73 @@ function renderHistoryTab() {
 
 // ---------------- TAB 3: ÖLÇÜM ----------------
 
-function buildWeightSparkline(entries) {
-  const pts = entries.filter((e) => e.weightKg != null).slice(0, 12).reverse();
-  if (pts.length < 2) return '';
+function buildWeightSparkline(entries, targetKg = 98) {
+  const pts = entries.filter((e) => e.weightKg != null).slice(0, 14).reverse();
+  if (pts.length < 2) {
+    return `
+      <div class="caption" style="margin-top:10px; color:var(--text-3);">
+        Hedef çizgili kilo grafiği için 2. sabah tartımı bekleniyor.
+      </div>
+    `;
+  }
   const vals = pts.map((p) => Number(p.weightKg));
-  const min = Math.min(...vals) - 0.5;
-  const max = Math.max(...vals) + 0.5;
-  const range = Math.max(0.5, max - min);
-  const w = 280;
-  const h = 44;
+  const min = Math.min(...vals, targetKg) - 0.8;
+  const max = Math.max(...vals, targetKg) + 0.8;
+  const range = Math.max(1, max - min);
+  const w = 300;
+  const h = 76;
+  const padX = 8;
+  const padT = 10;
+  const padB = 10;
+  const plotH = h - padT - padB;
   const coords = vals.map((v, i) => [
-    (i / (vals.length - 1)) * (w - 14) + 7,
-    h - 7 - ((v - min) / range) * (h - 14),
+    padX + (i / (vals.length - 1)) * (w - padX * 2),
+    padT + plotH - ((v - min) / range) * plotH,
   ]);
   const poly = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const area = `${coords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} ${poly} ${coords[coords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)}`;
+  const targetY = padT + plotH - ((targetKg - min) / range) * plotH;
   const [lx, ly] = coords[coords.length - 1];
   return `
-    <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:44px; margin-top:12px; display:block;">
-      <polyline fill="none" stroke="#f5f5f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
-      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" fill="#30d158" />
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:76px; margin-top:12px; display:block;">
+      <defs>
+        <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f5f5f7" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#f5f5f7" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      <line x1="${padX}" y1="${targetY.toFixed(1)}" x2="${w - padX}" y2="${targetY.toFixed(1)}" stroke="rgba(48, 209, 88, 0.5)" stroke-width="1.2" stroke-dasharray="4 4"/>
+      <polygon points="${area}" fill="url(#weightAreaGrad)" />
+      <polyline fill="none" stroke="#f5f5f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" fill="#30d158" stroke="#0c0d11" stroke-width="1.6" />
     </svg>
+    <div class="row-between caption mono" style="margin-top:2px; font-size:10.5px; color:var(--text-3);">
+      <span>${fmtShortDate(pts[0].date)} · ${vals[0].toFixed(1)} kg</span>
+      <span style="color:var(--green);">Hedef ${targetKg} kg</span>
+    </div>
+  `;
+}
+
+function renderActivityRingCard({ title, displayVal, goalLabel, pct, colorCls, btnId, btnLabel }) {
+  const r = 38;
+  const circ = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(100, pct));
+  const offset = circ * (1 - clamped / 100);
+  return `
+    <div class="ring-metric-box">
+      <div class="ring-title">${title}</div>
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 96 96" aria-hidden="true">
+          <circle class="ring-track" cx="48" cy="48" r="${r}"/>
+          <circle class="ring-fill ${colorCls}" cx="48" cy="48" r="${r}" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-val">${displayVal}</div>
+          <div class="ring-goal">${goalLabel}</div>
+        </div>
+      </div>
+      <button id="${btnId}" class="btn btn-tinted btn-sm btn-block" type="button" style="border-radius:999px;">${btnLabel}</button>
+    </div>
   `;
 }
 
@@ -2214,12 +2415,12 @@ function openBodyModal() {
   body.querySelector('#btnSaveBodyModal').addEventListener('click', async () => {
     closeModal('bodyModal');
     await saveTodayMeasurement({
-      weightKg: body.querySelector('#mWeight').value ? Number(body.querySelector('#mWeight').value) : null,
+      weightKg: parseOptNum(body.querySelector('#mWeight').value),
       estimated: false,
-      waistCm: body.querySelector('#mWaist').value ? Number(body.querySelector('#mWaist').value) : null,
-      proteinG: body.querySelector('#mProtein').value ? Number(body.querySelector('#mProtein').value) : null,
-      waterL: body.querySelector('#mWater').value ? Number(body.querySelector('#mWater').value) : null,
-      steps: body.querySelector('#mSteps').value ? Number(body.querySelector('#mSteps').value) : null,
+      waistCm: parseOptNum(body.querySelector('#mWaist').value),
+      proteinG: parseOptNum(body.querySelector('#mProtein').value),
+      waterL: parseOptNum(body.querySelector('#mWater').value),
+      steps: parseOptNum(body.querySelector('#mSteps').value),
       note: body.querySelector('#mNote').value.trim(),
     });
   });
@@ -2251,39 +2452,39 @@ function renderBodyTab() {
   el.innerHTML = `
     <div class="surface">
       <div class="row-between">
-        <span class="caption">Kilo</span>
-        <span class="caption mono">Hedef ${target} kg</span>
+        <span class="caption" style="font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">Kilo</span>
+        <span class="cal-stat-pill" style="background:rgba(255,255,255,0.07); color:var(--text-2);">Hedef ${target} kg</span>
       </div>
       <div class="weight-figure">
         <span class="weight-num">${curW != null ? curW.toFixed(1) : '—'}</span>
         <span class="caption" style="font-size:15px; font-weight:700;">kg</span>
-        ${diff != null ? `<span class="caption mono" style="margin-left:auto;">${Number(diff) > 0 ? `−${diff} kg` : 'Tamam'}</span>` : ''}
+        ${diff != null ? `<span class="caption mono" style="margin-left:auto; color:${Number(diff) > 0 ? 'var(--text-2)' : 'var(--green)'};">${Number(diff) > 0 ? `${diff} kg kaldı` : 'Hedefte'}</span>` : ''}
       </div>
-      ${buildWeightSparkline(entries)}
+      ${buildWeightSparkline(entries, target)}
     </div>
 
     <div class="metric-pair">
-      <div class="metric-box">
-        <div class="caption">Su</div>
-        <div class="metric-val-line">
-          <span class="metric-big">${curWater.toFixed(1)}<span class="caption" style="font-family:var(--font-sans);"> L</span></span>
-          <span class="caption mono">/${waterGoal}</span>
-        </div>
-        <div class="thin-track"><div class="thin-fill blue" style="width:${waterPct}%"></div></div>
-        <button id="btnQuickWater" class="btn btn-tinted btn-sm btn-block" type="button">+0.5 L</button>
-      </div>
-      <div class="metric-box">
-        <div class="caption">Protein</div>
-        <div class="metric-val-line">
-          <span class="metric-big">${curProtein}<span class="caption" style="font-family:var(--font-sans);"> g</span></span>
-          <span class="caption mono">/${proteinGoal}</span>
-        </div>
-        <div class="thin-track"><div class="thin-fill green" style="width:${proteinPct}%"></div></div>
-        <button id="btnQuickProtein" class="btn btn-tinted btn-sm btn-block" type="button">+30 g</button>
-      </div>
+      ${renderActivityRingCard({
+        title: 'Su',
+        displayVal: `${curWater.toFixed(1)}L`,
+        goalLabel: `/ ${waterGoal} L`,
+        pct: waterPct,
+        colorCls: 'blue',
+        btnId: 'btnQuickWater',
+        btnLabel: '+0.5 L',
+      })}
+      ${renderActivityRingCard({
+        title: 'Protein',
+        displayVal: `${curProtein}g`,
+        goalLabel: `/ ${proteinGoal} g`,
+        pct: proteinPct,
+        colorCls: 'green',
+        btnId: 'btnQuickProtein',
+        btnLabel: '+30 g',
+      })}
     </div>
 
-    <button id="btnOpenBodyModal" class="btn btn-primary btn-block" style="margin-bottom:16px;" type="button">Ölçüm Gir</button>
+    <button id="btnOpenBodyModal" class="btn btn-primary btn-block" style="margin-bottom:16px; border-radius:999px;" type="button">Ölçüm Gir</button>
 
     <div class="section-title">Geçmiş</div>
     <div class="inset-list">
@@ -2419,7 +2620,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v11</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v12</div>
   `;
 
   el.querySelectorAll('[data-rest-sec]').forEach((btn) => {
