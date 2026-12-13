@@ -2261,9 +2261,9 @@ body {
   font-size: 11px;
   font-weight: 700;
   color: var(--green);
-  background: rgba(48, 209, 88, 0.14);
+  background: var(--green-soft);
   padding: 3px 8px;
-  border-radius: 999px;
+  border-radius: 7px;
 }
 
 .cal-grid-wrap {
@@ -2610,13 +2610,13 @@ body[data-theme="monolit"] .ambient-bg::before {
 
 body[data-theme="monolit"] .header-title,
 body[data-theme="monolit"] .hero-title {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+  font-family: "Plus Jakarta Sans", -apple-system, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
-body[data-theme="monolit"] .header-title { font-size: 34px; }
-body[data-theme="monolit"] .hero-title { font-size: 31px; line-height: 1.04; }
+body[data-theme="monolit"] .header-title { font-size: 26px; }
+body[data-theme="monolit"] .hero-title { font-size: 23px; line-height: 1.12; }
 
 body[data-theme="monolit"] .top-bar {
   background: rgba(10, 9, 8, 0.8);
@@ -3641,54 +3641,282 @@ body[data-motion="off"] *::after {
 }
 
 body[data-theme="monolit"] .brand-wordmark {
-  font-size: 30px;
-  letter-spacing: 0.06em;
+  font-size: 24px;
+  letter-spacing: 0.1em;
+  font-weight: 700;
 }
 
 body[data-theme="kinetic"] .brand-wordmark,
 body[data-theme="manifesto"] .brand-wordmark {
-  font-size: 31px;
-  letter-spacing: 0.05em;
-}
-
-.header-week-pill {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--blue-soft);
-  color: var(--blue);
-  border: 1px solid var(--hairline-strong);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.header-week-pill.hit {
-  background: var(--green-soft);
-  color: var(--green);
-}
-
-body[data-theme="manifesto"] .header-week-pill {
-  border-radius: 0;
-  background: #0a0a0c;
-  color: #ece9e0;
-  border-color: #0a0a0c;
-}
-
-body[data-theme="manifesto"] .header-week-pill.hit {
-  background: #ff2600;
-  color: #ffffff;
-  border-color: #ff2600;
+  font-size: 30px;
+  letter-spacing: 0.06em;
 }
 
 .week-card {
-  padding: 12px 14px 13px;
+  padding: 13px 14px 14px;
 }
 
 .week-card .week-grid {
-  margin-top: 8px;
+  margin-top: 10px;
 }
+
+/* ============================================================================
+   KADANS v16 — ANTI-SLOP ARCHITECTURAL CRAFT & MICRO-ICON SYSTEM
+   Crisp chamfered radii · Zero pill soup · Zero neon bloat · Purposeful icons
+   ============================================================================ */
+
+/* 1. Breathing room at top so date never clips or blurs near iOS status bar */
+.top-bar {
+  min-height: calc(64px + var(--safe-top));
+  padding: calc(16px + var(--safe-top)) 16px 12px;
+}
+
+.brand-lockup {
+  gap: 3px;
+}
+
+.brand-date {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--text-2);
+  opacity: 0.78;
+}
+
+/* 2. Crisp Anti-Slop Architectural Geometry (kill puffy 24px bubbles & 999px sausage buttons) */
+:root {
+  --radius-lg: 12px;
+  --radius-md: 9px;
+  --radius-sm: 6px;
+}
+
+.featured-card,
+.surface,
+.ex-block,
+.inset-list,
+.metric-box,
+.summary-tile,
+.routine-card,
+.ex-collapsed,
+.ring-metric-box,
+.theme-card {
+  border-radius: 12px;
+}
+
+.chart-box,
+.pr-tile,
+.session-ex-card,
+.hero-mini-anatomy {
+  border-radius: 9px;
+}
+
+.btn,
+.featured-card .btn-primary,
+.btn-primary,
+.btn-secondary,
+.btn-tinted {
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-shadow: none;
+}
+
+body[data-motion="on"] .featured-card .btn-primary {
+  animation: none !important;
+}
+
+.bottom-nav {
+  border-radius: 14px;
+  padding: 5px;
+}
+
+.nav-btn {
+  border-radius: 10px;
+}
+
+.modal-sheet {
+  border-radius: 16px 16px 0 0;
+}
+
+.cal-stat-pill,
+.pr-pill,
+.chip,
+.rest-chip,
+.header-finish-btn,
+.seg-btn,
+.chart-mode-btn,
+.segmented,
+.chart-mode-bar,
+.theme-swatch {
+  border-radius: 7px;
+}
+
+.icon-status-btn,
+.close-btn {
+  border-radius: 9px;
+}
+
+.week-ring {
+  border-radius: 8px;
+}
+
+.week-day.trained .week-ring {
+  box-shadow: none;
+}
+
+/* 3. Kill Glowing Pill Badge & Pill Soup on Hero — Clean Typographic Telemetry */
+.hero-eyebrow-pill,
+body[data-theme="obsidiyen"] .hero-eyebrow-pill,
+body[data-theme="monolit"] .hero-eyebrow-pill,
+body[data-theme="braun"] .hero-eyebrow-pill,
+body[data-theme="daylight"] .featured-card .hero-eyebrow-pill,
+body[data-theme="kinetic"] .hero-eyebrow-pill,
+body[data-theme="manifesto"] .hero-eyebrow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  margin-bottom: 7px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+
+body[data-theme="daylight"] .featured-card .hero-eyebrow-pill {
+  color: #6ea3ff;
+}
+
+.hero-eyebrow-pill .ui-ico {
+  width: 12px;
+  height: 12px;
+}
+
+.hero-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+body[data-theme="daylight"] .featured-card .hero-meta-row {
+  color: #b7becd;
+}
+
+.hero-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.hero-meta-item .ui-ico {
+  width: 12.5px;
+  height: 12.5px;
+  opacity: 0.72;
+}
+
+.hero-meta-sep {
+  opacity: 0.35;
+}
+
+/* 4. Crisp Monochrome Micro-Icon System */
+.ui-ico {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.card-head-ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.card-head-ico .ui-ico {
+  width: 14px;
+  height: 14px;
+  color: var(--text-2);
+}
+
+.ring-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ring-title .ui-ico {
+  width: 13px;
+  height: 13px;
+  opacity: 0.8;
+}
+
+.routine-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.routine-ico .ui-ico {
+  width: 13.5px;
+  height: 13.5px;
+}
+
+body[data-theme="manifesto"] .routine-ico {
+  border-radius: 0;
+  border-color: #0a0a0c;
+  background: transparent;
+  color: #0a0a0c;
+}
+
+body[data-theme="manifesto"] .week-ring {
+  border-radius: 0;
+}
+
+/* Tone down excessive neon shadows on buttons & rings for refined Leica/Linear finish */
+body[data-theme="obsidiyen"] .featured-card .btn-primary,
+body[data-theme="obsidiyen"] .btn-primary,
+body[data-theme="kinetic"] .featured-card .btn-primary,
+body[data-theme="kinetic"] .btn-primary,
+body[data-theme="daylight"] .featured-card .btn-primary {
+  box-shadow: none;
+}
+
+.ring-fill.blue,
+.ring-fill.green,
+body[data-theme="obsidiyen"] .ring-fill.blue,
+body[data-theme="obsidiyen"] .ring-fill.green,
+body[data-theme="monolit"] .ring-fill.blue,
+body[data-theme="monolit"] .ring-fill.green,
+body[data-theme="braun"] .ring-fill.blue,
+body[data-theme="braun"] .ring-fill.green,
+body[data-theme="kinetic"] .ring-fill.blue,
+body[data-theme="kinetic"] .ring-fill.green {
+  filter: none;
+}
+
 
 
 

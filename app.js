@@ -1,18 +1,42 @@
-// KADANS PWA v15 — Brand Identity, 7-Theme Engine & 60fps Live Motion
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=15';
-import { EXERCISE_META } from './exercise-meta.js?v=15';
+// KADANS PWA v16 — Anti-Slop Architectural Craft, 7-Theme Engine & Micro-Icons
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=16';
+import { EXERCISE_META } from './exercise-meta.js?v=16';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
 const THEMES = [
-  { id: 'classic',   name: 'Klasik',    sub: 'OLED mavi · v12',       themeColor: '#000000', bg: '#050609', card: '#14151b', accent: '#0a84ff', bar: '#f5f5f7', burst: ['#0a84ff', '#30d158', '#f5f5f7'] },
+  { id: 'classic',   name: 'Klasik',    sub: 'OLED · mavi',          themeColor: '#000000', bg: '#050609', card: '#14151b', accent: '#0a84ff', bar: '#f5f5f7', burst: ['#0a84ff', '#30d158', '#f5f5f7'] },
   { id: 'obsidiyen', name: 'Obsidiyen', sub: 'Saf siyah · volt',      themeColor: '#000000', bg: '#000000', card: '#0e1015', accent: '#c8ff2e', bar: '#e8ff9c', burst: ['#c8ff2e', '#ffffff', '#9ce600'] },
-  { id: 'monolit',   name: 'Monolit',   sub: 'Serif · şampanya',      themeColor: '#0a0908', bg: '#0a0908', card: '#181511', accent: '#e2b872', bar: '#f6f2ea', burst: ['#e2b872', '#f6f2ea', '#b88a44'] },
+  { id: 'monolit',   name: 'Monolit',   sub: 'Kömür · şampanya',      themeColor: '#0a0908', bg: '#0a0908', card: '#181511', accent: '#d8b473', bar: '#f6f2ea', burst: ['#d8b473', '#f6f2ea', '#b88a44'] },
   { id: 'braun',     name: 'Braun',     sub: 'Donanım · turuncu',     themeColor: '#111113', bg: '#111113', card: '#1c1d21', accent: '#ff4d00', bar: '#f2f2f0', burst: ['#ff4d00', '#ff9c70', '#f2f2f0'] },
   { id: 'daylight',  name: 'Daylight',  sub: 'Açık · kontrast Hero',  themeColor: '#f2f3f7', bg: '#f2f3f7', card: '#ffffff', accent: '#0057ff', bar: '#0f1116', burst: ['#0057ff', '#0ea64b', '#0f1116'] },
   { id: 'kinetic',   name: 'Kinetic',   sub: 'Atletik · kırmızı',     themeColor: '#050507', bg: '#050507', card: '#14151c', accent: '#ff375f', bar: '#ffffff', burst: ['#ff375f', '#ff7a59', '#ffffff'] },
   { id: 'manifesto', name: 'MANİFESTO', sub: 'Brutalist · kağıt',     themeColor: '#ece9e0', bg: '#ece9e0', card: '#e2dfd5', accent: '#ff2600', bar: '#0a0a0c', burst: ['#ff2600', '#0a0a0c', '#ff6b4a'] },
 ];
+
+const ICONS = {
+  play: '<svg class="ui-ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+  clock: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+  layers: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>',
+  bolt: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  push: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/></svg>',
+  pull: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="16 17 7 17 7 8"/></svg>',
+  balance: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>',
+  calendar: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  target: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
+  plus: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  water: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l5.7 6.8a7.4 7.4 0 1 1-11.4 0L12 2.7z"/></svg>',
+  flame: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.2 3.1 6 5.8 6 10.2a6 6 0 1 1-12 0c0-2.1.8-4 2.2-5.4.1 1.7 1.2 2.9 2.3 2.9-.5-2.6.2-5.2 1.5-7.7z"/></svg>',
+  scale: '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10a4 4 0 0 1 8 0"/><line x1="12" y1="10" x2="14.2" y2="7.8"/></svg>',
+};
+
+function getRoutineIcon(tpl) {
+  const n = (tpl?.name || '').toLocaleLowerCase('tr-TR');
+  if (n.includes('itiş') || n.includes('push')) return ICONS.push;
+  if (n.includes('çekiş') || n.includes('pull')) return ICONS.pull;
+  if (n.includes('pump') || n.includes('detay')) return ICONS.bolt;
+  return ICONS.balance;
+}
 
 const MUSCLE_COLORS = {
   'Göğüs': '#0a84ff',
@@ -837,29 +861,22 @@ function renderHeader() {
 
   const isHome = state.tab === 'workout';
   if (isHome) {
-    const weekCount = getCurrentWeekDays().filter((d) => d.trained).length;
     left.innerHTML = `
       <div class="brand-lockup">
         <span class="brand-date">${formatHeaderDate()}</span>
         <h1 id="headerTitle" class="header-title brand-wordmark">KADANS</h1>
       </div>
     `;
-    right.innerHTML = `
-      <span class="header-week-pill ${weekCount >= 3 ? 'hit' : ''}" title="Bu hafta">${weekCount}/3</span>
-      <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
-        <span id="syncDot" class="status-dot"></span>
-        ${SVG_SYNC}
-      </button>
-    `;
   } else {
     left.innerHTML = `<h1 id="headerTitle" class="header-title">${TAB_TITLES[state.tab] || 'KADANS'}</h1>`;
-    right.innerHTML = `
-      <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
-        <span id="syncDot" class="status-dot"></span>
-        ${SVG_SYNC}
-      </button>
-    `;
   }
+
+  right.innerHTML = `
+    <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
+      <span id="syncDot" class="status-dot"></span>
+      ${SVG_SYNC}
+    </button>
+  `;
 
   document.getElementById('syncBtn').addEventListener('click', () => {
     if (!hasGitHubConfig()) switchTab('settings');
@@ -1706,24 +1723,26 @@ function renderWorkoutTab() {
       <div class="featured-card">
         <div class="hero-top">
           <div style="min-width:0;">
-            <span class="hero-eyebrow-pill">${esc(featured.tag || 'Sıradaki')}</span>
+            <span class="hero-eyebrow-pill">${ICONS.target}<span>${esc(featured.tag || 'Sıradaki')}</span></span>
             <div class="hero-title">${esc(featured.name)}</div>
             <div class="hero-meta-row">
-              <span class="hero-meta-pill">~${heroMeta.estMin} dk</span>
-              <span class="hero-meta-pill">${featured.exercises.length} hareket</span>
-              <span class="hero-meta-pill">${heroMeta.totalSets} set</span>
+              <span class="hero-meta-item">${ICONS.clock}<span>${heroMeta.estMin} dk</span></span>
+              <span class="hero-meta-sep">·</span>
+              <span class="hero-meta-item">${ICONS.layers}<span>${featured.exercises.length} hrk</span></span>
+              <span class="hero-meta-sep">·</span>
+              <span class="hero-meta-item">${ICONS.bolt}<span>${heroMeta.totalSets} set</span></span>
             </div>
             <div class="hero-ex-line">${esc(featuredNames)}</div>
           </div>
           ${renderMiniMusclePreviewSVG(heroMeta.primary, heroMeta.secondary)}
         </div>
-        <button class="btn btn-primary btn-block" data-start-template="${esc(featured.id)}" type="button">Antrenmana Başla</button>
+        <button class="btn btn-primary btn-block" data-start-template="${esc(featured.id)}" type="button">${ICONS.play}<span>Antrenmana Başla</span></button>
       </div>
 
       <div class="surface week-card">
         <div class="row-between">
-          <span style="font-size:13.5px; font-weight:700;">Bu Hafta</span>
-          <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:rgba(255,255,255,0.07); color:var(--text-2);'}">${weekCount}/3 gün</span>
+          <span class="card-head-ico">${ICONS.calendar}<span>Bu Hafta</span></span>
+          <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:rgba(255,255,255,0.07); color:var(--text-2);'}">${weekCount} / 3 seans</span>
         </div>
         <div class="week-grid">
           ${weekDays.map((d) => `
@@ -1743,7 +1762,7 @@ function renderWorkoutTab() {
             <button class="routine-card" type="button" data-start-template="${esc(t.id)}">
               <div class="routine-top-row">
                 <span class="routine-kicker">${esc(t.tag || 'Plan')}</span>
-                <span class="routine-dots">${getTemplateMuscleDots(t)}</span>
+                <span class="routine-ico">${getRoutineIcon(t)}</span>
               </div>
               <div>
                 <div class="routine-name">${esc(t.name)}</div>
@@ -1754,7 +1773,7 @@ function renderWorkoutTab() {
         }).join('')}
       </div>
 
-      <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button" style="border-radius:999px;">+ Serbest Antrenman</button>
+      <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button">${ICONS.plus}<span>Serbest Antrenman</span></button>
     `;
 
     el.querySelectorAll('[data-start-template]').forEach((btn) => {
@@ -2228,7 +2247,7 @@ function renderHistoryTab() {
                 <span class="row-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(w.name)}</span>
                 ${w.prs > 0 ? '<span class="pr-pill" style="margin-left:0; flex-shrink:0;">PR</span>' : ''}
               </div>
-              <div class="row-sub">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set${getSessionMuscleDots(w)}</div>
+              <div class="row-sub">${fmtShortDate(w.date)} · ${w.durationMin} dk · ${calcSets(w)} set</div>
             </div>
             <span class="row-right mono">${calcVolume(w).toLocaleString('tr-TR')} kg ${SVG_CHEV}</span>
           </button>
@@ -2515,7 +2534,7 @@ function renderBodyTab() {
   el.innerHTML = `
     <div class="surface">
       <div class="row-between">
-        <span class="caption" style="font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">Kilo</span>
+        <span class="card-head-ico caption" style="font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">${ICONS.scale}<span>Kilo</span></span>
         <span class="cal-stat-pill" style="background:rgba(255,255,255,0.07); color:var(--text-2);">Hedef ${target} kg</span>
       </div>
       <div class="weight-figure">
@@ -2528,7 +2547,7 @@ function renderBodyTab() {
 
     <div class="metric-pair">
       ${renderActivityRingCard({
-        title: 'Su',
+        title: `${ICONS.water}<span>Su</span>`,
         displayVal: `${curWater.toFixed(1)}L`,
         goalLabel: `/ ${waterGoal} L`,
         pct: waterPct,
@@ -2537,7 +2556,7 @@ function renderBodyTab() {
         btnLabel: '+0.5 L',
       })}
       ${renderActivityRingCard({
-        title: 'Protein',
+        title: `${ICONS.flame}<span>Protein</span>`,
         displayVal: `${curProtein}g`,
         goalLabel: `/ ${proteinGoal} g`,
         pct: proteinPct,
@@ -2547,7 +2566,7 @@ function renderBodyTab() {
       })}
     </div>
 
-    <button id="btnOpenBodyModal" class="btn btn-primary btn-block" style="margin-bottom:16px; border-radius:999px;" type="button">Ölçüm Gir</button>
+    <button id="btnOpenBodyModal" class="btn btn-primary btn-block" style="margin-bottom:16px;" type="button">${ICONS.plus}<span>Ölçüm Gir</span></button>
 
     <div class="section-title">Geçmiş</div>
     <div class="inset-list">
@@ -2720,7 +2739,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v15</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v16</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {
