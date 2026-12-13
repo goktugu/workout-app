@@ -5184,6 +5184,30 @@ body[data-theme="monolit"] .icon-quiet-btn.is-note-active {
 }
 
 body[data-theme="manifesto"] .ex-setup-note,
-body[data-theme="manifesto"] .ex-note-input {
+body[data-theme="manifesto"] .ex-note-input,
+body[data-theme="manifesto"] .theme-row-pill {
   border-radius: 0 !important;
 }
+
+/* Settings compact active theme badge */
+.theme-row-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.theme-row-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+

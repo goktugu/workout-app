@@ -1,8 +1,8 @@
-// KADANS PWA v22 — Auto-Rotation, Exercise Swap & Persistent Machine Setup Notes
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=22';
-import { EXERCISE_META } from './exercise-meta.js?v=22';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=22';
-import { exportSessionCardPNG } from './share-card.js?v=22';
+// KADANS PWA v23 — Clean Settings with Dedicated Themes Sheet
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=23';
+import { EXERCISE_META } from './exercise-meta.js?v=23';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=23';
+import { exportSessionCardPNG } from './share-card.js?v=23';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -3950,6 +3950,58 @@ function renderBodyTab() {
 
 // ---------------- TAB 4: AYARLAR ----------------
 
+function renderThemesModalBody() {
+  const body = document.getElementById('themesModalBody');
+  const sub = document.getElementById('themesModalSub');
+  if (!body) return;
+  const activeMeta = getActiveThemeMeta();
+  const curTheme = activeMeta.id;
+  if (sub) sub.textContent = `Aktif: ${activeMeta.name} · ${activeMeta.sub}`;
+
+  body.innerHTML = `
+    <div class="theme-grid" style="padding:2px 0 8px;">
+      ${THEMES.map((t) => `
+        <button class="theme-card ${curTheme === t.id ? 'active' : ''}" type="button" data-pick-theme="${t.id}">
+          <div class="theme-swatch" style="background:${t.bg}; border-color:${t.id === 'manifesto' ? '#0a0a0c' : (t.id === 'daylight' ? 'rgba(15,17,22,0.14)' : 'rgba(255,255,255,0.12)')};">
+            <div class="theme-swatch-bars">
+              <span class="theme-swatch-bar" style="width:82%; background:${t.bar};"></span>
+              <span class="theme-swatch-bar" style="width:52%; background:${t.bar}; opacity:0.42;"></span>
+            </div>
+            <span class="theme-swatch-dot" style="background:${t.accent}; ${t.id === 'manifesto' ? 'border-radius:0;' : ''}"></span>
+          </div>
+          <div>
+            <div class="theme-card-name">
+              <span>${esc(t.name)}</span>
+              ${curTheme === t.id ? '<span class="theme-check">✓</span>' : ''}
+            </div>
+            <div class="theme-card-sub">${esc(t.sub)}</div>
+          </div>
+        </button>
+      `).join('')}
+    </div>
+  `;
+
+  body.querySelectorAll('[data-pick-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.pickTheme;
+      if (state.config.theme === next) return;
+      state.config.theme = next;
+      saveJSON(STORAGE_KEYS.CONFIG, state.config);
+      applyAppearance();
+      triggerHaptic('light');
+      playTapPop();
+      renderAll();
+      renderThemesModalBody();
+      showToast(`Tema: ${getActiveThemeMeta().name}`);
+    });
+  });
+}
+
+function openThemesModal() {
+  renderThemesModalBody();
+  openModal('themesModal');
+}
+
 function renderSettingsTab() {
   const el = document.getElementById('tab-settings');
   const connected = hasGitHubConfig();
@@ -3957,37 +4009,27 @@ function renderSettingsTab() {
   const pendingCount = (state.pending.sessions?.length || 0) + (state.pending.measurements ? 1 : 0) + (state.pending.catalog ? 1 : 0);
   const restChoices = [60, 90, 120, 150];
 
-  const curTheme = getActiveThemeMeta().id;
+  const activeTheme = getActiveThemeMeta();
   const motionOn = state.config.motion !== false;
   const tipsOn = state.config.showTips !== false;
   const favTipsCount = (state.tipsFavs || []).length;
 
   el.innerHTML = `
-    <div class="section-title">Görünüm & Tema</div>
-    <div class="surface" style="padding:12px;">
-      <div class="theme-grid">
-        ${THEMES.map((t) => `
-          <button class="theme-card ${curTheme === t.id ? 'active' : ''}" type="button" data-pick-theme="${t.id}">
-            <div class="theme-swatch" style="background:${t.bg}; border-color:${t.id === 'manifesto' ? '#0a0a0c' : (t.id === 'daylight' ? 'rgba(15,17,22,0.14)' : 'rgba(255,255,255,0.12)')};">
-              <div class="theme-swatch-bars">
-                <span class="theme-swatch-bar" style="width:82%; background:${t.bar};"></span>
-                <span class="theme-swatch-bar" style="width:52%; background:${t.bar}; opacity:0.42;"></span>
-              </div>
-              <span class="theme-swatch-dot" style="background:${t.accent}; ${t.id === 'manifesto' ? 'border-radius:0;' : ''}"></span>
-            </div>
-            <div>
-              <div class="theme-card-name">
-                <span>${esc(t.name)}</span>
-                ${curTheme === t.id ? '<span class="theme-check">✓</span>' : ''}
-              </div>
-              <div class="theme-card-sub">${esc(t.sub)}</div>
-            </div>
-          </button>
-        `).join('')}
-      </div>
-    </div>
-
-    <div class="inset-list" style="margin-top:10px;">
+    <div class="section-title">Görünüm</div>
+    <div class="inset-list">
+      <button class="inset-row" id="btnSettingsThemes" type="button">
+        <div>
+          <div class="row-title">Temalar</div>
+          <div class="row-sub">${THEMES.length} tasarım teması</div>
+        </div>
+        <span class="row-right">
+          <span class="theme-row-pill">
+            <span class="theme-row-dot" style="background:${activeTheme.accent}; ${activeTheme.id === 'manifesto' ? 'border-radius:0;' : ''}"></span>
+            <span>${esc(activeTheme.name)}</span>
+          </span>
+          ${SVG_CHEV}
+        </span>
+      </button>
       <div class="inset-row static">
         <div>
           <div class="row-title">Canlı Hareketler</div>
@@ -4110,21 +4152,12 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v22</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v23</div>
   `;
 
-  el.querySelectorAll('[data-pick-theme]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.pickTheme;
-      if (state.config.theme === next) return;
-      state.config.theme = next;
-      saveJSON(STORAGE_KEYS.CONFIG, state.config);
-      applyAppearance();
-      triggerHaptic('light');
-      playTapPop();
-      renderAll();
-      showToast(`Tema: ${getActiveThemeMeta().name}`);
-    });
+  el.querySelector('#btnSettingsThemes')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    openThemesModal();
   });
 
   el.querySelector('#swMotion')?.addEventListener('change', (e) => {

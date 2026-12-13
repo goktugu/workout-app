@@ -1,13 +1,13 @@
-const CACHE_NAME = 'workout-pwa-v22';
+const CACHE_NAME = 'workout-pwa-v23';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=22',
-  './app.js?v=22',
-  './muscles.js?v=22',
-  './exercise-meta.js?v=22',
-  './tips.js?v=22',
-  './share-card.js?v=22',
+  './styles.css?v=23',
+  './app.js?v=23',
+  './muscles.js?v=23',
+  './exercise-meta.js?v=23',
+  './tips.js?v=23',
+  './share-card.js?v=23',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
