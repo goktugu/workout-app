@@ -1,6 +1,6 @@
-// Workout PWA v13 — 7-Theme Engine & 60fps Live Motion
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=13';
-import { EXERCISE_META } from './exercise-meta.js?v=13';
+// Workout PWA v14 — 7-Theme Engine & High-Visibility 60fps Live Motion
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=14';
+import { EXERCISE_META } from './exercise-meta.js?v=14';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -2692,7 +2692,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v13</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v14</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {

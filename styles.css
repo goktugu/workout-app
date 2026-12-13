@@ -3214,15 +3214,261 @@ body[data-theme="manifesto"] .week-day.trained .week-ring { background: #ff2600;
 body[data-theme="manifesto"] .ex-info-badge { background: #0a0a0c; border-color: #0a0a0c; color: #ece9e0; }
 
 /* ============================================================================
-   60FPS REACTIVE MOTION (Active when body[data-motion="on"])
+   WORKOUT v14 — HIGH-VISIBILITY 60FPS GPU AMBIENT & KINETIC MOTION ENGINE
    ============================================================================ */
 
-/* 1. Breathing Target Muscle Glow */
-body[data-motion="on"] .muscle-zone.is-active {
-  animation: muscleBreathe 3.4s ease-in-out infinite;
+/* Make ambient backdrop clearly visible behind subtly frosted cards */
+body[data-motion="on"] .ambient-bg::before,
+body[data-motion="on"] .ambient-bg::after {
+  opacity: 1;
 }
 
-/* 2. Rest Timer Live Energy Wave & Final-5s Pulse */
+/* Subtle glass translucency when motion is ON so living light glows through */
+body[data-motion="on"][data-theme="classic"] .surface,
+body[data-motion="on"][data-theme="classic"] .ex-block,
+body[data-motion="on"][data-theme="classic"] .inset-list,
+body[data-motion="on"][data-theme="classic"] .routine-card,
+body[data-motion="on"][data-theme="classic"] .ring-metric-box {
+  background: linear-gradient(180deg, rgba(22, 23, 30, 0.78) 0%, rgba(14, 15, 20, 0.84) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+body[data-motion="on"][data-theme="obsidiyen"] .surface,
+body[data-motion="on"][data-theme="obsidiyen"] .ex-block,
+body[data-motion="on"][data-theme="obsidiyen"] .inset-list,
+body[data-motion="on"][data-theme="obsidiyen"] .routine-card,
+body[data-motion="on"][data-theme="obsidiyen"] .ring-metric-box {
+  background: rgba(12, 13, 17, 0.76);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+body[data-motion="on"][data-theme="monolit"] .surface,
+body[data-motion="on"][data-theme="monolit"] .ex-block,
+body[data-motion="on"][data-theme="monolit"] .inset-list,
+body[data-motion="on"][data-theme="monolit"] .routine-card,
+body[data-motion="on"][data-theme="monolit"] .ring-metric-box {
+  background: linear-gradient(180deg, rgba(24, 22, 18, 0.78) 0%, rgba(16, 14, 11, 0.84) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+body[data-motion="on"][data-theme="braun"] .surface,
+body[data-motion="on"][data-theme="braun"] .ex-block,
+body[data-motion="on"][data-theme="braun"] .inset-list,
+body[data-motion="on"][data-theme="braun"] .routine-card,
+body[data-motion="on"][data-theme="braun"] .ring-metric-box {
+  background: rgba(26, 27, 30, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+body[data-motion="on"][data-theme="daylight"] .surface,
+body[data-motion="on"][data-theme="daylight"] .ex-block,
+body[data-motion="on"][data-theme="daylight"] .inset-list,
+body[data-motion="on"][data-theme="daylight"] .routine-card,
+body[data-motion="on"][data-theme="daylight"] .ring-metric-box {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+body[data-motion="on"][data-theme="kinetic"] .surface,
+body[data-motion="on"][data-theme="kinetic"] .ex-block,
+body[data-motion="on"][data-theme="kinetic"] .inset-list,
+body[data-motion="on"][data-theme="kinetic"] .routine-card,
+body[data-motion="on"][data-theme="kinetic"] .ring-metric-box {
+  background: rgba(16, 17, 22, 0.76);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* --- 1. THEME-SPECIFIC VISIBLE AMBIENT BACKDROPS --- */
+
+/* Classic: Flowing Electric Blue + Emerald Aurora Orbs */
+body[data-theme="classic"] .ambient-bg::before {
+  top: -12%;
+  left: -20%;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(10, 132, 255, 0.42) 0%, rgba(10, 132, 255, 0.12) 45%, transparent 72%);
+  animation: orbFloatA 8s ease-in-out infinite;
+}
+body[data-theme="classic"] .ambient-bg::after {
+  bottom: 4%;
+  right: -22%;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(48, 209, 88, 0.28) 0%, rgba(10, 132, 255, 0.1) 48%, transparent 72%);
+  animation: orbFloatB 10.5s ease-in-out infinite;
+}
+
+/* Obsidiyen: Rotating Volt Radar Beam + Sweeping Volt Telemetry Line */
+body[data-theme="obsidiyen"] .ambient-bg::before {
+  top: -120px;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  margin-left: -260px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(200, 255, 46, 0.34) 48deg, rgba(200, 255, 46, 0.04) 95deg, transparent 150deg, transparent 360deg);
+  mask-image: radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 48%, transparent 70%);
+  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 48%, transparent 70%);
+  animation: radarSpin 8.5s linear infinite;
+}
+body[data-theme="obsidiyen"] .ambient-bg::after {
+  top: calc(56px + var(--safe-top));
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(200, 255, 46, 0.95) 50%, transparent 100%);
+  box-shadow: 0 0 14px rgba(200, 255, 46, 0.8);
+  animation: sweepX 4.2s ease-in-out infinite;
+}
+
+/* Monolit: Flowing Warm Champagne Spotlight Beams */
+body[data-theme="monolit"] .ambient-bg::before {
+  top: -10%;
+  right: -18%;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(226, 184, 114, 0.38) 0%, rgba(226, 184, 114, 0.1) 46%, transparent 72%);
+  animation: orbFloatA 9s ease-in-out infinite;
+}
+body[data-theme="monolit"] .ambient-bg::after {
+  bottom: 8%;
+  left: -20%;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(196, 140, 62, 0.26) 0%, transparent 70%);
+  animation: orbFloatB 11.5s ease-in-out infinite;
+}
+
+/* Braun: Industrial Orange Pulse Glow + Telemetry Sweep Line */
+body[data-theme="braun"] .ambient-bg::before {
+  top: -8%;
+  left: -15%;
+  width: 340px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 77, 0, 0.34) 0%, rgba(255, 77, 0, 0.08) 48%, transparent 72%);
+  animation: orbFloatA 7.5s ease-in-out infinite;
+}
+body[data-theme="braun"] .ambient-bg::after {
+  top: calc(56px + var(--safe-top));
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #ff4d00 50%, transparent 100%);
+  box-shadow: 0 0 12px rgba(255, 77, 0, 0.75);
+  animation: sweepX 5s ease-in-out infinite;
+}
+
+/* Daylight: Flowing Electric Blue & Emerald Daylight Orbs behind Frosted White Glass */
+body[data-theme="daylight"] .ambient-bg::before {
+  top: -8%;
+  right: -14%;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 87, 255, 0.24) 0%, rgba(0, 87, 255, 0.07) 48%, transparent 72%);
+  animation: orbFloatA 8.5s ease-in-out infinite;
+}
+body[data-theme="daylight"] .ambient-bg::after {
+  bottom: 6%;
+  left: -18%;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(14, 166, 75, 0.2) 0%, rgba(0, 87, 255, 0.06) 50%, transparent 72%);
+  animation: orbFloatB 11s ease-in-out infinite;
+}
+
+/* Kinetic: Dynamic Crimson + Sunset Energy Orbs & Moving Diagonal Speed Stripes on Hero */
+body[data-theme="kinetic"] .ambient-bg::before {
+  top: -12%;
+  right: -18%;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 55, 95, 0.44) 0%, rgba(255, 55, 95, 0.12) 45%, transparent 72%);
+  animation: orbFloatA 6.5s ease-in-out infinite;
+}
+body[data-theme="kinetic"] .ambient-bg::after {
+  bottom: 4%;
+  left: -20%;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 122, 89, 0.3) 0%, transparent 70%);
+  animation: orbFloatB 8.5s ease-in-out infinite;
+}
+
+body[data-motion="on"][data-theme="kinetic"] .featured-card::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: repeating-linear-gradient(
+    -35deg,
+    transparent 0px,
+    transparent 18px,
+    rgba(255, 55, 95, 0.075) 18px,
+    rgba(255, 55, 95, 0.075) 26px
+  );
+  pointer-events: none;
+  animation: kineticStripes 4.5s linear infinite;
+}
+
+/* Manifesto: Crisp Sweeping Vermilion Architectural Laser Scanline */
+body[data-theme="manifesto"] .ambient-bg::before {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 32px;
+  background: linear-gradient(180deg, transparent 0%, rgba(255, 38, 0, 0.16) 86%, rgba(255, 38, 0, 0.78) 96%, #ff2600 100%);
+  animation: manifestoScan 5.5s linear infinite;
+}
+body[data-theme="manifesto"] .ambient-bg::after {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: rgba(255, 38, 0, 0.25);
+  animation: sweepX 8s ease-in-out infinite;
+}
+
+/* --- 2. VISIBLE HERO TITANIUM SPECULAR GLINT & CTA BREATH --- */
+body[data-motion="on"] .featured-card::after {
+  content: '';
+  position: absolute;
+  top: -40%;
+  left: -75%;
+  width: 48%;
+  height: 180%;
+  background: linear-gradient(112deg, transparent 0%, rgba(255, 255, 255, 0.16) 50%, transparent 100%);
+  pointer-events: none;
+  animation: heroSheen 4.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+body[data-motion="on"][data-theme="manifesto"] .featured-card::after {
+  background: linear-gradient(112deg, transparent 0%, rgba(255, 38, 0, 0.16) 50%, transparent 100%);
+}
+
+body[data-motion="on"] .featured-card .btn-primary {
+  animation: ctaBreath 3.2s ease-in-out infinite;
+}
+
+/* --- 3. VISIBLE LIVING ANATOMY MUSCLE BREATHING --- */
+body[data-motion="on"] .muscle-zone.is-active {
+  animation: muscleBreathe 2.2s ease-in-out infinite;
+}
+
+/* --- 4. REST TIMER LIVE ENERGY WAVE & FINAL-5S PULSE --- */
 .rest-bar-fill {
   position: relative;
   overflow: hidden;
@@ -3232,17 +3478,18 @@ body[data-motion="on"] .rest-bar:not(.hidden) .rest-bar-fill::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
   transform: translateX(-100%);
-  animation: restSheen 2.1s ease-in-out infinite;
+  animation: restSheen 1.6s ease-in-out infinite;
 }
 
 body[data-motion="on"] .rest-bar.urgent:not(.hidden) {
-  animation: urgentPulse 0.9s ease-in-out infinite;
+  animation: urgentPulse 0.75s ease-in-out infinite;
 }
 
-/* 3. PR Metallic Shimmer Sweep */
-.pr-shimmer-host {
+/* --- 5. PR METALLIC SHIMMER SWEEP --- */
+.pr-shimmer-host,
+.summary-pr-box {
   position: relative;
   overflow: hidden;
 }
@@ -3255,93 +3502,94 @@ body[data-motion="on"] .summary-pr-box::after {
   left: -60%;
   width: 45%;
   height: 160%;
-  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
+  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.42) 50%, transparent 100%);
   transform: translateX(0);
   pointer-events: none;
   animation: prShimmer 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.summary-pr-box {
-  position: relative;
-  overflow: hidden;
+/* --- 6. STAGGERED SPRING ENTRANCE ON TAB & THEME SWITCH --- */
+body[data-motion="on"] .tab-panel.active > * {
+  animation: cardRise 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+body[data-motion="on"] .tab-panel.active > *:nth-child(2) { animation-delay: 0.04s; }
+body[data-motion="on"] .tab-panel.active > *:nth-child(3) { animation-delay: 0.08s; }
+body[data-motion="on"] .tab-panel.active > *:nth-child(4) { animation-delay: 0.12s; }
+body[data-motion="on"] .tab-panel.active > *:nth-child(5) { animation-delay: 0.16s; }
 
-/* 4. Smooth Micro Tab Entrance */
-body[data-motion="on"] .tab-panel.active {
-  animation: tabFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Motion Off or OS Reduced Motion */
+/* Explicit Motion Off Switch (Ayarlar -> Canlı Hareketler: Kapalı) */
 body[data-motion="off"] .ambient-bg::before,
 body[data-motion="off"] .ambient-bg::after {
   animation: none !important;
-  opacity: 0.45;
+  opacity: 0 !important;
 }
 
 body[data-motion="off"] *,
 body[data-motion="off"] *::before,
 body[data-motion="off"] *::after {
-  animation-duration: 0.001ms !important;
-  animation-iteration-count: 1 !important;
+  animation: none !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ambient-bg::before,
-  .ambient-bg::after,
-  .muscle-zone.is-active,
-  .tab-panel.active,
-  .rest-bar.urgent {
-    animation: none !important;
-  }
-}
-
-/* Keyframes (Pure GPU transform + opacity) */
-@keyframes ambientBreathe {
+/* Keyframes (Pure 60fps GPU transform + opacity) */
+@keyframes orbFloatA {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
-  50% { transform: translate3d(0, 14px, 0) scale(1.08); opacity: 1; }
+  33% { transform: translate3d(78px, 64px, 0) scale(1.16); opacity: 1; }
+  66% { transform: translate3d(-26px, 110px, 0) scale(0.92); opacity: 0.78; }
 }
 
-@keyframes obsidianPulse {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(0.95); opacity: 0.72; }
-  50% { transform: translate3d(0, 18px, 0) scale(1.12); opacity: 1; }
+@keyframes orbFloatB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.75; }
+  50% { transform: translate3d(-86px, -92px, 0) scale(1.18); opacity: 1; }
+}
+
+@keyframes radarSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 @keyframes sweepX {
   0% { transform: translate3d(-100%, 0, 0); opacity: 0; }
-  20% { opacity: 0.9; }
-  80% { opacity: 0.9; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
   100% { transform: translate3d(100%, 0, 0); opacity: 0; }
 }
 
-@keyframes monolitDrift {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.75; }
-  50% { transform: translate3d(-48px, 34px, 0) scale(1.14); opacity: 1; }
-}
-
-@keyframes kineticDrift {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(0.96); opacity: 0.8; }
-  50% { transform: translate3d(-32px, 24px, 0) scale(1.12); opacity: 1; }
+@keyframes kineticStripes {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(32px, 22px, 0); }
 }
 
 @keyframes manifestoScan {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  10% { opacity: 1; }
+  0% { transform: translate3d(0, -40px, 0); opacity: 0; }
+  8% { opacity: 1; }
   90% { opacity: 1; }
   100% { transform: translate3d(0, 100vh, 0); opacity: 0; }
 }
 
 @keyframes manifestoTick {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
+  50% { opacity: 0.18; }
 }
 
 @keyframes ledPulse {
   0%, 100% { opacity: 1; transform: translateY(-2px) scale(1); }
-  50% { opacity: 0.45; transform: translateY(-2px) scale(0.88); }
+  50% { opacity: 0.3; transform: translateY(-2px) scale(0.82); }
+}
+
+@keyframes heroSheen {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: 1; }
+  45% { transform: translate3d(420%, 0, 0); opacity: 0; }
+  100% { transform: translate3d(420%, 0, 0); opacity: 0; }
+}
+
+@keyframes ctaBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.014); }
 }
 
 @keyframes muscleBreathe {
-  0%, 100% { opacity: 0.86; }
+  0%, 100% { opacity: 0.56; }
   50% { opacity: 1; }
 }
 
@@ -3352,7 +3600,7 @@ body[data-motion="off"] *::after {
 
 @keyframes urgentPulse {
   0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.012); }
+  50% { transform: scale(1.018); }
 }
 
 @keyframes prShimmer {
@@ -3361,8 +3609,9 @@ body[data-motion="off"] *::after {
   100% { transform: translate3d(420%, 0, 0); opacity: 0; }
 }
 
-@keyframes tabFadeIn {
-  0% { opacity: 0.4; transform: translate3d(0, 5px, 0); }
+@keyframes cardRise {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0); }
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
+
 
