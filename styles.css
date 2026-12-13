@@ -3917,6 +3917,116 @@ body[data-theme="kinetic"] .ring-fill.green {
   filter: none;
 }
 
+/* ============================================================================
+   KADANS v17 — 5-Slot Bottom Dock & Protruding Center Dumbbell Launcher
+   ============================================================================ */
+.bottom-nav {
+  grid-template-columns: 1fr 1fr 56px 1fr 1fr;
+  align-items: center;
+  overflow: visible;
+}
+
+.nav-center-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.nav-center-btn {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  border: 3px solid var(--bg);
+  background: var(--blue);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transform: translateY(-13px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.44);
+  transition: transform 0.14s ease, filter 0.16s ease;
+  flex-shrink: 0;
+}
+
+.nav-center-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.nav-center-btn:active {
+  transform: translateY(-11px) scale(0.93);
+}
+
+.nav-center-btn.is-live::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #30d158;
+  box-shadow: 0 0 0 2px currentColor;
+}
+
+/* Theme-specific center Dumbbell contrast & craft */
+body[data-theme="obsidiyen"] .nav-center-btn {
+  background: #c8ff2e;
+  color: #050702;
+  border-color: #000000;
+}
+
+body[data-theme="monolit"] .nav-center-btn {
+  background: #d8b473;
+  color: #0a0908;
+  border-color: #0a0908;
+}
+
+body[data-theme="braun"] .nav-center-btn {
+  background: #ff4d00;
+  color: #ffffff;
+  border-color: #111113;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 0 #8a2900;
+}
+
+body[data-theme="daylight"] .nav-center-btn {
+  background: #0f1116;
+  color: #ffffff;
+  border-color: #f2f3f7;
+  box-shadow: 0 8px 18px rgba(15, 17, 22, 0.22);
+}
+
+body[data-theme="kinetic"] .nav-center-btn {
+  background: #ff375f;
+  color: #ffffff;
+  border-color: #050507;
+}
+
+body[data-theme="manifesto"] .nav-center-slot {
+  border-right: 1px solid rgba(10, 10, 12, 0.22);
+}
+
+body[data-theme="manifesto"] .nav-center-btn {
+  border-radius: 0 !important;
+  background: #ff2600;
+  color: #ffffff;
+  border: 2px solid #0a0a0c;
+  box-shadow: none;
+  transform: translateY(-12px);
+}
+
+body[data-theme="manifesto"] .nav-center-btn.is-live::after {
+  border-radius: 0;
+  background: #0a0a0c;
+  box-shadow: 0 0 0 1.5px #ffffff;
+}
+
+
 
 
 

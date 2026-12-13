@@ -1,6 +1,6 @@
-// KADANS PWA v16 — Anti-Slop Architectural Craft, 7-Theme Engine & Micro-Icons
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=16';
-import { EXERCISE_META } from './exercise-meta.js?v=16';
+// KADANS PWA v17 — Protruding Quick-Start Dumbbell, Anti-Slop Craft & 7 Themes
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=17';
+import { EXERCISE_META } from './exercise-meta.js?v=17';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -848,6 +848,13 @@ function renderHeader() {
   const left = document.getElementById('headerLeft');
   const right = document.getElementById('headerRight');
 
+  const centerBtn = document.getElementById('btnQuickStartEmpty');
+  if (centerBtn) {
+    centerBtn.classList.toggle('is-live', Boolean(state.active));
+    centerBtn.setAttribute('aria-label', state.active ? 'Aktif antrenmana dön' : 'Boş antrenman başlat');
+    centerBtn.title = state.active ? 'Aktif antrenmana dön' : 'Boş antrenman başlat';
+  }
+
   if (state.tab === 'workout' && state.active) {
     left.innerHTML = `<input id="headerWorkoutName" class="header-inline-input" value="${esc(state.active.name)}" aria-label="Antrenman adı" />`;
     right.innerHTML = `<button id="headerFinishBtn" class="header-finish-btn" type="button">Bitir</button>`;
@@ -925,8 +932,12 @@ function startWorkoutFromTemplate(templateId) {
   state.activeNoteOpen = false;
   saveJSON(STORAGE_KEYS.ACTIVE, state.active);
   ensureSessionTimer();
-  renderHeader();
-  renderWorkoutTab();
+  if (state.tab !== 'workout') {
+    switchTab('workout');
+  } else {
+    renderHeader();
+    renderWorkoutTab();
+  }
 }
 
 function ensureSessionTimer() {
@@ -2739,7 +2750,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v16</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v17</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {
@@ -3081,6 +3092,18 @@ async function init() {
       triggerHaptic('light');
       switchTab(btn.dataset.tab);
     });
+  });
+
+  document.getElementById('btnQuickStartEmpty')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    playTapPop();
+    if (state.active) {
+      switchTab('workout');
+      showToast('Aktif antrenmana dönüldü');
+    } else {
+      startWorkoutFromTemplate('__empty__');
+      showToast('Boş antrenman başladı');
+    }
   });
 
   document.getElementById('restMinus').addEventListener('click', () => {

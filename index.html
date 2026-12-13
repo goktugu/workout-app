@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=16" />
+  <link rel="stylesheet" href="./styles.css?v=17" />
 </head>
 <body data-theme="classic" data-motion="on">
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -65,16 +65,21 @@
       <section id="tab-settings" class="tab-panel"></section>
     </main>
 
-    <!-- Native Tab Bar -->
+    <!-- Native Tab Bar with Protruding Quick-Start Dumbbell -->
     <nav class="bottom-nav" aria-label="Ana menü">
       <button class="nav-btn active" data-tab="workout" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M4 9.5v5"/><path d="M20 9.5v5"/><path d="M7 7v10"/><path d="M17 7v10"/><path d="M7 12h10"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 20v-5.5h5V20"/></svg>
         <span>Antrenman</span>
       </button>
       <button class="nav-btn" data-tab="history" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
         <span>Geçmiş</span>
       </button>
+      <div class="nav-center-slot">
+        <button id="btnQuickStartEmpty" class="nav-center-btn" type="button" aria-label="Boş antrenman başlat" title="Boş antrenman başlat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/></svg>
+        </button>
+      </div>
       <button class="nav-btn" data-tab="body" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
         <span>Ölçüm</span>
@@ -183,6 +188,6 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=16" type="module"></script>
+  <script src="./app.js?v=17" type="module"></script>
 </body>
 </html>
