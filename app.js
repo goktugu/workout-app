@@ -1,8 +1,18 @@
-// Workout PWA v12 — Sculptural OLED Visual Overhaul
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=12';
-import { EXERCISE_META } from './exercise-meta.js?v=12';
+// Workout PWA v13 — 7-Theme Engine & 60fps Live Motion
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=13';
+import { EXERCISE_META } from './exercise-meta.js?v=13';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
+
+const THEMES = [
+  { id: 'classic',   name: 'Klasik',    sub: 'OLED mavi · v12',       themeColor: '#000000', bg: '#050609', card: '#14151b', accent: '#0a84ff', bar: '#f5f5f7', burst: ['#0a84ff', '#30d158', '#f5f5f7'] },
+  { id: 'obsidiyen', name: 'Obsidiyen', sub: 'Saf siyah · volt',      themeColor: '#000000', bg: '#000000', card: '#0e1015', accent: '#c8ff2e', bar: '#e8ff9c', burst: ['#c8ff2e', '#ffffff', '#9ce600'] },
+  { id: 'monolit',   name: 'Monolit',   sub: 'Serif · şampanya',      themeColor: '#0a0908', bg: '#0a0908', card: '#181511', accent: '#e2b872', bar: '#f6f2ea', burst: ['#e2b872', '#f6f2ea', '#b88a44'] },
+  { id: 'braun',     name: 'Braun',     sub: 'Donanım · turuncu',     themeColor: '#111113', bg: '#111113', card: '#1c1d21', accent: '#ff4d00', bar: '#f2f2f0', burst: ['#ff4d00', '#ff9c70', '#f2f2f0'] },
+  { id: 'daylight',  name: 'Daylight',  sub: 'Açık · kontrast Hero',  themeColor: '#f2f3f7', bg: '#f2f3f7', card: '#ffffff', accent: '#0057ff', bar: '#0f1116', burst: ['#0057ff', '#0ea64b', '#0f1116'] },
+  { id: 'kinetic',   name: 'Kinetic',   sub: 'Atletik · kırmızı',     themeColor: '#050507', bg: '#050507', card: '#14151c', accent: '#ff375f', bar: '#ffffff', burst: ['#ff375f', '#ff7a59', '#ffffff'] },
+  { id: 'manifesto', name: 'MANİFESTO', sub: 'Brutalist · kağıt',     themeColor: '#ece9e0', bg: '#ece9e0', card: '#e2dfd5', accent: '#ff2600', bar: '#0a0a0c', burst: ['#ff2600', '#0a0a0c', '#ff6b4a'] },
+];
 
 const MUSCLE_COLORS = {
   'Göğüs': '#0a84ff',
@@ -35,6 +45,8 @@ const DEFAULT_CONFIG = {
   haptic: true,
   notify: false,
   ntfyTopic: '',
+  theme: 'classic',
+  motion: true,
 };
 
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -66,6 +78,7 @@ const state = {
   ntfyFormOpen: false,
   activeCardioOpen: false,
   activeNoteOpen: false,
+  lastPRShimmEx: -1,
   restInterval: null,
   sessionInterval: null,
   motionInterval: null,
@@ -73,6 +86,21 @@ const state = {
   wakeLockSentinel: null,
   audioCtx: null,
 };
+
+function getActiveThemeMeta() {
+  return THEMES.find((t) => t.id === state.config.theme) || THEMES[0];
+}
+
+function applyAppearance() {
+  const themeMeta = getActiveThemeMeta();
+  state.config.theme = themeMeta.id;
+  document.body.dataset.theme = themeMeta.id;
+  document.body.dataset.motion = state.config.motion !== false ? 'on' : 'off';
+  const metaColor = document.querySelector('meta[name="theme-color"]');
+  if (metaColor) metaColor.setAttribute('content', themeMeta.themeColor);
+}
+
+applyAppearance();
 
 // ---------------- Utilities ----------------
 
@@ -553,22 +581,24 @@ function playChime() {
 }
 
 function triggerPRBurst() {
+  if (state.config.motion === false) return;
+  const colors = getActiveThemeMeta().burst || ['#0a84ff', '#30d158', '#f5f5f7'];
   const host = document.createElement('div');
   host.className = 'pr-burst';
-  for (let i = 0; i < 14; i++) {
-    const angle = (Math.PI * 2 * i) / 14 + (Math.random() * 0.25);
-    const dist = 58 + Math.random() * 68;
+  for (let i = 0; i < 16; i++) {
+    const angle = (Math.PI * 2 * i) / 16 + (Math.random() * 0.25);
+    const dist = 62 + Math.random() * 72;
     const dx = Math.cos(angle) * dist;
     const dy = Math.sin(angle) * dist;
     const dot = document.createElement('span');
     dot.className = 'pr-spark';
     dot.style.setProperty('--dx', `${dx.toFixed(1)}px`);
     dot.style.setProperty('--dy', `${dy.toFixed(1)}px`);
-    if (i % 3 === 0) dot.style.background = '#f5f5f7';
+    dot.style.background = colors[i % colors.length];
     host.appendChild(dot);
   }
   document.body.appendChild(host);
-  setTimeout(() => host.remove(), 700);
+  setTimeout(() => host.remove(), 720);
 }
 
 async function fireTimerNotification() {
@@ -1349,7 +1379,7 @@ function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode =
 function openWorkoutSummaryModal(workout, prsHit = []) {
   playFinishFanfare();
   triggerHaptic('success');
-  if (prsHit.length) triggerPRBurst();
+  triggerPRBurst();
 
   const setsCount = calcSets(workout);
   const vol = calcVolume(workout);
@@ -1744,7 +1774,7 @@ function renderWorkoutTab() {
       if (ex.collapsed) {
         const topW = workDone.reduce((m, s) => Math.max(m, Number(s.weight) || 0), 0);
         return `
-          <button class="ex-collapsed" type="button" data-toggle-collapse="${exIdx}">
+          <button class="ex-collapsed ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}" type="button" data-toggle-collapse="${exIdx}">
             <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
               <span class="ex-done-dot">${SVG_CHECK}</span>
               <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(ex.name)}</span>
@@ -1784,7 +1814,7 @@ function renderWorkoutTab() {
       }).join('');
 
       return `
-        <div class="ex-block">
+        <div class="ex-block ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}">
           <div class="ex-block-head">
             <div style="min-width:0;">
               <button class="ex-name-btn" type="button" data-open-progress="${esc(ex.name)}">
@@ -1918,6 +1948,8 @@ function renderWorkoutTab() {
       if (s.done) {
         s.pr = !s.warmup ? detectSetPR(ex.name, s.weight, s.reps) : '';
         if (s.pr) {
+          state.lastPRShimmEx = ei;
+          setTimeout(() => { if (state.lastPRShimmEx === ei) state.lastPRShimmEx = -1; }, 1300);
           playPRChime();
           triggerHaptic('success');
           triggerPRBurst();
@@ -2314,18 +2346,21 @@ function buildWeightSparkline(entries, targetKg = 98) {
   const area = `${coords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} ${poly} ${coords[coords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)}`;
   const targetY = padT + plotH - ((targetKg - min) / range) * plotH;
   const [lx, ly] = coords[coords.length - 1];
+  const themeMeta = getActiveThemeMeta();
+  const lineCol = themeMeta.bar || '#f5f5f7';
+  const dotCol = themeMeta.accent || '#30d158';
   return `
     <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:76px; margin-top:12px; display:block;">
       <defs>
         <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#f5f5f7" stop-opacity="0.16"/>
-          <stop offset="100%" stop-color="#f5f5f7" stop-opacity="0.0"/>
+          <stop offset="0%" stop-color="${lineCol}" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="${lineCol}" stop-opacity="0.0"/>
         </linearGradient>
       </defs>
-      <line x1="${padX}" y1="${targetY.toFixed(1)}" x2="${w - padX}" y2="${targetY.toFixed(1)}" stroke="rgba(48, 209, 88, 0.5)" stroke-width="1.2" stroke-dasharray="4 4"/>
+      <line x1="${padX}" y1="${targetY.toFixed(1)}" x2="${w - padX}" y2="${targetY.toFixed(1)}" stroke="${dotCol}" stroke-opacity="0.52" stroke-width="1.2" stroke-dasharray="4 4"/>
       <polygon points="${area}" fill="url(#weightAreaGrad)" />
-      <polyline fill="none" stroke="#f5f5f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
-      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" fill="#30d158" stroke="#0c0d11" stroke-width="1.6" />
+      <polyline fill="none" stroke="${lineCol}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
+      <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" fill="${dotCol}" stroke="${themeMeta.bg}" stroke-width="1.6" />
     </svg>
     <div class="row-between caption mono" style="margin-top:2px; font-size:10.5px; color:var(--text-3);">
       <span>${fmtShortDate(pts[0].date)} · ${vals[0].toFixed(1)} kg</span>
@@ -2527,7 +2562,44 @@ function renderSettingsTab() {
   const pendingCount = (state.pending.sessions?.length || 0) + (state.pending.measurements ? 1 : 0);
   const restChoices = [60, 90, 120, 150];
 
+  const curTheme = getActiveThemeMeta().id;
+  const motionOn = state.config.motion !== false;
+
   el.innerHTML = `
+    <div class="section-title">Görünüm & Tema</div>
+    <div class="surface" style="padding:12px;">
+      <div class="theme-grid">
+        ${THEMES.map((t) => `
+          <button class="theme-card ${curTheme === t.id ? 'active' : ''}" type="button" data-pick-theme="${t.id}">
+            <div class="theme-swatch" style="background:${t.bg}; border-color:${t.id === 'manifesto' ? '#0a0a0c' : (t.id === 'daylight' ? 'rgba(15,17,22,0.14)' : 'rgba(255,255,255,0.12)')};">
+              <div class="theme-swatch-bars">
+                <span class="theme-swatch-bar" style="width:82%; background:${t.bar};"></span>
+                <span class="theme-swatch-bar" style="width:52%; background:${t.bar}; opacity:0.42;"></span>
+              </div>
+              <span class="theme-swatch-dot" style="background:${t.accent}; ${t.id === 'manifesto' ? 'border-radius:0;' : ''}"></span>
+            </div>
+            <div>
+              <div class="theme-card-name">
+                <span>${esc(t.name)}</span>
+                ${curTheme === t.id ? '<span class="theme-check">✓</span>' : ''}
+              </div>
+              <div class="theme-card-sub">${esc(t.sub)}</div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="inset-list" style="margin-top:10px;">
+      <div class="inset-row static">
+        <div>
+          <div class="row-title">Canlı Hareketler</div>
+          <div class="row-sub">Tema arka planı, anatomi nefesi, sayaç & PR efektleri</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="swMotion" ${motionOn ? 'checked' : ''} /><span class="slider"></span></label>
+      </div>
+    </div>
+
     <div class="section-title">Dinlenme Süresi</div>
     <div class="surface" style="padding:12px;">
       <div class="segmented">
@@ -2620,8 +2692,30 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v12</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v13</div>
   `;
+
+  el.querySelectorAll('[data-pick-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.pickTheme;
+      if (state.config.theme === next) return;
+      state.config.theme = next;
+      saveJSON(STORAGE_KEYS.CONFIG, state.config);
+      applyAppearance();
+      triggerHaptic('light');
+      playTapPop();
+      renderAll();
+      showToast(`Tema: ${getActiveThemeMeta().name}`);
+    });
+  });
+
+  el.querySelector('#swMotion')?.addEventListener('change', (e) => {
+    state.config.motion = e.target.checked;
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    applyAppearance();
+    triggerHaptic('light');
+    showToast(e.target.checked ? 'Canlı hareketler açıldı' : 'Sade mod aktif');
+  });
 
   el.querySelectorAll('[data-rest-sec]').forEach((btn) => {
     btn.addEventListener('click', () => {
