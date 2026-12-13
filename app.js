@@ -1,8 +1,8 @@
-// KADANS PWA v23 — Clean Settings with Dedicated Themes Sheet
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=23';
-import { EXERCISE_META } from './exercise-meta.js?v=23';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=23';
-import { exportSessionCardPNG } from './share-card.js?v=23';
+// KADANS PWA v24 — Shareable Guest Mode, Embedded Starter Catalog & Full JSON Backup/Restore
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=24';
+import { EXERCISE_META } from './exercise-meta.js?v=24';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=24';
+import { exportSessionCardPNG } from './share-card.js?v=24';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -78,8 +78,8 @@ const STORAGE_KEYS = {
 };
 
 const DEFAULT_CONFIG = {
-  owner: 'goktugu',
-  repo: 'workout',
+  owner: '',
+  repo: '',
   branch: 'main',
   token: '',
   restSec: 90,
@@ -467,9 +467,102 @@ function parseOptNum(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+const PRIMARY_ZONE_TO_MUSCLE = {
+  chest: 'Göğüs',
+  lats: 'Sırt', mid_back: 'Sırt', traps: 'Sırt',
+  front_delts: 'Omuz', side_delts: 'Omuz', rear_delts: 'Omuz',
+  quads: 'Bacak', hamstrings: 'Bacak', glutes: 'Bacak', calves: 'Bacak', adductors: 'Bacak',
+  biceps: 'Biceps', forearms: 'Biceps',
+  triceps: 'Triceps',
+};
+
+function buildStarterCatalog() {
+  const exercises = Object.entries(EXERCISE_META)
+    .filter(([name]) => !/bodyweight|squat/i.test(name))
+    .map(([name, meta]) => {
+      const p0 = meta?.primary?.[0] || '';
+      const muscle = PRIMARY_ZONE_TO_MUSCLE[p0] || 'Göğüs';
+      return {
+        name,
+        muscle,
+        imgId: meta.imgId || '',
+        primary: meta.primary || [],
+        secondary: meta.secondary || [],
+        cues: meta.cues || [],
+      };
+    });
+
+  const templates = [
+    {
+      id: 'starter-chest-biceps',
+      name: 'Göğüs & Biceps',
+      subtitle: 'Üst/Orta Göğüs · Fly · Biceps',
+      tag: 'Sıradaki',
+      exercises: [
+        { name: 'Chest Press (Machine)', sets: 3, targetReps: '10-12', warmup: true },
+        { name: 'Incline Bench Press (Dumbbell)', sets: 3, targetReps: '10-12', warmup: false },
+        { name: 'Cable Fly (Chest)', sets: 3, targetReps: '12', warmup: false },
+        { name: 'Pec Deck (Machine)', sets: 3, targetReps: '12', warmup: false },
+        { name: 'Bicep Curl (Machine)', sets: 3, targetReps: '10-12', warmup: false },
+        { name: 'Hammer Curl (Dumbbell)', sets: 3, targetReps: '10-12', warmup: false },
+      ],
+    },
+    {
+      id: 'starter-back-triceps',
+      name: 'Sırt & Arka Kol',
+      subtitle: 'Dikey/Yatay Sırt · Trapez · Triceps',
+      tag: 'Ana Plan',
+      exercises: [
+        { name: 'Lat Pulldown (Cable)', sets: 3, targetReps: '10-12', warmup: true },
+        { name: 'Low Row', sets: 3, targetReps: '10-12', warmup: false },
+        { name: 'Straight Arm Pulldown (Back)', sets: 3, targetReps: '12', warmup: false },
+        { name: 'Shrug (Dumbbell)', sets: 3, targetReps: '12-15', warmup: false },
+        { name: 'Triceps Pushdown (Cable - Straight Bar)', sets: 3, targetReps: '10-12', warmup: false },
+        { name: 'Triceps Extension (Machine)', sets: 3, targetReps: '10-12', warmup: false },
+      ],
+    },
+    {
+      id: 'starter-legs-shoulders',
+      name: 'Bacak & Omuz',
+      subtitle: 'Ön/Arka Bacak · Tüm Omuz',
+      tag: 'Ana Plan',
+      exercises: [
+        { name: 'Leg Press', sets: 3, targetReps: '10-12', warmup: true },
+        { name: 'Seated Leg Curl (Machine)', sets: 3, targetReps: '10-12', warmup: false },
+        { name: 'Leg Extension (Machine)', sets: 3, targetReps: '10-12', warmup: false },
+        { name: 'Shoulder Press (Machine)', sets: 3, targetReps: '10-12', warmup: true },
+        { name: 'Lateral Raise (Dumbbell)', sets: 3, targetReps: '12', warmup: false },
+        { name: 'Face Pull (Cable)', sets: 3, targetReps: '12-15', warmup: false },
+      ],
+    },
+  ];
+
+  return {
+    updatedAt: todayStr(),
+    rules: { defaultRestSec: 90 },
+    templates,
+    exercises,
+  };
+}
+
+function ensureStarterData() {
+  if (!state.catalog || !Array.isArray(state.catalog.exercises) || state.catalog.exercises.length === 0) {
+    state.catalog = buildStarterCatalog();
+    saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+  }
+  if (!state.measurements) {
+    state.measurements = {
+      profile: { targetWeightKg: null, proteinGoalG: 140, waterGoalL: 2.5, stepsGoal: 8000 },
+      entries: [],
+    };
+    saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+  }
+}
+
 async function loadBundledFallback() {
   const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  if (!isLocal) return;
+  const forceGuest = new URLSearchParams(location.search).has('guest');
+  if (!isLocal || forceGuest) return;
   try {
     let res = await fetch('./seed.json');
     if (!res.ok) res = await fetch('../seed.json');
@@ -1217,9 +1310,14 @@ function renderHeader() {
   `;
 
   document.getElementById('syncBtn').addEventListener('click', () => {
-    if (!hasGitHubConfig()) switchTab('settings');
-    else if (state.pending.workouts || state.pending.measurements || state.pending.catalog || state.pending.sessions?.length) pushPendingToGitHub(false);
-    else pullFromGitHub(false);
+    if (!hasGitHubConfig()) {
+      switchTab('settings');
+      showToast('Veriler bu cihazda saklanıyor · Yedek için Ayarlar');
+    } else if (state.pending.workouts || state.pending.measurements || state.pending.catalog || state.pending.sessions?.length) {
+      pushPendingToGitHub(false);
+    } else {
+      pullFromGitHub(false);
+    }
   });
 }
 
@@ -3714,18 +3812,19 @@ function renderHistoryTab() {
 
 // ---------------- TAB 3: ÖLÇÜM ----------------
 
-function buildWeightSparkline(entries, targetKg = 98) {
+function buildWeightSparkline(entries, targetKg = null) {
   const pts = entries.filter((e) => e.weightKg != null).slice(0, 14).reverse();
   if (pts.length < 2) {
     return `
       <div class="caption" style="margin-top:10px; color:var(--text-3);">
-        Hedef çizgili kilo grafiği için 2. sabah tartımı bekleniyor.
+        Kilo grafiği için 2. sabah tartımı bekleniyor.
       </div>
     `;
   }
+  const hasTarget = Number.isFinite(Number(targetKg)) && Number(targetKg) > 0;
   const vals = pts.map((p) => Number(p.weightKg));
-  const min = Math.min(...vals, targetKg) - 0.8;
-  const max = Math.max(...vals, targetKg) + 0.8;
+  const min = Math.min(...vals, ...(hasTarget ? [Number(targetKg)] : [])) - 0.8;
+  const max = Math.max(...vals, ...(hasTarget ? [Number(targetKg)] : [])) + 0.8;
   const range = Math.max(1, max - min);
   const w = 300;
   const h = 76;
@@ -3739,7 +3838,7 @@ function buildWeightSparkline(entries, targetKg = 98) {
   ]);
   const poly = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const area = `${coords[0][0].toFixed(1)},${(padT + plotH).toFixed(1)} ${poly} ${coords[coords.length - 1][0].toFixed(1)},${(padT + plotH).toFixed(1)}`;
-  const targetY = padT + plotH - ((targetKg - min) / range) * plotH;
+  const targetY = hasTarget ? padT + plotH - ((Number(targetKg) - min) / range) * plotH : null;
   const [lx, ly] = coords[coords.length - 1];
   const themeMeta = getActiveThemeMeta();
   const lineCol = themeMeta.bar || '#f5f5f7';
@@ -3752,14 +3851,14 @@ function buildWeightSparkline(entries, targetKg = 98) {
           <stop offset="100%" stop-color="${lineCol}" stop-opacity="0.0"/>
         </linearGradient>
       </defs>
-      <line x1="${padX}" y1="${targetY.toFixed(1)}" x2="${w - padX}" y2="${targetY.toFixed(1)}" stroke="${dotCol}" stroke-opacity="0.52" stroke-width="1.2" stroke-dasharray="4 4"/>
+      ${hasTarget ? `<line x1="${padX}" y1="${targetY.toFixed(1)}" x2="${w - padX}" y2="${targetY.toFixed(1)}" stroke="${dotCol}" stroke-opacity="0.52" stroke-width="1.2" stroke-dasharray="4 4"/>` : ''}
       <polygon points="${area}" fill="url(#weightAreaGrad)" />
       <polyline fill="none" stroke="${lineCol}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />
       <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" fill="${dotCol}" stroke="${themeMeta.bg}" stroke-width="1.6" />
     </svg>
     <div class="row-between caption mono" style="margin-top:2px; font-size:10.5px; color:var(--text-3);">
       <span>${fmtShortDate(pts[0].date)} · ${vals[0].toFixed(1)} kg</span>
-      <span style="color:var(--green);">Hedef ${targetKg} kg</span>
+      ${hasTarget ? `<span style="color:var(--green);">Hedef ${targetKg} kg</span>` : `<span>Son ${vals[vals.length - 1].toFixed(1)} kg</span>`}
     </div>
   `;
 }
@@ -3787,25 +3886,31 @@ function renderActivityRingCard({ title, displayVal, goalLabel, pct, colorCls, b
   `;
 }
 
-async function saveTodayMeasurement(partial) {
+async function saveTodayMeasurement(partial, profilePatch = null) {
   const today = todayStr();
   const data = state.measurements || {
-    profile: { targetWeightKg: 98, proteinGoalG: 175, waterGoalL: 3.0, stepsGoal: 8500 },
+    profile: { targetWeightKg: null, proteinGoalG: 140, waterGoalL: 2.5, stepsGoal: 8000 },
     entries: [],
   };
-  const existing = (data.entries || []).find((e) => e.date === today) || {
-    date: today,
-    weightKg: null,
-    estimated: false,
-    waistCm: null,
-    proteinG: null,
-    waterL: null,
-    steps: null,
-    note: '',
-  };
-  const merged = { ...existing, ...partial, date: today };
-  data.entries = [merged, ...(data.entries || []).filter((e) => e.date !== today)]
-    .sort((a, b) => b.date.localeCompare(a.date));
+  if (profilePatch) {
+    data.profile = { ...(data.profile || {}), ...profilePatch };
+  }
+  const hasEntryData = partial && Object.values(partial).some((v) => v !== null && v !== undefined && v !== '' && v !== false);
+  if (hasEntryData) {
+    const existing = (data.entries || []).find((e) => e.date === today) || {
+      date: today,
+      weightKg: null,
+      estimated: false,
+      waistCm: null,
+      proteinG: null,
+      waterL: null,
+      steps: null,
+      note: '',
+    };
+    const merged = { ...existing, ...partial, date: today };
+    data.entries = [merged, ...(data.entries || []).filter((e) => e.date !== today)]
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }
 
   state.measurements = data;
   saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
@@ -3822,29 +3927,42 @@ async function saveTodayMeasurement(partial) {
   }
 }
 
-function openBodyModal() {
+function openBodyModal(focusGoals = false) {
   const today = todayStr();
   const entries = state.measurements?.entries || [];
   const todayEntry = entries.find((e) => e.date === today) || {};
+  const prof = state.measurements?.profile || {};
   const body = document.getElementById('bodyModalBody');
 
   body.innerHTML = `
     <div class="grid-2">
-      <div class="field"><label>Kilo (kg)</label><input id="mWeight" class="field-input mono" type="number" inputmode="decimal" step="0.1" placeholder="103.5" value="${todayEntry.weightKg ?? ''}" /></div>
+      <div class="field"><label>Kilo (kg)</label><input id="mWeight" class="field-input mono" type="number" inputmode="decimal" step="0.1" placeholder="78.5" value="${todayEntry.weightKg ?? ''}" /></div>
       <div class="field"><label>Bel (cm)</label><input id="mWaist" class="field-input mono" type="number" inputmode="decimal" step="0.5" placeholder="—" value="${todayEntry.waistCm ?? ''}" /></div>
     </div>
     <div class="grid-3">
-      <div class="field"><label>Protein (g)</label><input id="mProtein" class="field-input mono" type="number" inputmode="numeric" placeholder="175" value="${todayEntry.proteinG ?? ''}" /></div>
-      <div class="field"><label>Su (L)</label><input id="mWater" class="field-input mono" type="number" inputmode="decimal" step="0.25" placeholder="3.0" value="${todayEntry.waterL ?? ''}" /></div>
-      <div class="field"><label>Adım</label><input id="mSteps" class="field-input mono" type="number" inputmode="numeric" placeholder="8500" value="${todayEntry.steps ?? ''}" /></div>
+      <div class="field"><label>Protein (g)</label><input id="mProtein" class="field-input mono" type="number" inputmode="numeric" placeholder="${prof.proteinGoalG || 140}" value="${todayEntry.proteinG ?? ''}" /></div>
+      <div class="field"><label>Su (L)</label><input id="mWater" class="field-input mono" type="number" inputmode="decimal" step="0.25" placeholder="${prof.waterGoalL || 2.5}" value="${todayEntry.waterL ?? ''}" /></div>
+      <div class="field"><label>Adım</label><input id="mSteps" class="field-input mono" type="number" inputmode="numeric" placeholder="${prof.stepsGoal || 8000}" value="${todayEntry.steps ?? ''}" /></div>
     </div>
     <div class="field"><label>Not</label><input id="mNote" class="field-input" placeholder="Opsiyonel" value="${esc(todayEntry.note || '')}" /></div>
+    <details ${focusGoals ? 'open' : ''} style="margin:6px 0 12px;">
+      <summary class="caption" style="cursor:pointer; color:var(--blue); font-weight:600; list-style:none;">Günlük Hedefleri Düzenle</summary>
+      <div class="grid-3" style="margin-top:10px;">
+        <div class="field" style="margin:0;"><label>Hedef Kilo</label><input id="gTargetW" class="field-input mono" type="number" inputmode="decimal" step="0.5" placeholder="—" value="${prof.targetWeightKg ?? ''}" /></div>
+        <div class="field" style="margin:0;"><label>Protein (g)</label><input id="gProtein" class="field-input mono" type="number" inputmode="numeric" placeholder="140" value="${prof.proteinGoalG ?? 140}" /></div>
+        <div class="field" style="margin:0;"><label>Su (L)</label><input id="gWater" class="field-input mono" type="number" inputmode="decimal" step="0.25" placeholder="2.5" value="${prof.waterGoalL ?? 2.5}" /></div>
+      </div>
+    </details>
     <button id="btnSaveBodyModal" class="btn btn-primary btn-block" type="button">Kaydet</button>
   `;
 
   body.querySelector('#btnSaveBodyModal').addEventListener('click', async () => {
-    closeModal('bodyModal');
-    await saveTodayMeasurement({
+    const profilePatch = {
+      targetWeightKg: parseOptNum(body.querySelector('#gTargetW').value),
+      proteinGoalG: parseOptNum(body.querySelector('#gProtein').value) || 140,
+      waterGoalL: parseOptNum(body.querySelector('#gWater').value) || 2.5,
+    };
+    const entryPatch = {
       weightKg: parseOptNum(body.querySelector('#mWeight').value),
       estimated: false,
       waistCm: parseOptNum(body.querySelector('#mWaist').value),
@@ -3852,7 +3970,9 @@ function openBodyModal() {
       waterL: parseOptNum(body.querySelector('#mWater').value),
       steps: parseOptNum(body.querySelector('#mSteps').value),
       note: body.querySelector('#mNote').value.trim(),
-    });
+    };
+    closeModal('bodyModal');
+    await saveTodayMeasurement(entryPatch, profilePatch);
   });
 
   openModal('bodyModal');
@@ -3861,21 +3981,23 @@ function openBodyModal() {
 function renderBodyTab() {
   const el = document.getElementById('tab-body');
   const data = state.measurements || {
-    profile: { targetWeightKg: 98, proteinGoalG: 175, waterGoalL: 3.0, stepsGoal: 8500 },
+    profile: { targetWeightKg: null, proteinGoalG: 140, waterGoalL: 2.5, stepsGoal: 8000 },
     entries: [],
   };
   const entries = data.entries || [];
   const today = todayStr();
   const todayEntry = entries.find((e) => e.date === today) || {};
   const latestWeight = entries.find((e) => e.weightKg != null);
-  const target = data.profile?.targetWeightKg || 98;
+  const target = Number.isFinite(Number(data.profile?.targetWeightKg)) && Number(data.profile?.targetWeightKg) > 0
+    ? Number(data.profile.targetWeightKg)
+    : null;
   const curW = latestWeight ? Number(latestWeight.weightKg) : null;
-  const diff = curW != null ? (curW - target).toFixed(1) : null;
+  const diff = curW != null && target != null ? (curW - target).toFixed(1) : null;
 
   const curWater = Number(todayEntry.waterL) || 0;
   const curProtein = Number(todayEntry.proteinG) || 0;
-  const waterGoal = data.profile?.waterGoalL || 3.0;
-  const proteinGoal = data.profile?.proteinGoalG || 175;
+  const waterGoal = data.profile?.waterGoalL || 2.5;
+  const proteinGoal = data.profile?.proteinGoalG || 140;
   const waterPct = Math.min(100, Math.round((curWater / waterGoal) * 100));
   const proteinPct = Math.min(100, Math.round((curProtein / proteinGoal) * 100));
 
@@ -3883,7 +4005,7 @@ function renderBodyTab() {
     <div class="surface">
       <div class="row-between">
         <span class="card-head-ico caption" style="font-weight:700; text-transform:uppercase; letter-spacing:0.05em;">${ICONS.scale}<span>Kilo</span></span>
-        <span class="cal-stat-pill" style="background:rgba(255,255,255,0.07); color:var(--text-2);">Hedef ${target} kg</span>
+        <button id="btnEditBodyGoals" class="cal-stat-pill" type="button" style="background:rgba(255,255,255,0.07); color:var(--text-2); border:none; cursor:pointer;">${target ? `Hedef ${target} kg` : 'Hedef Belirle'}</button>
       </div>
       <div class="weight-figure">
         <span class="weight-num">${curW != null ? curW.toFixed(1) : '—'}</span>
@@ -3945,7 +4067,8 @@ function renderBodyTab() {
     playTapPop();
     saveTodayMeasurement({ proteinG: curProtein + 30 });
   });
-  el.querySelector('#btnOpenBodyModal')?.addEventListener('click', openBodyModal);
+  el.querySelector('#btnOpenBodyModal')?.addEventListener('click', () => openBodyModal(false));
+  el.querySelector('#btnEditBodyGoals')?.addEventListener('click', () => openBodyModal(true));
 }
 
 // ---------------- TAB 4: AYARLAR ----------------
@@ -4005,7 +4128,7 @@ function openThemesModal() {
 function renderSettingsTab() {
   const el = document.getElementById('tab-settings');
   const connected = hasGitHubConfig();
-  const showForm = !connected || state.ghFormOpen;
+  const showForm = Boolean(state.ghFormOpen);
   const pendingCount = (state.pending.sessions?.length || 0) + (state.pending.measurements ? 1 : 0) + (state.pending.catalog ? 1 : 0);
   const restChoices = [60, 90, 120, 150];
 
@@ -4103,7 +4226,7 @@ function renderSettingsTab() {
           <div class="field">
             <label>ntfy Kanal Adı</label>
             <div style="display:flex; gap:8px;">
-              <input id="cfgNtfyTopic" class="field-input mono" placeholder="wt-goktugu-..." value="${esc(state.config.ntfyTopic || '')}" autocomplete="off" />
+              <input id="cfgNtfyTopic" class="field-input mono" placeholder="kadans-..." value="${esc(state.config.ntfyTopic || '')}" autocomplete="off" />
               <button id="btnGenNtfy" class="btn btn-tinted btn-sm" style="height:43px; flex-shrink:0;" type="button">Oluştur</button>
             </div>
           </div>
@@ -4115,44 +4238,57 @@ function renderSettingsTab() {
       ` : ''}
     </div>
 
-    <div class="section-title">Senkronizasyon</div>
+    <div class="section-title">Yedekleme & Bulut</div>
     <div class="inset-list">
+      <button id="btnExportJSON" class="inset-row" type="button">
+        <div>
+          <div class="row-title">JSON Yedek İndir</div>
+          <div class="row-sub">Antrenman, rutin, ölçüm ve notların tam yedeği</div>
+        </div>
+        <span class="row-right">${SVG_CHEV}</span>
+      </button>
+      <button id="btnImportJSON" class="inset-row" type="button">
+        <div>
+          <div class="row-title">JSON Yedek Geri Yükle</div>
+          <div class="row-sub">Önceki yedek dosyasından verilerini aktar</div>
+        </div>
+        <span class="row-right">${SVG_CHEV}</span>
+      </button>
+      <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
       <button class="inset-row" id="btnToggleGhForm" type="button">
         <div>
-          <div class="row-title">${esc(state.config.owner)}/${esc(state.config.repo)}</div>
-          <div class="row-sub">${connected ? 'Bağlı' : 'Token bekleniyor'}</div>
+          <div class="row-title">${connected ? `${esc(state.config.owner)}/${esc(state.config.repo)}` : 'GitHub Bulut Senkronizasyonu'}</div>
+          <div class="row-sub">${connected ? 'Bağlı · Otomatik yedekleme aktif' : 'İsteğe bağlı · Veriler bu cihazda saklanır'}</div>
         </div>
-        <span class="row-right ${connected ? 'positive' : 'accent'}">${showForm ? 'Kapat' : 'Düzenle'} ${SVG_CHEV}</span>
+        <span class="row-right ${connected ? 'positive' : 'accent'}">${showForm ? 'Kapat' : (connected ? 'Düzenle' : 'Bağla')} ${SVG_CHEV}</span>
       </button>
       ${showForm ? `
         <div class="inset-expand">
           <div class="grid-2">
-            <div class="field"><label>Kullanıcı</label><input id="cfgOwner" class="field-input" value="${esc(state.config.owner)}" /></div>
-            <div class="field"><label>Repo</label><input id="cfgRepo" class="field-input" value="${esc(state.config.repo)}" /></div>
+            <div class="field"><label>Kullanıcı</label><input id="cfgOwner" class="field-input" placeholder="kullanici-adi" value="${esc(state.config.owner || '')}" /></div>
+            <div class="field"><label>Repo</label><input id="cfgRepo" class="field-input" placeholder="workout" value="${esc(state.config.repo || '')}" /></div>
           </div>
-          <div class="field"><label>Branch</label><input id="cfgBranch" class="field-input" value="${esc(state.config.branch || 'main')}" /></div>
+          <div class="field"><label>Branch</label><input id="cfgBranch" class="field-input" placeholder="main" value="${esc(state.config.branch || 'main')}" /></div>
           <div class="field"><label>Fine-Grained Token</label><input id="cfgToken" class="field-input mono" type="password" placeholder="github_pat_..." value="${esc(state.config.token || '')}" autocomplete="off" /></div>
           <button id="btnSaveConfig" class="btn btn-primary btn-block" type="button">Kaydet & Bağlan</button>
         </div>
       ` : ''}
-      <button id="btnPull" class="inset-row" type="button">
-        <span class="row-title">Verileri Yenile</span>
-        <span class="row-right">${SVG_CHEV}</span>
-      </button>
-      <button id="btnPush" class="inset-row" type="button">
-        <span class="row-title">Bekleyenleri Gönder</span>
-        <span class="row-right mono">${pendingCount} ${SVG_CHEV}</span>
-      </button>
-      <button id="btnExportJSON" class="inset-row" type="button">
-        <span class="row-title">JSON Yedek İndir</span>
-        <span class="row-right">${SVG_CHEV}</span>
-      </button>
+      ${connected ? `
+        <button id="btnPull" class="inset-row" type="button">
+          <span class="row-title">Verileri Yenile</span>
+          <span class="row-right">${SVG_CHEV}</span>
+        </button>
+        <button id="btnPush" class="inset-row" type="button">
+          <span class="row-title">Bekleyenleri Gönder</span>
+          <span class="row-right mono">${pendingCount} ${SVG_CHEV}</span>
+        </button>
+      ` : ''}
       <button id="btnForceUpdate" class="inset-row" type="button">
         <span class="row-title">Uygulamayı Güncelle</span>
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v23</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v24</div>
   `;
 
   el.querySelector('#btnSettingsThemes')?.addEventListener('click', () => {
@@ -4219,7 +4355,7 @@ function renderSettingsTab() {
 
   el.querySelector('#btnGenNtfy')?.addEventListener('click', () => {
     const rand = Math.random().toString(36).slice(2, 8);
-    const topic = `wt-goktugu-${rand}`;
+    const topic = `kadans-${rand}`;
     el.querySelector('#cfgNtfyTopic').value = topic;
   });
 
@@ -4258,8 +4394,8 @@ function renderSettingsTab() {
   });
 
   el.querySelector('#btnSaveConfig')?.addEventListener('click', async () => {
-    state.config.owner = el.querySelector('#cfgOwner').value.trim() || 'goktugu';
-    state.config.repo = el.querySelector('#cfgRepo').value.trim() || 'workout';
+    state.config.owner = el.querySelector('#cfgOwner').value.trim();
+    state.config.repo = el.querySelector('#cfgRepo').value.trim();
     state.config.branch = el.querySelector('#cfgBranch').value.trim() || 'main';
     state.config.token = el.querySelector('#cfgToken').value.trim();
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
@@ -4271,18 +4407,86 @@ function renderSettingsTab() {
         renderSettingsTab();
       }
     } else {
-      showToast('Kaydedildi');
+      state.ghFormOpen = false;
+      renderSettingsTab();
+      showToast('Bağlantı bilgileri güncellendi');
     }
   });
 
   el.querySelector('#btnPull')?.addEventListener('click', () => pullFromGitHub(false));
   el.querySelector('#btnPush')?.addEventListener('click', () => pushPendingToGitHub(false));
+
   el.querySelector('#btnExportJSON')?.addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify({ workouts: state.workouts, measurements: state.measurements }, null, 2)], { type: 'application/json' });
+    const payload = {
+      version: 1,
+      app: 'KADANS',
+      exportedAt: new Date().toISOString(),
+      workouts: state.workouts || [],
+      measurements: state.measurements || null,
+      catalog: state.catalog || null,
+      exNotes: state.exNotes || {},
+      tipsFavs: state.tipsFavs || [],
+      tipsCustom: state.tipsCustom || [],
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `workout_backup_${todayStr()}.json`;
+    a.download = `kadans_yedek_${todayStr()}.json`;
     a.click();
+    showToast('Yedek dosyası indirildi');
+  });
+
+  const importInput = el.querySelector('#importJsonInput');
+  el.querySelector('#btnImportJSON')?.addEventListener('click', () => {
+    importInput?.click();
+  });
+  importInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const valid = parsed && (Array.isArray(parsed.workouts) || parsed.catalog || parsed.measurements);
+      if (!valid) {
+        showToast('Geçersiz yedek dosyası');
+        return;
+      }
+      if (!confirm('Yedek dosyası yüklensin mi? Bu cihazdaki veriler yedekteki verilerle güncellenecek.')) return;
+
+      if (Array.isArray(parsed.workouts)) {
+        state.workouts = [...parsed.workouts].sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+        saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+      }
+      if (parsed.measurements && typeof parsed.measurements === 'object') {
+        state.measurements = parsed.measurements;
+        saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+      }
+      if (parsed.catalog && typeof parsed.catalog === 'object' && Array.isArray(parsed.catalog.exercises)) {
+        state.catalog = parsed.catalog;
+        saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+      }
+      if (parsed.exNotes && typeof parsed.exNotes === 'object') {
+        state.exNotes = parsed.exNotes;
+        saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+      }
+      if (Array.isArray(parsed.tipsFavs)) {
+        state.tipsFavs = parsed.tipsFavs;
+        saveJSON(STORAGE_KEYS.TIPS_FAVS, state.tipsFavs);
+      }
+      if (Array.isArray(parsed.tipsCustom)) {
+        state.tipsCustom = parsed.tipsCustom;
+        saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
+      }
+      ensureStarterData();
+      renderAll();
+      triggerHaptic('light');
+      playTapPop();
+      showToast('Yedek başarıyla yüklendi');
+    } catch {
+      showToast('Dosya okunamadı');
+    } finally {
+      importInput.value = '';
+    }
   });
 
   el.querySelector('#btnForceUpdate')?.addEventListener('click', async () => {
@@ -4598,6 +4802,7 @@ async function init() {
   }
 
   await loadBundledFallback();
+  ensureStarterData();
   if (state.active) ensureSessionTimer();
   if (state.timer.endAt) {
     tickRestTimer();
