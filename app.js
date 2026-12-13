@@ -1,8 +1,8 @@
-// KADANS PWA v26 — Finalized Security, Reliability & Gym-Floor UX
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=26';
-import { EXERCISE_META } from './exercise-meta.js?v=26';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=26';
-import { exportSessionCardPNG } from './share-card.js?v=26';
+// KADANS PWA v27 — Universal 106-Exercise Library, Smart Rule Filter & Custom Exercise Creator
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=27';
+import { EXERCISE_META } from './exercise-meta.js?v=27';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=27';
+import { exportSessionCardPNG } from './share-card.js?v=27';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -506,34 +506,84 @@ const PRIMARY_ZONE_TO_MUSCLE = {
   quads: 'Bacak', hamstrings: 'Bacak', glutes: 'Bacak', calves: 'Bacak', adductors: 'Bacak',
   biceps: 'Biceps', forearms: 'Biceps',
   triceps: 'Triceps',
+  abs: 'Karın',
 };
 
 function inferEquipment(name = '') {
   const n = String(name).toLowerCase();
-  if (n.includes('cable') || n.includes('pulldown') || n.includes('pushdown') || n.includes('face pull') || n.includes('crossover') || n.includes('rope') || n.includes('low row')) return 'Cable';
+  if (n.includes('bodyweight') || n.includes('push-up') || n.includes('pull-up') || n.includes('chin-up') || n.includes('dips') || n.includes('plank') || n.includes('ab roller') || n.includes('hanging leg raise') || n.includes('hyperextension')) return 'Bodyweight';
+  if (n.includes('cable') || n.includes('pulldown') || n.includes('pushdown') || n.includes('face pull') || n.includes('crossover') || n.includes('rope') || n.includes('low row') || n.includes('pallof')) return 'Cable';
   if (n.includes('dumbbell') || n.includes('dumbell')) return 'Dumbbell';
-  if (n.includes('barbell') || n.includes('z-bar')) return 'Barbell';
+  if (n.includes('barbell') || n.includes('z-bar') || n.includes('ez-bar') || n.includes('deadlift') || n.includes('squat') || n.includes('hip thrust')) return 'Barbell';
   if (n.includes('band')) return 'Band';
   if (n.includes('plate loaded')) return 'Plate Loaded';
   return 'Machine';
 }
 
+function isExerciseBlockedByRules(ex) {
+  if (!state.catalog?.rules?.noSquatOrBodyweight) return false;
+  const name = String(ex?.name || '');
+  const eq = String(ex?.equipment || '').toLowerCase();
+  if (eq === 'bodyweight') return true;
+  return /\b(squat|bodyweight|push-?up|pull-?up|chin-?up|dips?|plank|ab roller|hanging leg raise|hyperextension)\b/i.test(name);
+}
+
+function buildUniversalExerciseList() {
+  return Object.entries(EXERCISE_META).map(([name, meta]) => {
+    const p0 = meta?.primary?.[0] || '';
+    const muscle = meta?.muscle || PRIMARY_ZONE_TO_MUSCLE[p0] || 'Göğüs';
+    return {
+      name,
+      muscle,
+      equipment: meta?.equipment || inferEquipment(name),
+      imgId: meta?.imgId || '',
+      primary: meta?.primary || [],
+      secondary: meta?.secondary || [],
+      cues: meta?.cues || [],
+    };
+  });
+}
+
+function getAvailableExercises() {
+  const catalogList = (state.catalog?.exercises || []).filter((e) => !isExerciseBlockedByRules(e));
+  const seen = new Set(catalogList.map((e) => String(e.name || '').toLowerCase()));
+  const extras = buildUniversalExerciseList().filter(
+    (e) => !seen.has(e.name.toLowerCase()) && !isExerciseBlockedByRules(e)
+  );
+  return [...catalogList, ...extras];
+}
+
+function createCustomExercise(rawName, muscle = 'Göğüs') {
+  const name = String(rawName || '').trim().slice(0, 120);
+  if (!name) return null;
+  const existing = getAvailableExercises().find((e) => e.name.toLowerCase() === name.toLowerCase());
+  if (existing) return existing.name;
+
+  const validMuscles = ['Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps', 'Karın'];
+  const cleanMuscle = validMuscles.includes(muscle) ? muscle : 'Göğüs';
+  const zones = inferMuscleZones(name, cleanMuscle);
+  const newEx = {
+    name,
+    muscle: cleanMuscle,
+    equipment: inferEquipment(name),
+    custom: true,
+    imgId: '',
+    primary: zones.primary,
+    secondary: zones.secondary,
+    cues: [],
+  };
+  if (!state.catalog) state.catalog = buildStarterCatalog();
+  state.catalog.exercises = [newEx, ...(state.catalog.exercises || [])];
+  saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+  state.pending.catalog = true;
+  saveJSON(STORAGE_KEYS.PENDING, state.pending);
+  refreshSyncIndicator();
+  if (hasGitHubConfig()) pushPendingToGitHub(true);
+  return newEx.name;
+}
+
 function buildStarterCatalog() {
-  const exercises = Object.entries(EXERCISE_META)
-    .filter(([name]) => !/bodyweight|squat/i.test(name))
-    .map(([name, meta]) => {
-      const p0 = meta?.primary?.[0] || '';
-      const muscle = PRIMARY_ZONE_TO_MUSCLE[p0] || 'Göğüs';
-      return {
-        name,
-        muscle,
-        equipment: inferEquipment(name),
-        imgId: meta.imgId || '',
-        primary: meta.primary || [],
-        secondary: meta.secondary || [],
-        cues: meta.cues || [],
-      };
-    });
+  const exercises = buildUniversalExerciseList();
 
   const templates = [
     {
@@ -654,16 +704,19 @@ function inferMuscleZones(name = '', muscle = '') {
 }
 
 function getExerciseInfo(name) {
+  const meta = EXERCISE_META[name] || {};
+  const fallbackMuscle = meta.muscle || PRIMARY_ZONE_TO_MUSCLE[meta.primary?.[0]] || 'Diğer';
   const base = (state.catalog?.exercises || []).find((e) => e.name === name) || {
     name,
-    muscle: 'Diğer',
-    equipment: 'Machine',
+    muscle: fallbackMuscle,
+    equipment: meta.equipment || inferEquipment(name),
     step: 2.5,
   };
-  const meta = EXERCISE_META[name] || {};
   const inferred = inferMuscleZones(base.name || name, base.muscle);
   return {
     ...base,
+    muscle: base.muscle && base.muscle !== 'Diğer' ? base.muscle : fallbackMuscle,
+    equipment: base.equipment || meta.equipment || inferEquipment(name),
     imgId: base.imgId || meta.imgId || '',
     primary: base.primary?.length ? base.primary : (meta.primary?.length ? meta.primary : inferred.primary),
     secondary: base.secondary?.length ? base.secondary : (meta.secondary?.length ? meta.secondary : inferred.secondary),
@@ -3306,11 +3359,11 @@ function renderRoutineModal() {
   }
 
   const draft = state.routineDraft;
-  const catalogExercises = state.catalog?.exercises || [];
+  const catalogExercises = getAvailableExercises();
   const q = (state.routineSearch || '').trim().toLowerCase();
   const pickerList = catalogExercises
-    .filter((e) => !q || e.name.toLowerCase().includes(q) || (e.muscle || '').toLowerCase().includes(q))
-    .slice(0, 12);
+    .filter((e) => !q || e.name.toLowerCase().includes(q) || (e.muscle || '').toLowerCase().includes(q) || (e.equipment || '').toLowerCase().includes(q))
+    .slice(0, 16);
 
   if (titleEl) titleEl.textContent = draft.isNew ? 'Yeni Rutin' : 'Rutini Düzenle';
   if (subEl) subEl.textContent = `${draft.exercises.length} hareket seçili`;
@@ -4412,7 +4465,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v26</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v27</div>
   `;
 
   el.querySelector('#btnSettingsThemes')?.addEventListener('click', () => {
@@ -4730,7 +4783,7 @@ function renderSettingsTab() {
         }
         cleanCatalog = {
           updatedAt: String(parsed.catalog.updatedAt || todayStr()).slice(0, 20),
-          rules: isPlainObj(parsed.catalog.rules) ? parsed.catalog.rules : { noSquatOrBodyweight: true, defaultRestSec: 90 },
+          rules: isPlainObj(parsed.catalog.rules) ? parsed.catalog.rules : { defaultRestSec: 90 },
           templates: cleanTemplates,
           exercises: cleanCatEx,
           exerciseNotes: catNotes,
@@ -4851,7 +4904,7 @@ function openExerciseModal(swapIdx = null) {
   const titleEl = document.getElementById('modalTitle');
   if (titleEl) titleEl.textContent = isSwap ? 'Alternatif Seç' : 'Hareket Ekle';
 
-  const validMuscles = ['Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps'];
+  const validMuscles = ['Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps', 'Karın'];
   if (isSwap) {
     const curMuscle = getExerciseInfo(state.active.exercises[swapIdx].name).muscle;
     state.muscleFilter = validMuscles.includes(curMuscle) ? curMuscle : 'Tümü';
@@ -4933,9 +4986,10 @@ function initSwipeToDismiss() {
 }
 
 function renderExerciseModalList() {
-  const exercises = state.catalog?.exercises || [];
-  const muscles = ['Tümü', 'Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps'];
-  const q = document.getElementById('exerciseSearch').value.trim().toLowerCase();
+  const exercises = getAvailableExercises();
+  const muscles = ['Tümü', 'Göğüs', 'Sırt', 'Omuz', 'Bacak', 'Biceps', 'Triceps', 'Karın'];
+  const rawQ = document.getElementById('exerciseSearch').value.trim();
+  const q = rawQ.toLowerCase();
   const isSwap = typeof state.swapExIdx === 'number' && Boolean(state.active?.exercises?.[state.swapExIdx]);
   const swappingName = isSwap ? state.active.exercises[state.swapExIdx].name : null;
 
@@ -4978,7 +5032,10 @@ function renderExerciseModalList() {
     } else if (state.muscleFilter !== 'Tümü' && e.muscle !== state.muscleFilter) {
       return false;
     }
-    if (q && !e.name.toLowerCase().includes(q) && !e.muscle.toLowerCase().includes(q)) return false;
+    if (q) {
+      const hay = `${e.name} ${e.muscle || ''} ${e.equipment || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
 
@@ -4997,18 +5054,35 @@ function renderExerciseModalList() {
     </div>
   ` : '';
 
+  const hasExactMatch = rawQ && exercises.some((e) => e.name.toLowerCase() === q);
+  const defaultCustomMuscle = state.muscleFilter !== 'Tümü' ? state.muscleFilter : 'Göğüs';
+  const muscleOpts = muscles.filter((m) => m !== 'Tümü');
+  const customCreatorHtml = `
+    <div class="custom-ex-box">
+      <div class="caption" style="font-weight:600; color:var(--text-2);">${rawQ && !hasExactMatch ? `"${esc(rawQ)}" hareketini kütüphanene ekle` : 'Aradığın hareket yok mu? Özel hareket ekle'}</div>
+      <input id="customExName" class="field-input" type="text" maxlength="100" placeholder="Örn: Cable Woodchopper" value="${esc(rawQ && !hasExactMatch ? rawQ : '')}" autocomplete="off" />
+      <div class="custom-ex-row">
+        <select id="customExMuscle" class="custom-ex-select" aria-label="Kas grubu">
+          ${muscleOpts.map((m) => `<option value="${m}" ${m === defaultCustomMuscle ? 'selected' : ''}>${m}</option>`).join('')}
+        </select>
+        <button id="btnCreateCustomEx" class="btn btn-primary btn-sm" style="height:40px; flex-shrink:0;" type="button">+ Oluştur &amp; ${isSwap ? 'Değiştir' : 'Ekle'}</button>
+      </div>
+    </div>
+  `;
+
   listEl.innerHTML = mapHtml + (filtered.map((e) => {
     const livePR = getLivePeakPR(e.name, e);
+    const eqTxt = e.equipment ? ` · ${e.equipment}` : '';
     return `
       <button class="ex-pick" type="button" data-pick-ex="${esc(e.name)}">
         <div style="min-width:0;">
           <div class="row-title" style="font-size:14.5px;">${esc(e.name)}</div>
-          <div class="row-sub mono">${esc(e.muscle)}${livePR ? ` · PR ${esc(livePR.weight)}×${esc(livePR.reps)}` : ''}</div>
+          <div class="row-sub mono">${esc(e.muscle)}${esc(eqTxt)}${livePR ? ` · PR ${esc(livePR.weight)}×${esc(livePR.reps)}` : ''}</div>
         </div>
         <span class="row-right accent">${isSwap ? 'Değiştir' : 'Ekle'}</span>
       </button>
     `;
-  }).join('') || '<div class="caption" style="padding:12px;">Hareket bulunamadı.</div>');
+  }).join('') || '<div class="caption" style="padding:8px 4px;">Eşleşen hareket bulunamadı — aşağıdan hemen ekleyebilirsin.</div>') + customCreatorHtml;
 
   const mapCard = listEl.querySelector('#pickerMuscleCard');
   if (mapCard) {
@@ -5025,6 +5099,23 @@ function renderExerciseModalList() {
       if (isSwap) replaceExerciseInActive(state.swapExIdx, btn.dataset.pickEx);
       else addExerciseToActive(btn.dataset.pickEx);
     });
+  });
+
+  listEl.querySelector('#btnCreateCustomEx')?.addEventListener('click', () => {
+    const nameVal = listEl.querySelector('#customExName')?.value.trim() || '';
+    const muscleVal = listEl.querySelector('#customExMuscle')?.value || 'Göğüs';
+    if (!nameVal) {
+      showToast('Önce hareket adını yaz');
+      listEl.querySelector('#customExName')?.focus();
+      return;
+    }
+    const created = createCustomExercise(nameVal, muscleVal);
+    if (!created) return;
+    triggerHaptic('light');
+    playTapPop();
+    if (isSwap) replaceExerciseInActive(state.swapExIdx, created);
+    else addExerciseToActive(created);
+    showToast(`Özel hareket eklendi: ${created}`);
   });
 }
 
