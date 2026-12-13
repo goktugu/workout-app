@@ -1,8 +1,8 @@
-// KADANS PWA v20 — Option B Split & Flowing Advice Ticker
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=20';
-import { EXERCISE_META } from './exercise-meta.js?v=20';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=20';
-import { exportSessionCardPNG } from './share-card.js?v=20';
+// KADANS PWA v21 — Direct Ticker-to-Tip Jump & Highlight
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=21';
+import { EXERCISE_META } from './exercise-meta.js?v=21';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=21';
+import { exportSessionCardPNG } from './share-card.js?v=21';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -2192,7 +2192,7 @@ function renderWorkoutTab() {
     });
     el.querySelector('#btnOpenTipsModal')?.addEventListener('click', () => {
       triggerHaptic('light');
-      openTipsModal();
+      openTipsModal(null, tip?.id ?? null);
     });
     el.querySelector('#btnNextHomeTip')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2678,11 +2678,21 @@ function openSessionModal(workoutId) {
 
 // ---------------- 50 Püf Noktası & Kendi Notların Modalı ----------------
 
-function openTipsModal(initialFilter = null) {
+function openTipsModal(initialFilter = null, focusTipId = null) {
   if (initialFilter) state.tipsFilter = initialFilter;
+  else if (focusTipId != null) state.tipsFilter = 'Tümü';
+  state.tipsFocusId = focusTipId != null ? String(focusTipId) : null;
   state.tipsFormOpen = false;
   renderTipsModal();
   openModal('tipsModal');
+  if (state.tipsFocusId) {
+    requestAnimationFrame(() => {
+      const target = document.querySelector(`#tipsModalBody [data-tip-id="${CSS.escape(state.tipsFocusId)}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }
 }
 
 function renderTipsModal() {
@@ -2737,8 +2747,9 @@ function renderTipsModal() {
       </div>
     ` : filtered.map((t) => {
       const fav = isTipFav(t.id);
+      const isFocused = state.tipsFocusId && String(t.id) === state.tipsFocusId;
       return `
-        <div class="tip-card-item">
+        <div class="tip-card-item ${isFocused ? 'is-focused' : ''}" data-tip-id="${esc(String(t.id))}">
           <div class="tip-card-top">
             <span class="tip-card-badge mono">${t.custom ? `NOTUM · ${esc(t.cat)}` : esc(t.cat)}</span>
             <div class="tip-strip-actions">
@@ -2757,6 +2768,7 @@ function renderTipsModal() {
     btn.addEventListener('click', () => {
       triggerHaptic('light');
       state.tipsFilter = btn.dataset.tipCat;
+      state.tipsFocusId = null;
       renderTipsModal();
     });
   });
@@ -3932,7 +3944,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v20</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v21</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {
@@ -4317,6 +4329,11 @@ async function init() {
   document.getElementById('restSkip').addEventListener('click', () => {
     triggerHaptic('light');
     stopRestTimer();
+  });
+  document.getElementById('restTipLine')?.addEventListener('click', () => {
+    if (!state.restTip) return;
+    triggerHaptic('light');
+    openTipsModal(null, state.restTip.id);
   });
 
   document.querySelectorAll('[data-close-modal]').forEach((el) => {

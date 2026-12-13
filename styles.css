@@ -5080,6 +5080,32 @@ body[data-theme="manifesto"] .tip-ticker {
   border: 1.5px solid #0a0a0c;
 }
 
+/* Focused Tip Card Highlight (jumped directly from ticker or rest banner) */
+.tip-card-item.is-focused {
+  border-color: var(--blue);
+  border-left-width: 3px;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px rgba(10, 132, 255, 0.22);
+}
+
+body[data-theme="obsidiyen"] .tip-card-item.is-focused {
+  box-shadow: 0 0 0 1px rgba(200, 255, 46, 0.28);
+}
+
+body[data-theme="monolit"] .tip-card-item.is-focused {
+  box-shadow: 0 0 0 1px rgba(216, 180, 115, 0.28);
+}
+
+body[data-theme="manifesto"] .tip-card-item.is-focused {
+  border: 2px solid #ff2600;
+  box-shadow: none;
+}
+
+.rest-tip-line {
+  cursor: pointer;
+}
+
+
 
 
 
