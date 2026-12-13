@@ -3446,17 +3446,17 @@ body[data-theme="manifesto"] .ambient-bg::after {
 body[data-motion="on"] .featured-card::after {
   content: '';
   position: absolute;
-  top: -40%;
-  left: -75%;
-  width: 48%;
-  height: 180%;
-  background: linear-gradient(112deg, transparent 0%, rgba(255, 255, 255, 0.16) 50%, transparent 100%);
+  top: -20%;
+  left: -65%;
+  width: 55%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.14) 50%, transparent 100%);
   pointer-events: none;
-  animation: heroSheen 4.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: heroSheen 5.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 body[data-motion="on"][data-theme="manifesto"] .featured-card::after {
-  background: linear-gradient(112deg, transparent 0%, rgba(255, 38, 0, 0.16) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 38, 0, 0.14) 50%, transparent 100%);
 }
 
 body[data-motion="on"] .featured-card .btn-primary {
@@ -3498,12 +3498,11 @@ body[data-motion="on"] .pr-shimmer-host::after,
 body[data-motion="on"] .summary-pr-box::after {
   content: '';
   position: absolute;
-  top: -30%;
-  left: -60%;
-  width: 45%;
-  height: 160%;
-  background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.42) 50%, transparent 100%);
-  transform: translateX(0);
+  top: -20%;
+  left: -65%;
+  width: 55%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.36) 50%, transparent 100%);
   pointer-events: none;
   animation: prShimmer 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -3577,10 +3576,10 @@ body[data-motion="off"] *::after {
 }
 
 @keyframes heroSheen {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  0% { transform: translate3d(0, 0, 0) skewX(-22deg); opacity: 0; }
   12% { opacity: 1; }
-  45% { transform: translate3d(420%, 0, 0); opacity: 0; }
-  100% { transform: translate3d(420%, 0, 0); opacity: 0; }
+  45% { transform: translate3d(360%, 0, 0) skewX(-22deg); opacity: 0; }
+  100% { transform: translate3d(360%, 0, 0) skewX(-22deg); opacity: 0; }
 }
 
 @keyframes ctaBreath {
@@ -3604,14 +3603,92 @@ body[data-motion="off"] *::after {
 }
 
 @keyframes prShimmer {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  0% { transform: translate3d(0, 0, 0) skewX(-22deg); opacity: 0; }
   18% { opacity: 1; }
-  100% { transform: translate3d(420%, 0, 0); opacity: 0; }
+  100% { transform: translate3d(360%, 0, 0) skewX(-22deg); opacity: 0; }
 }
 
 @keyframes cardRise {
   0% { opacity: 0; transform: translate3d(0, 14px, 0); }
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
+
+/* ============================================================================
+   KADANS v15 — Brand Wordmark Lockup & Best-Practice Home Hierarchy
+   ============================================================================ */
+.brand-lockup {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.brand-date {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  line-height: 1.1;
+}
+
+.brand-wordmark {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.08;
+}
+
+body[data-theme="monolit"] .brand-wordmark {
+  font-size: 30px;
+  letter-spacing: 0.06em;
+}
+
+body[data-theme="kinetic"] .brand-wordmark,
+body[data-theme="manifesto"] .brand-wordmark {
+  font-size: 31px;
+  letter-spacing: 0.05em;
+}
+
+.header-week-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  border: 1px solid var(--hairline-strong);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.header-week-pill.hit {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+body[data-theme="manifesto"] .header-week-pill {
+  border-radius: 0;
+  background: #0a0a0c;
+  color: #ece9e0;
+  border-color: #0a0a0c;
+}
+
+body[data-theme="manifesto"] .header-week-pill.hit {
+  background: #ff2600;
+  color: #ffffff;
+  border-color: #ff2600;
+}
+
+.week-card {
+  padding: 12px 14px 13px;
+}
+
+.week-card .week-grid {
+  margin-top: 8px;
+}
+
 
 

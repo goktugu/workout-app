@@ -1,6 +1,6 @@
-// Workout PWA v14 — 7-Theme Engine & High-Visibility 60fps Live Motion
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=14';
-import { EXERCISE_META } from './exercise-meta.js?v=14';
+// KADANS PWA v15 — Brand Identity, 7-Theme Engine & 60fps Live Motion
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=15';
+import { EXERCISE_META } from './exercise-meta.js?v=15';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -811,6 +811,15 @@ const TAB_TITLES = {
   settings: 'Ayarlar',
 };
 
+const TR_WEEKDAYS_FULL = ['PAZAR', 'PAZARTESİ', 'SALI', 'ÇARŞAMBA', 'PERŞEMBE', 'CUMA', 'CUMARTESİ'];
+
+function formatHeaderDate() {
+  const now = new Date();
+  const dayName = TR_WEEKDAYS_FULL[now.getDay()] || '';
+  const monthName = (TR_MONTHS[now.getMonth()] || '').toUpperCase();
+  return `${dayName} · ${now.getDate()} ${monthName}`;
+}
+
 function renderHeader() {
   const left = document.getElementById('headerLeft');
   const right = document.getElementById('headerRight');
@@ -826,13 +835,32 @@ function renderHeader() {
     return;
   }
 
-  left.innerHTML = `<h1 id="headerTitle" class="header-title">${TAB_TITLES[state.tab] || 'Workout'}</h1>`;
-  right.innerHTML = `
-    <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
-      <span id="syncDot" class="status-dot"></span>
-      ${SVG_SYNC}
-    </button>
-  `;
+  const isHome = state.tab === 'workout';
+  if (isHome) {
+    const weekCount = getCurrentWeekDays().filter((d) => d.trained).length;
+    left.innerHTML = `
+      <div class="brand-lockup">
+        <span class="brand-date">${formatHeaderDate()}</span>
+        <h1 id="headerTitle" class="header-title brand-wordmark">KADANS</h1>
+      </div>
+    `;
+    right.innerHTML = `
+      <span class="header-week-pill ${weekCount >= 3 ? 'hit' : ''}" title="Bu hafta">${weekCount}/3</span>
+      <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
+        <span id="syncDot" class="status-dot"></span>
+        ${SVG_SYNC}
+      </button>
+    `;
+  } else {
+    left.innerHTML = `<h1 id="headerTitle" class="header-title">${TAB_TITLES[state.tab] || 'KADANS'}</h1>`;
+    right.innerHTML = `
+      <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
+        <span id="syncDot" class="status-dot"></span>
+        ${SVG_SYNC}
+      </button>
+    `;
+  }
+
   document.getElementById('syncBtn').addEventListener('click', () => {
     if (!hasGitHubConfig()) switchTab('settings');
     else if (state.pending.workouts || state.pending.measurements || state.pending.sessions?.length) pushPendingToGitHub(false);
@@ -1675,21 +1703,6 @@ function renderWorkoutTab() {
     const heroMeta = getTemplateAnatomy(featured);
 
     el.innerHTML = `
-      <div class="surface">
-        <div class="row-between">
-          <span style="font-size:14px; font-weight:700;">Bu Hafta</span>
-          <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:rgba(255,255,255,0.07); color:var(--text-2);'}">${weekCount}/3 gün</span>
-        </div>
-        <div class="week-grid">
-          ${weekDays.map((d) => `
-            <div class="week-day ${d.trained ? 'trained' : ''} ${d.isToday ? 'today' : ''}">
-              <span class="week-day-lbl">${d.label}</span>
-              <span class="week-ring">${d.trained ? SVG_CHECK : ''}</span>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-
       <div class="featured-card">
         <div class="hero-top">
           <div style="min-width:0;">
@@ -1705,6 +1718,21 @@ function renderWorkoutTab() {
           ${renderMiniMusclePreviewSVG(heroMeta.primary, heroMeta.secondary)}
         </div>
         <button class="btn btn-primary btn-block" data-start-template="${esc(featured.id)}" type="button">Antrenmana Başla</button>
+      </div>
+
+      <div class="surface week-card">
+        <div class="row-between">
+          <span style="font-size:13.5px; font-weight:700;">Bu Hafta</span>
+          <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:rgba(255,255,255,0.07); color:var(--text-2);'}">${weekCount}/3 gün</span>
+        </div>
+        <div class="week-grid">
+          ${weekDays.map((d) => `
+            <div class="week-day ${d.trained ? 'trained' : ''} ${d.isToday ? 'today' : ''}">
+              <span class="week-day-lbl">${d.label}</span>
+              <span class="week-ring">${d.trained ? SVG_CHECK : ''}</span>
+            </div>
+          `).join('')}
+        </div>
       </div>
 
       <div class="section-title">Rutinler</div>
@@ -2692,7 +2720,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">Workout v14</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v15</div>
   `;
 
   el.querySelectorAll('[data-pick-theme]').forEach((btn) => {

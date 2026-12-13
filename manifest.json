@@ -1,6 +1,6 @@
 {
-  "name": "Workout Tracker",
-  "short_name": "Workout",
+  "name": "KADANS",
+  "short_name": "KADANS",
   "description": "Kişisel antrenman ve vücut takip uygulaması",
   "start_url": "./index.html",
   "display": "standalone",
