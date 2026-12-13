@@ -1,13 +1,13 @@
-const CACHE_NAME = 'workout-pwa-v25';
+const CACHE_NAME = 'workout-pwa-v26';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=25',
-  './app.js?v=25',
-  './muscles.js?v=25',
-  './exercise-meta.js?v=25',
-  './tips.js?v=25',
-  './share-card.js?v=25',
+  './styles.css?v=26',
+  './app.js?v=26',
+  './muscles.js?v=26',
+  './exercise-meta.js?v=26',
+  './tips.js?v=26',
+  './share-card.js?v=26',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -51,6 +51,10 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        caches.match(event.request).then((cached) =>
+          cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)
+        )
+      )
   );
 });

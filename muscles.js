@@ -391,10 +391,19 @@ function resolveTapZone(group, mode, data) {
   return group.id;
 }
 
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function isValidZone(k) {
+  return typeof k === 'string' && Object.prototype.hasOwnProperty.call(MUSCLE_TR, k);
+}
+
 function renderBodySVG(side, mode, data) {
   const pal = getMusclePalette(data);
   const isFront = side === 'front';
   const viewBox = isFront ? '40 50 644 1340' : '764 50 644 1340';
+  const dimAttr = data?.explicitDims ? ' width="644" height="1340"' : '';
   const outline = isFront ? FRONT_OUTLINE : BACK_OUTLINE;
   const structs = isFront ? FRONT_STRUCT : BACK_STRUCT;
   const muscles = isFront ? FRONT_MUSCLES : BACK_MUSCLES;
@@ -408,16 +417,17 @@ function renderBodySVG(side, mode, data) {
   const musclesHtml = muscles.map((g) => {
     const v = resolveZoneVisual(g, mode, data, pal);
     const tapZone = resolveTapZone(g, mode, data);
+    const safeTapZone = isValidZone(tapZone) ? tapZone : (isValidZone(g.id) ? g.id : '');
     const cls = `muscle-zone${v.active ? ' is-active' : ''}${v.selected ? ' is-selected' : ''}`;
     return `
-      <g class="${cls}" data-muscle="${tapZone}" data-muscle-zones="${g.zones.join(',')}" fill="${v.fill}" stroke="${v.stroke}" stroke-width="${v.strokeWidth}" stroke-linejoin="round" role="button" tabindex="0" aria-label="${MUSCLE_TR[tapZone] || tapZone}">
+      <g class="${cls}" data-muscle="${escHtml(safeTapZone)}" data-muscle-zones="${escHtml(g.zones.join(','))}" fill="${v.fill}" stroke="${v.stroke}" stroke-width="${v.strokeWidth}" stroke-linejoin="round" role="button" tabindex="0" aria-label="${escHtml(MUSCLE_TR[safeTapZone] || safeTapZone)}">
         ${g.paths.map((d) => `<path d="${d}" fill="${v.fill}"/>`).join('')}
       </g>
     `;
   }).join('');
 
   return `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" class="muscle-svg" aria-label="${label}">
+    <svg xmlns="http://www.w3.org/2000/svg"${dimAttr} viewBox="${viewBox}" class="muscle-svg" aria-label="${label}">
       <path d="${outline}" fill="${pal.shell}" stroke="${pal.shellStroke}" stroke-width="3.2" stroke-linejoin="round"/>
       ${structHtml}
       ${musclesHtml}
@@ -428,7 +438,7 @@ function renderBodySVG(side, mode, data) {
 function renderDualSVG(mode, data) {
   const uidF = ++svgUid;
   const uidB = ++svgUid;
-  const interactiveAttr = data.mapId ? ` data-muscle-map="${data.mapId}"` : '';
+  const interactiveAttr = data.mapId ? ` data-muscle-map="${escHtml(data.mapId)}"` : '';
   return `
     <div class="muscle-map-wrap"${interactiveAttr}>
       <div class="muscle-view">
@@ -453,10 +463,13 @@ export function getHeatmapBadgeColor(val, max) {
 }
 
 export function renderMuscleMapSVG(primary = [], secondary = [], opts = {}) {
-  const pLabels = primary.map((k) => MUSCLE_TR[k] || k).join(', ');
-  const sLabels = secondary.map((k) => MUSCLE_TR[k] || k).join(', ');
+  const safePrimary = (Array.isArray(primary) ? primary : []).filter(isValidZone);
+  const safeSecondary = (Array.isArray(secondary) ? secondary : []).filter(isValidZone);
+  const safeSel = isValidZone(opts.selectedZone) ? opts.selectedZone : null;
+  const pLabels = safePrimary.map((k) => escHtml(MUSCLE_TR[k])).join(', ');
+  const sLabels = safeSecondary.map((k) => escHtml(MUSCLE_TR[k])).join(', ');
   return `
-    ${renderDualSVG('anatomy', { primary, secondary, selectedZone: opts.selectedZone || null, mapId: opts.mapId || '' })}
+    ${renderDualSVG('anatomy', { primary: safePrimary, secondary: safeSecondary, selectedZone: safeSel, mapId: opts.mapId || '' })}
     <div class="muscle-legend">
       ${pLabels ? `<span class="legend-item"><span class="legend-dot primary"></span>${pLabels}</span>` : ''}
       ${sLabels ? `<span class="legend-item"><span class="legend-dot secondary"></span>${sLabels}</span>` : ''}
@@ -466,20 +479,25 @@ export function renderMuscleMapSVG(primary = [], secondary = [], opts = {}) {
 }
 
 export function renderMuscleHeatmapSVG(counts = {}, opts = {}) {
-  const vals = Object.values(counts).filter((v) => v > 0);
+  const safeCounts = {};
+  for (const [k, v] of Object.entries(counts || {})) {
+    const n = Number(v);
+    if (isValidZone(k) && Number.isFinite(n) && n > 0) safeCounts[k] = n;
+  }
+  const vals = Object.values(safeCounts);
   const max = Math.max(1, ...vals);
-  const topZones = Object.entries(counts)
-    .filter(([, v]) => v > 0)
+  const topZones = Object.entries(safeCounts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6);
+  const safeSel = isValidZone(opts.selectedZone) ? opts.selectedZone : null;
 
   return `
-    ${renderDualSVG('heatmap', { counts, max, selectedZone: opts.selectedZone || null, mapId: opts.mapId || '' })}
+    ${renderDualSVG('heatmap', { counts: safeCounts, max, selectedZone: safeSel, mapId: opts.mapId || '' })}
     ${topZones.length ? `
       <div class="muscle-legend" style="margin-top:10px;">
         ${topZones.map(([k, v]) => `
-          <button type="button" class="legend-chip mono${opts.selectedZone === k ? ' active' : ''}" data-muscle-chip="${k}">
-            <span class="legend-dot" style="background:${getHeatmapBadgeColor(v, max)};"></span>${MUSCLE_TR[k] || k} ${Math.round(v)}
+          <button type="button" class="legend-chip mono${safeSel === k ? ' active' : ''}" data-muscle-chip="${escHtml(k)}">
+            <span class="legend-dot" style="background:${getHeatmapBadgeColor(v, max)};"></span>${escHtml(MUSCLE_TR[k])} ${Math.round(v)}
           </button>
         `).join('')}
       </div>
@@ -493,8 +511,9 @@ export function renderMuscleRecoverySVG(hoursMap = {}, opts = {}) {
   const cRest = isLight ? '#d92d20' : '#ff453a';
   const cMid = isLight ? '#d97706' : '#ff9f0a';
   const cReady = isLight ? '#15803d' : '#30d158';
+  const safeSel = isValidZone(opts.selectedZone) ? opts.selectedZone : null;
   return `
-    ${renderDualSVG('recovery', { hoursMap, selectedZone: opts.selectedZone || null, mapId: opts.mapId || '' })}
+    ${renderDualSVG('recovery', { hoursMap, selectedZone: safeSel, mapId: opts.mapId || '' })}
     <div class="muscle-legend" style="margin-top:10px;">
       <span class="legend-item"><span class="legend-dot" style="background:${cRest};"></span>Dinleniyor (&lt;24s)</span>
       <span class="legend-item"><span class="legend-dot" style="background:${cMid};"></span>Toparlanıyor (24–48s)</span>
@@ -505,9 +524,14 @@ export function renderMuscleRecoverySVG(hoursMap = {}, opts = {}) {
 }
 
 export function renderRawHeatmapSVGs(counts = {}) {
-  const vals = Object.values(counts).filter((v) => v > 0);
+  const safeCounts = {};
+  for (const [k, v] of Object.entries(counts || {})) {
+    const n = Number(v);
+    if (isValidZone(k) && Number.isFinite(n) && n > 0) safeCounts[k] = n;
+  }
+  const vals = Object.values(safeCounts);
   const max = Math.max(1, ...vals);
-  const data = { counts, max, selectedZone: null };
+  const data = { counts: safeCounts, max, selectedZone: null, explicitDims: true };
   return {
     front: renderBodySVG('front', 'heatmap', data),
     back: renderBodySVG('back', 'heatmap', data),
@@ -515,9 +539,10 @@ export function renderRawHeatmapSVGs(counts = {}) {
 }
 
 export function renderMusclePickerSVG(selectedZone = null, opts = {}) {
+  const safeSel = isValidZone(selectedZone) ? selectedZone : null;
   return `
-    ${renderDualSVG('picker', { selectedZone, mapId: opts.mapId || 'picker' })}
-    <div class="muscle-tap-hint">${selectedZone ? `Filtre: <strong>${MUSCLE_TR[selectedZone] || selectedZone}</strong> · Kaldırmak için tekrar dokun` : 'Filtrelemek için vücuttan bir kas seç'}</div>
+    ${renderDualSVG('picker', { selectedZone: safeSel, mapId: opts.mapId || 'picker' })}
+    <div class="muscle-tap-hint">${safeSel ? `Filtre: <strong>${escHtml(MUSCLE_TR[safeSel])}</strong> · Kaldırmak için tekrar dokun` : 'Filtrelemek için vücuttan bir kas seç'}</div>
   `;
 }
 
