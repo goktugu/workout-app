@@ -1,8 +1,8 @@
-// KADANS PWA v24 — Shareable Guest Mode, Embedded Starter Catalog & Full JSON Backup/Restore
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=24';
-import { EXERCISE_META } from './exercise-meta.js?v=24';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=24';
-import { exportSessionCardPNG } from './share-card.js?v=24';
+// KADANS PWA v25 — Refined Brand Header Lockup (Clean Cadence Bar + Wordmark)
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=25';
+import { EXERCISE_META } from './exercise-meta.js?v=25';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=25';
+import { exportSessionCardPNG } from './share-card.js?v=25';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -1291,11 +1291,11 @@ function renderHeader() {
   if (isHome) {
     left.innerHTML = `
       <div class="brand-lockup">
-        <span class="brand-date">${formatHeaderDate()}</span>
         <div class="brand-row">
-          ${KADANS_LOGO_SVG}
+          <span class="brand-accent-bar" aria-hidden="true"></span>
           <h1 id="headerTitle" class="header-title brand-wordmark">KADANS</h1>
         </div>
+        <span class="brand-date">${formatHeaderDate()}</span>
       </div>
     `;
   } else {
@@ -4288,7 +4288,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v24</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v25</div>
   `;
 
   el.querySelector('#btnSettingsThemes')?.addEventListener('click', () => {

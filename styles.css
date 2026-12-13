@@ -4355,11 +4355,31 @@ body[data-theme="manifesto"] .mcal-legend-swatch {
    KADANS v19 — Logo, 50 Püf Noktası, Koç, Plaka, Toparlanma, Süper Set & Rutinler
    ============================================================================ */
 
-/* Brand Monogram in Top Header */
+/* Brand Lockup in Top Header (v25: clean cadence bar + wordmark, no duplicate K) */
 .brand-row {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.brand-accent-bar {
+  width: 3px;
+  height: 17px;
+  border-radius: 2px;
+  background: var(--blue);
+  flex-shrink: 0;
+  display: block;
+}
+
+body[data-theme="manifesto"] .brand-accent-bar {
+  border-radius: 0;
+  width: 4px;
+  height: 22px;
+}
+
+.brand-lockup .brand-date {
+  padding-left: 11px;
+  margin-top: 1px;
 }
 
 .brand-mark {
