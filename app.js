@@ -1,8 +1,8 @@
-// KADANS PWA v27 — Universal 106-Exercise Library, Smart Rule Filter & Custom Exercise Creator
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=27';
-import { EXERCISE_META } from './exercise-meta.js?v=27';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=27';
-import { exportSessionCardPNG } from './share-card.js?v=27';
+// KADANS PWA v28 — Big Distance Timer, iOS Audio Chime, Auto-Pin Active, Accordion, 1-Tap Select & Post-Session Cardio
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=28';
+import { EXERCISE_META } from './exercise-meta.js?v=28';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=28';
+import { exportSessionCardPNG } from './share-card.js?v=28';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -129,6 +129,10 @@ const state = {
   activeTipId: null,
   tipsFocusId: null,
   restTip: null,
+  restTipOpen: false,
+  restDoneUntil: 0,
+  restDoneTimer: null,
+  sessionEditOpen: false,
   tipsFilter: 'Tümü',
   tipsFormOpen: false,
   routineDraft: null,
@@ -149,6 +153,7 @@ const state = {
   lastCountdownSec: 0,
   wakeLockSentinel: null,
   audioCtx: null,
+  chimeUnlocked: false,
 };
 
 function getActiveThemeMeta() {
@@ -1049,13 +1054,84 @@ function triggerHaptic(style = 'light') {
   } catch {}
 }
 
+function formatCardioSummary(c) {
+  if (!c) return '';
+  const parts = [];
+  const dur = toNum(c.durationMin);
+  const dist = toNum(c.distanceKm);
+  const elev = toNum(c.elevationM);
+  if (dur > 0) parts.push(`${dur} dk`);
+  if (dist > 0) parts.push(`${dist} km`);
+  if (elev > 0) parts.push(`${elev} m tırmanış`);
+  if (!dist && !elev) {
+    const inc = toNum(c.inclinePct);
+    const spd = toNum(c.speedKmh);
+    if (inc > 0) parts.push(`%${inc} eğim`);
+    if (spd > 0) parts.push(`${spd} km/s`);
+  }
+  return parts.join(' · ');
+}
+
+let cachedChimeWavUri = null;
+function buildChimeWavDataUri() {
+  if (cachedChimeWavUri) return cachedChimeWavUri;
+  const sr = 22050;
+  const totalDur = 0.85;
+  const numSamples = Math.floor(sr * totalDur);
+  const buf = new ArrayBuffer(44 + numSamples * 2);
+  const view = new DataView(buf);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + numSamples * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sr, true);
+  view.setUint32(28, sr * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, numSamples * 2, true);
+
+  // 3-tone crisp rising gym bell (A5 -> C#6 -> E6)
+  const notes = [
+    { f: 880.0, start: 0.0, dur: 0.24 },
+    { f: 1108.73, start: 0.16, dur: 0.26 },
+    { f: 1318.51, start: 0.32, dur: 0.48 },
+  ];
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sr;
+    let sample = 0;
+    for (const n of notes) {
+      if (t >= n.start && t <= n.start + n.dur) {
+        const lt = t - n.start;
+        const attack = Math.min(1, lt / 0.01);
+        const decay = Math.exp(-lt * 6.5);
+        const env = attack * decay;
+        sample += env * (0.72 * Math.sin(2 * Math.PI * n.f * lt) + 0.22 * Math.sin(2 * Math.PI * n.f * 2 * lt));
+      }
+    }
+    const clamped = Math.max(-1, Math.min(1, sample * 0.82));
+    view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+  }
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  cachedChimeWavUri = `data:audio/wav;base64,${btoa(bin)}`;
+  return cachedChimeWavUri;
+}
+
 function getAudioCtx() {
   if (!state.config.sound) return null;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     if (!state.audioCtx) state.audioCtx = new AudioCtx();
-    if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+    if (state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
     return state.audioCtx;
   } catch {
     return null;
@@ -1064,6 +1140,28 @@ function getAudioCtx() {
 
 function unlockAudio() {
   getAudioCtx();
+  if (!state.config.sound) return;
+  try {
+    const audio = document.getElementById('kadansChimeAudio');
+    if (audio && !state.chimeUnlocked) {
+      if (!audio.src) audio.src = buildChimeWavDataUri();
+      audio.muted = true;
+      audio.volume = 0;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+          audio.muted = false;
+          audio.volume = 1;
+          state.chimeUnlocked = true;
+        }).catch(() => {
+          audio.muted = false;
+          audio.volume = 1;
+        });
+      }
+    }
+  } catch {}
 }
 
 function playTone(freqStart, freqEnd, duration, gainPeak = 0.08, delay = 0, type = 'sine') {
@@ -1093,7 +1191,7 @@ function playTapPop() {
 }
 
 function playCountdownTick() {
-  playTone(720, 560, 0.05, 0.045, 0, 'triangle');
+  playTone(760, 620, 0.06, 0.08, 0, 'triangle');
 }
 
 function playPRChime() {
@@ -1109,8 +1207,25 @@ function playFinishFanfare() {
 }
 
 function playChime() {
-  playTone(880, 880, 0.22, 0.14, 0, 'sine');
-  playTone(1174.66, 1174.66, 0.28, 0.15, 0.16, 'sine');
+  if (state.config.sound) {
+    let htmlPlayed = false;
+    try {
+      const audio = document.getElementById('kadansChimeAudio');
+      if (audio) {
+        if (!audio.src) audio.src = buildChimeWavDataUri();
+        audio.muted = false;
+        audio.volume = 1;
+        audio.currentTime = 0;
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        htmlPlayed = true;
+      }
+    } catch {}
+    // Backup / reinforcement via WebAudio (louder & clear)
+    playTone(880, 880, 0.22, htmlPlayed ? 0.14 : 0.28, 0, 'sine');
+    playTone(1108.73, 1108.73, 0.24, htmlPlayed ? 0.15 : 0.28, 0.16, 'sine');
+    playTone(1318.51, 1318.51, 0.36, htmlPlayed ? 0.18 : 0.32, 0.32, 'sine');
+  }
   triggerHaptic('done');
 }
 
@@ -1228,6 +1343,14 @@ function getRestRemainingMs() {
   return state.timer.endAt ? state.timer.endAt - Date.now() : 0;
 }
 
+function dismissRestDoneAlert() {
+  if (!state.restDoneUntil) return;
+  state.restDoneUntil = 0;
+  clearTimeout(state.restDoneTimer);
+  state.restDoneTimer = null;
+  renderRestBanner();
+}
+
 function tickRestTimer() {
   if (!state.timer.endAt) {
     renderRestBanner();
@@ -1242,14 +1365,18 @@ function tickRestTimer() {
     clearInterval(state.restInterval);
     state.restInterval = null;
     releaseWakeLock();
-    renderRestBanner();
     if (overdueMs <= 60000) {
       playChime();
-      if (!cleanNtfyTopic(state.config.ntfyTopic)) {
-        fireTimerNotification();
-      }
-      showToast('Dinlenme bitti');
+      fireTimerNotification();
+      state.restDoneUntil = Date.now() + 4500;
+      clearTimeout(state.restDoneTimer);
+      state.restDoneTimer = setTimeout(() => {
+        state.restDoneUntil = 0;
+        renderRestBanner();
+      }, 4500);
+      showToast('Dinlenme bitti — sıradaki sete geç!', 3200);
     }
+    renderRestBanner();
     return;
   }
   renderRestBanner();
@@ -1258,6 +1385,9 @@ function tickRestTimer() {
 function startRestTimer(seconds, exerciseName = '') {
   unlockAudio();
   clearTimeout(ntfyAdjustTimeout);
+  clearTimeout(state.restDoneTimer);
+  state.restDoneUntil = 0;
+  state.restTipOpen = false;
 
   const sec = seconds ?? (Number(state.config.restSec) || 90);
   const exZones = exerciseName ? getExerciseInfo(exerciseName).primary : null;
@@ -1285,6 +1415,7 @@ function startRestTimer(seconds, exerciseName = '') {
 }
 
 function adjustRestTimer(deltaSec) {
+  unlockAudio();
   if (!state.timer.endAt) return;
   const newEnd = Math.max(Date.now() + 5000, state.timer.endAt + deltaSec * 1000);
   state.timer.endAt = newEnd;
@@ -1308,6 +1439,9 @@ function adjustRestTimer(deltaSec) {
 
 function stopRestTimer() {
   clearTimeout(ntfyAdjustTimeout);
+  clearTimeout(state.restDoneTimer);
+  state.restDoneUntil = 0;
+  state.restTipOpen = false;
   ntfyOpGen++;
   state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, ntfySeqId: '', exerciseName: '' };
   state.restTip = null;
@@ -1322,18 +1456,28 @@ function stopRestTimer() {
 function renderRestBanner() {
   const banner = document.getElementById('restBanner');
   const tipEl = document.getElementById('restTipLine');
+  const tipToggle = document.getElementById('restTipToggle');
+  const labelEl = document.getElementById('restLabel');
   const remMs = getRestRemainingMs();
+  const inDoneAlert = remMs <= 0 && state.restDoneUntil > Date.now();
+
   if (remMs > 0) {
-    banner.classList.remove('hidden');
+    banner.classList.remove('hidden', 'done-alert');
     const remSec = Math.ceil(remMs / 1000);
+    if (labelEl) labelEl.textContent = 'DİNLENME';
     document.getElementById('restClock').textContent = fmtDuration(remMs / 1000);
     const pct = Math.max(0, Math.min(100, (remMs / ((state.timer.totalSec || 90) * 1000)) * 100));
     document.getElementById('restProgress').style.width = `${pct}%`;
 
     const ring = document.getElementById('restRingCircle');
     if (ring) {
-      const circ = 81.68;
+      const circ = 106.81;
       ring.style.strokeDashoffset = (circ * (1 - pct / 100)).toFixed(2);
+    }
+
+    if (tipToggle) {
+      tipToggle.classList.toggle('is-open', Boolean(state.restTipOpen));
+      tipToggle.setAttribute('aria-expanded', String(Boolean(state.restTipOpen)));
     }
 
     if (tipEl) {
@@ -1341,7 +1485,7 @@ function renderRestBanner() {
         const exZones = state.timer.exerciseName ? getExerciseInfo(state.timer.exerciseName).primary : null;
         state.restTip = pickRandomTip({ preferZones: exZones });
       }
-      if (state.restTip) {
+      if (state.restTip && state.restTipOpen) {
         const tipKey = String(state.restTip.id);
         if (tipEl.dataset.tipId !== tipKey) {
           tipEl.dataset.tipId = tipKey;
@@ -1349,7 +1493,6 @@ function renderRestBanner() {
         }
         tipEl.classList.remove('hidden');
       } else {
-        tipEl.dataset.tipId = '';
         tipEl.classList.add('hidden');
       }
     }
@@ -1363,9 +1506,22 @@ function renderRestBanner() {
     } else if (!isUrgent) {
       state.lastCountdownSec = 0;
     }
+  } else if (inDoneAlert) {
+    banner.classList.remove('hidden', 'urgent');
+    banner.classList.add('done-alert');
+    if (labelEl) labelEl.textContent = 'SÜRE DOLDU · HAZIRSIN';
+    document.getElementById('restClock').textContent = '00:00';
+    document.getElementById('restProgress').style.width = '100%';
+    const ring = document.getElementById('restRingCircle');
+    if (ring) ring.style.strokeDashoffset = '0';
+    if (tipEl) tipEl.classList.add('hidden');
   } else {
     banner.classList.add('hidden');
-    banner.classList.remove('urgent');
+    banner.classList.remove('urgent', 'done-alert');
+    if (tipToggle) {
+      tipToggle.classList.remove('is-open');
+      tipToggle.setAttribute('aria-expanded', 'false');
+    }
     if (tipEl) {
       tipEl.dataset.tipId = '';
       tipEl.classList.add('hidden');
@@ -1486,7 +1642,7 @@ function startWorkoutFromTemplate(templateId) {
     templateId: tpl ? tpl.id : 'custom',
     notes: '',
     cardioEnabled: false,
-    cardio: { type: 'Eğimli Yürüyüş', durationMin: '', inclinePct: '', speedKmh: '' },
+    cardio: { type: 'Eğimli Yürüyüş', durationMin: '', distanceKm: '', elevationM: '' },
     exercises,
   };
   state.activeCardioOpen = false;
@@ -2241,13 +2397,16 @@ async function finishActiveWorkout() {
 
   const durationMin = Math.max(1, Math.round((Date.now() - state.active.startedAt) / 60000));
   const id = `${state.active.date}_${state.active.startTime.replace(':', '')}`;
-  const hasCardio = toNum(state.active.cardio?.durationMin) > 0;
+  const cDur = toNum(state.active.cardio?.durationMin);
+  const cDist = toNum(state.active.cardio?.distanceKm);
+  const cElev = toNum(state.active.cardio?.elevationM);
+  const hasCardio = cDur > 0 || cDist > 0 || cElev > 0;
   const cardio = hasCardio
     ? {
         type: state.active.cardio.type || 'Eğimli Yürüyüş',
-        durationMin: toNum(state.active.cardio.durationMin),
-        inclinePct: toNum(state.active.cardio.inclinePct),
-        speedKmh: toNum(state.active.cardio.speedKmh),
+        durationMin: cDur,
+        distanceKm: cDist,
+        elevationM: cElev,
       }
     : null;
 
@@ -2312,7 +2471,7 @@ function addExerciseToActive(exerciseName) {
   const last = getLastPerformance(exerciseName);
   const baseW = last?.top?.weight ?? info.targetW1 ?? '';
   const baseR = last?.top?.reps ?? 10;
-  state.active.exercises.push({
+  state.active.exercises.unshift({
     name: exerciseName,
     targetReps: '10-12',
     collapsed: false,
@@ -2325,6 +2484,7 @@ function addExerciseToActive(exerciseName) {
   persistActive();
   closeModal('exerciseModal');
   renderWorkoutTab();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function replaceExerciseInActive(exIdx, newExerciseName) {
@@ -2362,6 +2522,39 @@ function replaceExerciseInActive(exIdx, newExerciseName) {
   closeModal('exerciseModal');
   renderWorkoutTab();
   showToast(`Değiştirildi → ${newExerciseName}`);
+}
+
+function promoteExerciseToTop(exIdx) {
+  const list = state.active?.exercises;
+  if (!Array.isArray(list) || !list[exIdx]) return false;
+  const target = list[exIdx];
+  const groupIndices = target.supersetId
+    ? list.map((e, i) => (e.supersetId === target.supersetId ? i : -1)).filter((i) => i >= 0)
+    : [exIdx];
+  if (groupIndices[0] === 0) return false;
+  const idxSet = new Set(groupIndices);
+  const moving = list.filter((_, i) => idxSet.has(i));
+  const rest = list.filter((_, i) => !idxSet.has(i));
+  state.active.exercises = [...moving, ...rest];
+  return true;
+}
+
+function demoteCompletedExercise(exIdx) {
+  const list = state.active?.exercises;
+  if (!Array.isArray(list) || !list[exIdx]) return false;
+  const target = list[exIdx];
+  const groupIndices = target.supersetId
+    ? list.map((e, i) => (e.supersetId === target.supersetId ? i : -1)).filter((i) => i >= 0)
+    : [exIdx];
+  const groupDone = groupIndices.every((i) => list[i].sets.length > 0 && list[i].sets.every((s) => s.done));
+  if (!groupDone) return false;
+  const idxSet = new Set(groupIndices);
+  const moving = list.filter((_, i) => idxSet.has(i));
+  const rest = list.filter((_, i) => !idxSet.has(i));
+  const firstCompletedInRest = rest.findIndex((e) => e.sets.length > 0 && e.sets.every((s) => s.done));
+  const insertAt = firstCompletedInRest === -1 ? rest.length : firstCompletedInRest;
+  state.active.exercises = [...rest.slice(0, insertAt), ...moving, ...rest.slice(insertAt)];
+  return true;
 }
 
 // ---------------- TAB 1: ANTRENMAN ----------------
@@ -2548,7 +2741,7 @@ function renderWorkoutTab() {
     return;
   }
 
-  // Active workout (v19 Coach + Warmup Ramp + Superset Link + Live Strip)
+  // Active workout (v28 Auto-Pin Active + Accordion + 1-Tap Select + New Cardio Fields)
   const elapsed = (Date.now() - state.active.startedAt) / 1000;
   const doneSets = calcSets(state.active);
   const totalWorkSets = (state.active.exercises || []).reduce(
@@ -2557,7 +2750,8 @@ function renderWorkoutTab() {
   );
   const progressPct = totalWorkSets > 0 ? Math.min(100, Math.round((doneSets / totalWorkSets) * 100)) : 0;
   const doneVol = calcVolume(state.active);
-  const cardioSummary = Number(state.active.cardio?.durationMin) > 0 ? `${state.active.cardio.durationMin} dk` : 'Ekle';
+  const cardioFmt = formatCardioSummary(state.active.cardio);
+  const cardioSummary = cardioFmt || 'Ekle';
   const noteSummary = state.active.notes?.trim() ? 'Düzenle' : 'Ekle';
 
   el.innerHTML = `
@@ -2580,7 +2774,9 @@ function renderWorkoutTab() {
     </div>
 
     ${state.active.exercises.map((ex, exIdx) => {
+      const workTotal = ex.sets.filter((s) => !s.warmup).length;
       const workDone = ex.sets.filter((s) => s.done && !s.warmup);
+      const allDone = ex.sets.length > 0 && ex.sets.every((s) => s.done);
       const hasPR = ex.sets.some((s) => s.done && s.pr);
       const prevEx = exIdx > 0 ? state.active.exercises[exIdx - 1] : null;
       const nextEx = exIdx < state.active.exercises.length - 1 ? state.active.exercises[exIdx + 1] : null;
@@ -2592,15 +2788,19 @@ function renderWorkoutTab() {
 
       if (ex.collapsed) {
         const topW = workDone.reduce((m, s) => Math.max(m, Number(s.weight) || 0), 0);
+        const dotCls = allDone ? '' : (workDone.length > 0 ? 'is-partial' : 'is-pending');
+        const setLabel = allDone
+          ? `${workDone.length} set${topW ? ` · ${topW} kg` : ''}`
+          : `${workDone.length}/${workTotal} set${topW ? ` · ${topW} kg` : ''}`;
         return `
           <button class="ex-collapsed ${ssCls} ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}" type="button" data-toggle-collapse="${exIdx}">
             <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
-              <span class="ex-done-dot">${SVG_CHECK}</span>
+              <span class="ex-done-dot ${dotCls}">${allDone ? SVG_CHECK : ''}</span>
               ${inSuperset ? '<span class="ss-mini-badge">SS</span>' : ''}
               <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(ex.name)}</span>
               ${hasPR ? '<span class="pr-pill" style="margin-left:0; flex-shrink:0;">PR</span>' : ''}
             </div>
-            <span class="row-right mono" style="font-size:12.5px;">${workDone.length} set${topW ? ` · ${topW} kg` : ''} ${SVG_CHEV}</span>
+            <span class="row-right mono" style="font-size:12.5px;">${setLabel} ${SVG_CHEV}</span>
           </button>
         `;
       }
@@ -2631,8 +2831,8 @@ function renderWorkoutTab() {
             <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}">
               ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
             </button>
-            <input class="set-input" type="number" inputmode="decimal" step="0.5" placeholder="0" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
-            <input class="set-input" type="number" inputmode="numeric" step="1" placeholder="0" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
+            <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
+            <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
             <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">${SVG_CHECK}</button>
           </div>
         `;
@@ -2650,6 +2850,7 @@ function renderWorkoutTab() {
               ${metaBits.length ? `<div class="ex-history-line mono">${esc(metaBits.join(' · '))}</div>` : ''}
             </div>
             <div class="ex-head-actions">
+              <button class="icon-quiet-btn" type="button" data-toggle-collapse="${exIdx}" title="Kartı daralt" aria-label="Kartı daralt">${ICONS.arrowUp}</button>
               <button class="icon-quiet-btn" type="button" data-swap-ex="${exIdx}" title="Alternatif hareketle değiştir" aria-label="Alternatif hareketle değiştir">${ICONS.swap}</button>
               <button class="icon-quiet-btn ${setupNote || isEditingNote ? 'is-note-active' : ''}" type="button" data-edit-ex-note="${exIdx}" title="Makine ayar notu" aria-label="Makine ayar notu">${ICONS.sliders}</button>
               ${(nextEx || inSuperset) ? `
@@ -2699,14 +2900,14 @@ function renderWorkoutTab() {
     <div class="inset-list">
       <button class="inset-row" id="btnToggleCardio" type="button">
         <span class="row-title">Kardiyo</span>
-        <span class="row-right ${Number(state.active.cardio?.durationMin) > 0 ? 'positive' : ''}">${esc(cardioSummary)} ${SVG_CHEV}</span>
+        <span class="row-right ${cardioFmt ? 'positive' : ''}">${esc(cardioSummary)} ${SVG_CHEV}</span>
       </button>
       ${state.activeCardioOpen ? `
         <div class="inset-expand">
           <div class="grid-3">
-            <div class="field" style="margin:0;"><label>Süre (dk)</label><input class="field-input mono" type="number" inputmode="numeric" placeholder="10" id="cDur" value="${esc(state.active.cardio.durationMin ?? '')}" /></div>
-            <div class="field" style="margin:0;"><label>Eğim %</label><input class="field-input mono" type="number" inputmode="decimal" step="0.5" placeholder="7.5" id="cInc" value="${esc(state.active.cardio.inclinePct ?? '')}" /></div>
-            <div class="field" style="margin:0;"><label>Hız</label><input class="field-input mono" type="number" inputmode="decimal" step="0.1" placeholder="4.5" id="cSpd" value="${esc(state.active.cardio.speedKmh ?? '')}" /></div>
+            <div class="field" style="margin:0;"><label>Süre (dk)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="15" id="cDur" value="${esc(state.active.cardio.durationMin ?? '')}" /></div>
+            <div class="field" style="margin:0;"><label>Mesafe (km)</label><input class="field-input mono" type="text" inputmode="decimal" placeholder="1.10" id="cDist" value="${esc(state.active.cardio.distanceKm ?? '')}" /></div>
+            <div class="field" style="margin:0;"><label>Tırmanış (m)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="85" id="cElev" value="${esc(state.active.cardio.elevationM ?? '')}" /></div>
           </div>
         </div>
       ` : ''}
@@ -2739,7 +2940,7 @@ function renderWorkoutTab() {
     renderWorkoutTab();
   });
 
-  ['cDur:durationMin', 'cInc:inclinePct', 'cSpd:speedKmh'].forEach((pair) => {
+  ['cDur:durationMin', 'cDist:distanceKm', 'cElev:elevationM'].forEach((pair) => {
     const [id, key] = pair.split(':');
     el.querySelector(`#${id}`)?.addEventListener('input', (e) => {
       state.active.cardio[key] = e.target.value;
@@ -2812,10 +3013,12 @@ function renderWorkoutTab() {
       for (const s of ex.sets) {
         if (!s.done && !s.warmup) s.weight = w;
       }
+      const moved = ex.sets.some((s) => !s.done) && promoteExerciseToTop(ei);
       triggerHaptic('light');
       playTapPop();
       persistActive();
       renderWorkoutTab();
+      if (moved) window.scrollTo({ top: 0, behavior: 'smooth' });
       showToast(`${w} kg tüm setlere uygulandı`);
     });
   });
@@ -2867,10 +3070,12 @@ function renderWorkoutTab() {
         : [{ weight: Math.max(2, Math.round(baseW * 0.6)), reps: 10, warmup: true, done: false }];
       ex.sets.unshift(...warmups);
       ex.collapsed = false;
+      const moved = promoteExerciseToTop(ei);
       triggerHaptic('light');
       playTapPop();
       persistActive();
       renderWorkoutTab();
+      if (moved) window.scrollTo({ top: 0, behavior: 'smooth' });
       showToast(`${warmups.length} ısınma seti eklendi`);
     });
   });
@@ -2878,7 +3083,10 @@ function renderWorkoutTab() {
   el.querySelectorAll('[data-toggle-collapse]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const ei = Number(btn.dataset.toggleCollapse);
-      state.active.exercises[ei].collapsed = !state.active.exercises[ei].collapsed;
+      const ex = state.active.exercises[ei];
+      if (!ex) return;
+      ex.collapsed = !ex.collapsed;
+      triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
     });
@@ -2899,11 +3107,36 @@ function renderWorkoutTab() {
   });
 
   el.querySelectorAll('[data-set-field]').forEach((inp) => {
+    // 1-tap full auto-select (iOS Safari compatible via type="text" + inputmode)
+    let justFocused = false;
+    const selectAllVal = () => {
+      if (!inp.value) return;
+      try {
+        inp.select();
+        inp.setSelectionRange(0, inp.value.length);
+      } catch {}
+    };
+    inp.addEventListener('focus', () => {
+      justFocused = true;
+      selectAllVal();
+      requestAnimationFrame(selectAllVal);
+      setTimeout(selectAllVal, 25);
+    });
+    inp.addEventListener('mouseup', (e) => {
+      if (justFocused) {
+        e.preventDefault();
+        justFocused = false;
+        selectAllVal();
+      }
+    });
     inp.addEventListener('input', (e) => {
       const [ei, si, field] = inp.dataset.setField.split(':');
       const ex = state.active.exercises[ei];
       const s = ex.sets[si];
-      s[field] = e.target.value;
+      let val = e.target.value;
+      val = field === 'reps' ? val.replace(/[^0-9]/g, '') : val.replace(/[^0-9.,]/g, '');
+      if (val !== e.target.value) e.target.value = val;
+      s[field] = val;
       s.pr = (s.done && !s.warmup) ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps)) : '';
       const prevBtn = inp.closest('.set-row')?.querySelector('.prev-btn');
       if (prevBtn) {
@@ -2934,6 +3167,7 @@ function renderWorkoutTab() {
 
   el.querySelectorAll('[data-toggle-done]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      unlockAudio();
       const [ei, si] = btn.dataset.toggleDone.split(':').map(Number);
       const ex = state.active.exercises[ei];
       const s = ex.sets[si];
@@ -2943,6 +3177,7 @@ function renderWorkoutTab() {
         return;
       }
       s.done = !s.done;
+      let shouldScrollTop = false;
       if (s.done) {
         s.pr = !s.warmup ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps)) : '';
         if (s.pr) {
@@ -2963,17 +3198,22 @@ function renderWorkoutTab() {
         } else {
           startRestTimer(undefined, ex.name || '');
         }
-        // Tüm setler bittiyse hareketi otomatik katla
+        // Tüm setler bittiyse hareketi otomatik katla ve bitmemişlerin altına al; devam ediyorsa en üste sabitle
         if (ex.sets.length > 0 && ex.sets.every((x) => x.done)) {
           ex.collapsed = true;
+          if (demoteCompletedExercise(ei)) shouldScrollTop = true;
+        } else {
+          if (promoteExerciseToTop(ei)) shouldScrollTop = true;
         }
       } else {
         s.pr = '';
         ex.collapsed = false;
+        if (promoteExerciseToTop(ei)) shouldScrollTop = true;
         triggerHaptic('light');
       }
       persistActive();
       renderWorkoutTab();
+      if (shouldScrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 
@@ -2984,9 +3224,11 @@ function renderWorkoutTab() {
       const prev = sets[sets.length - 1] || { weight: '', reps: 10 };
       sets.push({ weight: prev.weight, reps: prev.reps, warmup: false, done: false });
       state.active.exercises[ei].collapsed = false;
+      const moved = promoteExerciseToTop(ei);
       triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
+      if (moved) window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 
@@ -3045,21 +3287,25 @@ function workoutToText(w) {
   const lines = [`${w.name} (${w.date} · ${w.durationMin} dk)`, `Toplam: ${calcSets(w)} set · ${calcVolume(w)} kg`, ''];
   for (const ex of w.exercises || []) {
     lines.push(ex.name);
-    ex.sets.forEach((s, idx) => {
-      lines.push(`  ${s.warmup ? 'W' : idx + 1}: ${s.weight} kg × ${s.reps} (1RM ${est1RM(s.weight, s.reps)})`);
+    let wIdx = 0;
+    ex.sets.forEach((s) => {
+      if (!s.warmup) wIdx++;
+      lines.push(`  ${s.warmup ? 'W' : wIdx}: ${s.weight} kg × ${s.reps} (1RM ${est1RM(s.weight, s.reps)})`);
     });
   }
-  if (w.cardio) lines.push('', `Kardiyo: ${w.cardio.durationMin} dk · %${w.cardio.inclinePct} · ${w.cardio.speedKmh} km/s`);
+  const cTxt = formatCardioSummary(w.cardio);
+  if (cTxt) lines.push('', `Kardiyo: ${cTxt}`);
   if (w.notes) lines.push('', `Not: ${w.notes}`);
   return lines.join('\n');
 }
 
-function openSessionModal(workoutId) {
+function renderSessionModalContent(workoutId) {
   const w = (state.workouts || []).find((x) => x.id === workoutId);
   if (!w) return;
   document.getElementById('sessionModalTitle').textContent = w.name;
   document.getElementById('sessionModalSub').textContent = `${fmtShortDate(w.date)} · ${Number(w.durationMin) || 0} dk · ${calcSets(w)} set · ${calcVolume(w).toLocaleString('tr-TR')} kg`;
 
+  const cardioTxt = formatCardioSummary(w.cardio);
   const body = document.getElementById('sessionModalBody');
   body.innerHTML = `
     ${(w.exercises || []).map((ex) => {
@@ -3087,8 +3333,29 @@ function openSessionModal(workoutId) {
         </div>
       `;
     }).join('')}
-    ${w.cardio ? `<div class="session-ex-card"><div class="session-ex-top" style="margin:0;"><span class="session-ex-name">Kardiyo</span><span class="session-ex-rm">${esc(w.cardio.durationMin)} dk · %${esc(w.cardio.inclinePct)}</span></div></div>` : ''}
-    ${w.notes ? `<div class="caption" style="padding:4px 2px;">${esc(w.notes)}</div>` : ''}
+
+    <div class="session-ex-card">
+      <div class="session-ex-top" style="margin:0; align-items:center;">
+        <div style="min-width:0;">
+          <div class="session-ex-name">Kardiyo</div>
+          <div class="caption mono" style="margin-top:2px; color:${cardioTxt ? 'var(--green)' : 'var(--text-3)'};">${esc(cardioTxt || 'Eklenmedi')}</div>
+        </div>
+        <button class="btn btn-tinted btn-sm" id="btnToggleSessionEdit" type="button">${state.sessionEditOpen ? 'Kapat' : (cardioTxt ? 'Düzenle' : '+ Kardiyo Ekle')}</button>
+      </div>
+      ${state.sessionEditOpen ? `
+        <div class="session-edit-card">
+          <div class="grid-3">
+            <div class="field" style="margin:0;"><label>Süre (dk)</label><input id="editCardioDur" class="field-input mono" type="text" inputmode="numeric" placeholder="15" value="${esc(w.cardio?.durationMin || '')}" /></div>
+            <div class="field" style="margin:0;"><label>Mesafe (km)</label><input id="editCardioDist" class="field-input mono" type="text" inputmode="decimal" placeholder="1.10" value="${esc(w.cardio?.distanceKm || '')}" /></div>
+            <div class="field" style="margin:0;"><label>Tırmanış (m)</label><input id="editCardioElev" class="field-input mono" type="text" inputmode="numeric" placeholder="85" value="${esc(w.cardio?.elevationM || '')}" /></div>
+          </div>
+          <div class="field" style="margin:0;"><label>Seans Notu</label><input id="editSessionNote" class="field-input" type="text" maxlength="300" placeholder="Opsiyonel not..." value="${esc(w.notes || '')}" /></div>
+          <button id="btnSaveSessionEdit" class="btn btn-primary btn-block btn-sm" style="height:40px;" type="button">Kaydet</button>
+        </div>
+      ` : ''}
+    </div>
+
+    ${w.notes && !state.sessionEditOpen ? `<div class="caption" style="padding:4px 2px;">Not: ${esc(w.notes)}</div>` : ''}
     <div class="grid-2" style="margin-top:4px;">
       <button class="btn btn-primary" id="btnSessionPng" type="button">${ICONS.share}<span>Seans Kartı</span></button>
       <button class="btn btn-tinted" id="btnCopySession" type="button">Özeti Kopyala</button>
@@ -3097,6 +3364,41 @@ function openSessionModal(workoutId) {
 
   body.querySelectorAll('[data-open-progress]').forEach((btn) => {
     btn.addEventListener('click', () => openExerciseProgressModal(btn.dataset.openProgress));
+  });
+
+  body.querySelector('#btnToggleSessionEdit')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    state.sessionEditOpen = !state.sessionEditOpen;
+    renderSessionModalContent(workoutId);
+  });
+
+  body.querySelector('#btnSaveSessionEdit')?.addEventListener('click', async () => {
+    const dur = toNum(body.querySelector('#editCardioDur')?.value);
+    const dist = toNum(body.querySelector('#editCardioDist')?.value);
+    const elev = toNum(body.querySelector('#editCardioElev')?.value);
+    const note = (body.querySelector('#editSessionNote')?.value || '').trim();
+    const hasC = dur > 0 || dist > 0 || elev > 0;
+    w.cardio = hasC
+      ? {
+          type: w.cardio?.type || 'Eğimli Yürüyüş',
+          durationMin: dur,
+          distanceKm: dist,
+          elevationM: elev,
+        }
+      : null;
+    w.notes = note;
+    saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+    state.pending.workouts = true;
+    state.pending.sessions = [...(state.pending.sessions || []).filter((s) => s.id !== w.id), w];
+    saveJSON(STORAGE_KEYS.PENDING, state.pending);
+    refreshSyncIndicator();
+    state.sessionEditOpen = false;
+    triggerHaptic('light');
+    playTapPop();
+    renderHistoryTab();
+    renderSessionModalContent(workoutId);
+    showToast(hasC ? 'Kardiyo ve seans güncellendi' : 'Seans güncellendi');
+    if (hasGitHubConfig()) pushPendingToGitHub(true);
   });
 
   body.querySelector('#btnSessionPng')?.addEventListener('click', (e) => handleExportSessionCard(w, e.currentTarget));
@@ -3108,7 +3410,11 @@ function openSessionModal(workoutId) {
       showToast('Kopyalanamadı');
     }
   });
+}
 
+function openSessionModal(workoutId) {
+  state.sessionEditOpen = false;
+  renderSessionModalContent(workoutId);
   openModal('sessionModal');
 }
 
@@ -4465,7 +4771,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v27</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v28</div>
   `;
 
   el.querySelector('#btnSettingsThemes')?.addEventListener('click', () => {
@@ -4673,8 +4979,14 @@ function renderSettingsTab() {
             ? {
                 type: String(w.cardio.type || 'Eğimli Yürüyüş').slice(0, 60),
                 durationMin: Number.isFinite(Number(w.cardio.durationMin)) ? Number(w.cardio.durationMin) : 0,
-                inclinePct: Number.isFinite(Number(w.cardio.inclinePct)) ? Number(w.cardio.inclinePct) : 0,
-                speedKmh: Number.isFinite(Number(w.cardio.speedKmh)) ? Number(w.cardio.speedKmh) : 0,
+                distanceKm: Number.isFinite(Number(w.cardio.distanceKm)) ? Number(w.cardio.distanceKm) : 0,
+                elevationM: Number.isFinite(Number(w.cardio.elevationM)) ? Number(w.cardio.elevationM) : 0,
+                ...(Number.isFinite(Number(w.cardio.inclinePct)) && Number(w.cardio.inclinePct) > 0
+                  ? { inclinePct: Number(w.cardio.inclinePct) }
+                  : {}),
+                ...(Number.isFinite(Number(w.cardio.speedKmh)) && Number(w.cardio.speedKmh) > 0
+                  ? { speedKmh: Number(w.cardio.speedKmh) }
+                  : {}),
               }
             : null;
           okWorkouts.push({
@@ -5168,10 +5480,23 @@ async function init() {
     triggerHaptic('light');
     stopRestTimer();
   });
-  document.getElementById('restTipLine')?.addEventListener('click', () => {
+  document.getElementById('restTipToggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerHaptic('light');
+    state.restTipOpen = !state.restTipOpen;
+    renderRestBanner();
+  });
+  document.getElementById('restTipLine')?.addEventListener('click', (e) => {
+    e.stopPropagation();
     if (!state.restTip) return;
     triggerHaptic('light');
     openTipsModal(null, state.restTip.id);
+  });
+  document.getElementById('restBanner')?.addEventListener('click', () => {
+    if (state.restDoneUntil > Date.now() && getRestRemainingMs() <= 0) {
+      triggerHaptic('light');
+      dismissRestDoneAlert();
+    }
   });
 
   document.querySelectorAll('[data-close-modal]').forEach((el) => {
