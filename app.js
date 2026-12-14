@@ -1,8 +1,8 @@
-// KADANS PWA v30 — Native iOS/Android Web Push (Cloudflare Worker + Durable Object Alarm)
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=30';
-import { EXERCISE_META } from './exercise-meta.js?v=30';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=30';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=30';
+// KADANS PWA v31 — Volt Hex-Dumbbell Brand Icon + Native Web Push
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=31';
+import { EXERCISE_META } from './exercise-meta.js?v=31';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=31';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=31';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -5138,7 +5138,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v30</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v31</div>
   `;
 
   el.querySelector('#btnEnableWebPush')?.addEventListener('click', () => {
