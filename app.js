@@ -1,8 +1,8 @@
-// KADANS PWA v28 — Big Distance Timer, iOS Audio Chime, Auto-Pin Active, Accordion, 1-Tap Select & Post-Session Cardio
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=28';
-import { EXERCISE_META } from './exercise-meta.js?v=28';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=28';
-import { exportSessionCardPNG } from './share-card.js?v=28';
+// KADANS PWA v29 — Thick Countdown Bar & 9:16 Editorial Session Card Live Preview
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=29';
+import { EXERCISE_META } from './exercise-meta.js?v=29';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=29';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=29';
 
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
@@ -1005,25 +1005,156 @@ function buildPlateBreakdown(totalKg, barKg = 20) {
   return { perSide, remainder, note };
 }
 
+let sharePreviewState = {
+  workout: null,
+  themeId: null,
+  blob: null,
+  filename: '',
+  objectUrl: '',
+  renderToken: 0,
+};
+
+function clearSharePreviewUrl() {
+  if (sharePreviewState.objectUrl) {
+    URL.revokeObjectURL(sharePreviewState.objectUrl);
+    sharePreviewState.objectUrl = '';
+  }
+}
+
+async function renderSharePreviewCard(themeId) {
+  const workout = sharePreviewState.workout;
+  if (!workout) return;
+  const themeMeta = THEMES.find((t) => t.id === themeId) || getActiveThemeMeta();
+  sharePreviewState.themeId = themeMeta.id;
+  const token = ++sharePreviewState.renderToken;
+
+  const body = document.getElementById('sharePreviewBody');
+  if (!body) return;
+
+  const breakdown = computeMuscleZoneBreakdown([workout]);
+  const workedMuscles = Object.entries(breakdown.counts || {})
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([z]) => MUSCLE_TR[z] || z);
+  const svgPair = renderRawHeatmapSVGs(breakdown.counts, themeMeta.id);
+
+  const { blob, filename } = await generateSessionCardBlob(workout, {
+    themeId: themeMeta.id,
+    themeName: themeMeta.name,
+    vol: calcVolume(workout),
+    setsCount: calcSets(workout),
+    dateLabel: fmtShortDate(workout.date).toUpperCase(),
+    cardioText: formatCardioSummary(workout.cardio),
+    workedMuscles,
+    svgPair,
+  });
+
+  if (token !== sharePreviewState.renderToken) return;
+
+  clearSharePreviewUrl();
+  sharePreviewState.blob = blob;
+  sharePreviewState.filename = filename;
+  sharePreviewState.objectUrl = URL.createObjectURL(blob);
+
+  const img = body.querySelector('#sharePreviewImg');
+  const stage = body.querySelector('#sharePreviewStage');
+  if (img) {
+    img.src = sharePreviewState.objectUrl;
+    img.alt = `${workout.name || 'Antrenman'} 9:16 Seans Kartı`;
+  } else if (stage) {
+    stage.innerHTML = `<img id="sharePreviewImg" class="share-preview-img" src="${sharePreviewState.objectUrl}" alt="${esc(workout.name || 'Antrenman')} 9:16 Seans Kartı" />`;
+  }
+
+  body.querySelectorAll('[data-preview-theme]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.previewTheme === themeMeta.id);
+  });
+  const saveBtn = body.querySelector('#btnSharePreviewSave');
+  const dlBtn = body.querySelector('#btnSharePreviewDownload');
+  if (saveBtn) saveBtn.disabled = false;
+  if (dlBtn) dlBtn.disabled = false;
+}
+
 async function handleExportSessionCard(workout, btnEl = null) {
   if (!workout) return;
   if (btnEl) btnEl.disabled = true;
   try {
-    const themeMeta = getActiveThemeMeta();
-    const breakdown = computeMuscleZoneBreakdown([workout]);
-    const svgPair = renderRawHeatmapSVGs(breakdown.counts);
-    const res = await exportSessionCardPNG(workout, {
-      themeId: themeMeta.id,
-      themeName: themeMeta.name,
-      vol: calcVolume(workout),
-      setsCount: calcSets(workout),
-      dateLabel: fmtShortDate(workout.date).toUpperCase(),
-      svgPair,
-    });
-    if (res?.ok) {
-      triggerHaptic('success');
-      showToast(res.method === 'share' ? 'Seans kartı paylaşıldı' : 'Seans kartı PNG indirildi');
+    const activeTheme = getActiveThemeMeta();
+    sharePreviewState.workout = workout;
+    sharePreviewState.themeId = activeTheme.id;
+    sharePreviewState.blob = null;
+
+    const sub = document.getElementById('sharePreviewSub');
+    if (sub) {
+      const exLen = (workout.exercises || []).length;
+      const hasC = Boolean(formatCardioSummary(workout.cardio));
+      sub.textContent = `${exLen} hareket${hasC ? ' + kardiyo' : ''} · 1080×1920 tam ekran`;
     }
+
+    const body = document.getElementById('sharePreviewBody');
+    body.innerHTML = `
+      <div id="sharePreviewStage" class="share-preview-stage">
+        <div class="caption mono">9:16 kart hazırlanıyor…</div>
+      </div>
+      <div class="share-theme-strip" aria-label="Kart teması">
+        ${THEMES.map((t) => `
+          <button class="share-theme-pill ${t.id === activeTheme.id ? 'active' : ''}" type="button" data-preview-theme="${esc(t.id)}">
+            <span class="share-theme-dot" style="background:${t.accent};"></span>
+            <span>${esc(t.name)}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div class="share-preview-actions">
+        <button id="btnSharePreviewSave" class="btn-primary" type="button" disabled>${ICONS.share}<span>Paylaş / Kaydet</span></button>
+        <button id="btnSharePreviewDownload" class="btn-secondary" type="button" disabled><span>PNG İndir</span></button>
+      </div>
+    `;
+
+    body.querySelectorAll('[data-preview-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        triggerHaptic('light');
+        renderSharePreviewCard(btn.dataset.previewTheme);
+      });
+    });
+
+    body.querySelector('#btnSharePreviewSave')?.addEventListener('click', async () => {
+      if (!sharePreviewState.blob) return;
+      try {
+        const res = await saveOrShareCardBlob(
+          sharePreviewState.blob,
+          sharePreviewState.filename,
+          `KADANS — ${workout.name || 'Antrenman'}`,
+          false
+        );
+        if (res?.ok) {
+          triggerHaptic('success');
+          showToast(res.method === 'share' ? 'Seans kartı paylaşıldı' : 'Seans kartı PNG indirildi');
+        }
+      } catch {
+        showToast('Paylaşım başarısız');
+      }
+    });
+
+    body.querySelector('#btnSharePreviewDownload')?.addEventListener('click', async () => {
+      if (!sharePreviewState.blob) return;
+      try {
+        const res = await saveOrShareCardBlob(
+          sharePreviewState.blob,
+          sharePreviewState.filename,
+          `KADANS — ${workout.name || 'Antrenman'}`,
+          true
+        );
+        if (res?.ok) {
+          triggerHaptic('success');
+          showToast('9:16 PNG indirildi');
+        }
+      } catch {
+        showToast('İndirme başarısız');
+      }
+    });
+
+    openModal('sharePreviewModal');
+    await renderSharePreviewCard(activeTheme.id);
   } catch (err) {
     console.error(err);
     showToast('Kart oluşturulamadı');
@@ -4771,7 +4902,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v28</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v29</div>
   `;
 
   el.querySelector('#btnSettingsThemes')?.addEventListener('click', () => {
@@ -5232,6 +5363,7 @@ function openExerciseModal(swapIdx = null) {
 function closeModal(id) {
   if (id === 'progressModal') stopMotionLoop();
   if (id === 'exerciseModal') state.swapExIdx = null;
+  if (id === 'sharePreviewModal') clearSharePreviewUrl();
   const modal = document.getElementById(id);
   const sheet = modal?.querySelector('.modal-sheet');
   if (sheet) {

@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=28" />
+  <link rel="stylesheet" href="./styles.css?v=29" />
 </head>
 <body data-theme="classic" data-motion="on">
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -32,9 +32,8 @@
       </div>
     </header>
 
-    <!-- Rest Timer Distance-Readable Bar (v28) -->
+    <!-- Rest Timer Distance-Readable Bar (v29) -->
     <div id="restBanner" class="rest-bar hidden" role="status" aria-live="polite">
-      <div class="rest-bar-track"><div id="restProgress" class="rest-bar-fill"></div></div>
       <div class="rest-bar-inner">
         <div class="rest-bar-top">
           <div class="rest-bar-left">
@@ -56,6 +55,7 @@
             <button id="restSkip" class="rest-chip rest-skip" type="button">Atla</button>
           </div>
         </div>
+        <div class="rest-bar-track" aria-hidden="true"><div id="restProgress" class="rest-bar-fill"></div></div>
       </div>
       <div id="restTipLine" class="rest-tip-line hidden"></div>
     </div>
@@ -264,9 +264,27 @@
     </div>
   </div>
 
+  <!-- 9:16 Session Card Live Preview Modal -->
+  <div id="sharePreviewModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sharePreviewTitle">
+    <div class="modal-backdrop" data-close-modal="sharePreviewModal"></div>
+    <div class="modal-sheet share-preview-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h2 id="sharePreviewTitle">Seans Kartı · 9:16</h2>
+          <div id="sharePreviewSub" class="caption">Kaydetmeden önce önizle ve tema seç</div>
+        </div>
+        <button class="close-btn" type="button" data-close-modal="sharePreviewModal" aria-label="Kapat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="sharePreviewBody" class="share-preview-body"></div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=28" type="module"></script>
+  <script src="./app.js?v=29" type="module"></script>
 </body>
 </html>

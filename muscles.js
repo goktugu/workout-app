@@ -171,7 +171,7 @@ function getActiveThemeId() {
 }
 
 function getMusclePalette(data = {}) {
-  const theme = getActiveThemeId();
+  const theme = data.themeOverride || getActiveThemeId();
   if (theme === 'daylight' && data.darkSurface) return THEME_MUSCLE_PALETTES.daylightDark;
   return THEME_MUSCLE_PALETTES[theme] || THEME_MUSCLE_PALETTES.classic;
 }
@@ -523,7 +523,7 @@ export function renderMuscleRecoverySVG(hoursMap = {}, opts = {}) {
   `;
 }
 
-export function renderRawHeatmapSVGs(counts = {}) {
+export function renderRawHeatmapSVGs(counts = {}, themeId = null) {
   const safeCounts = {};
   for (const [k, v] of Object.entries(counts || {})) {
     const n = Number(v);
@@ -531,7 +531,7 @@ export function renderRawHeatmapSVGs(counts = {}) {
   }
   const vals = Object.values(safeCounts);
   const max = Math.max(1, ...vals);
-  const data = { counts: safeCounts, max, selectedZone: null, explicitDims: true };
+  const data = { counts: safeCounts, max, selectedZone: null, explicitDims: true, themeOverride: themeId || null };
   return {
     front: renderBodySVG('front', 'heatmap', data),
     back: renderBodySVG('back', 'heatmap', data),
