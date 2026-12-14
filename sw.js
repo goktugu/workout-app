@@ -1,13 +1,13 @@
-const CACHE_NAME = 'workout-pwa-v29';
+const CACHE_NAME = 'workout-pwa-v30';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=29',
-  './app.js?v=29',
-  './muscles.js?v=29',
-  './exercise-meta.js?v=29',
-  './tips.js?v=29',
-  './share-card.js?v=29',
+  './styles.css?v=30',
+  './app.js?v=30',
+  './muscles.js?v=30',
+  './exercise-meta.js?v=30',
+  './tips.js?v=30',
+  './share-card.js?v=30',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -56,5 +56,55 @@ self.addEventListener('fetch', (event) => {
           cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)
         )
       )
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'KADANS · Süre Doldu!',
+    body: 'Dinlenme bitti, sıradaki sete hazırsın.',
+    tag: 'kadans-rest',
+  };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        data = {
+          title: String(parsed.title || data.title),
+          body: String(parsed.body || data.body),
+          tag: String(parsed.tag || data.tag),
+        };
+      }
+    }
+  } catch {
+    try {
+      const txt = event.data?.text();
+      if (txt) data.body = txt;
+    } catch {}
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      tag: data.tag,
+      renotify: true,
+      vibrate: [140, 80, 140],
+      data: { url: './' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      return self.clients.openWindow(targetUrl);
+    })
   );
 });

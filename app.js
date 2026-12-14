@@ -1,9 +1,10 @@
-// KADANS PWA v29 — Thick Countdown Bar & 9:16 Editorial Session Card Live Preview
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=29';
-import { EXERCISE_META } from './exercise-meta.js?v=29';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=29';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=29';
+// KADANS PWA v30 — Native iOS/Android Web Push (Cloudflare Worker + Durable Object Alarm)
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=30';
+import { EXERCISE_META } from './exercise-meta.js?v=30';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=30';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=30';
 
+const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 
 const THEMES = [
@@ -144,6 +145,8 @@ const state = {
   pickerMuscleZone: null,
   ghFormOpen: false,
   ntfyFormOpen: false,
+  webPushSub: null,
+  webPushBusy: false,
   activeCardioOpen: false,
   activeNoteOpen: false,
   lastPRShimmEx: -1,
@@ -1382,18 +1385,20 @@ function triggerPRBurst() {
 }
 
 async function fireTimerNotification() {
+  if (document.visibilityState === 'visible') return;
   if (!state.config.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg?.showNotification) {
-      await reg.showNotification('Dinlenme Bitti', {
-        body: 'Sıradaki sete hazırsın.',
-        icon: './icon.svg',
-        tag: 'rest-timer',
+      await reg.showNotification('KADANS · Süre Doldu!', {
+        body: 'Dinlenme bitti, sıradaki sete hazırsın.',
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        tag: 'kadans-rest',
         renotify: true,
       });
     } else {
-      new Notification('Dinlenme Bitti', { body: 'Sıradaki sete hazırsın.' });
+      new Notification('KADANS · Süre Doldu!', { body: 'Dinlenme bitti, sıradaki sete hazırsın.' });
     }
   } catch {}
 }
@@ -1422,6 +1427,190 @@ async function releaseWakeLock() {
 let ntfyAdjustTimeout = null;
 let ntfyOpGen = 0;
 const NTFY_REST_SEQ = 'workout-rest';
+
+function urlBase64ToUint8Array(base64String) {
+  const pad = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const b64 = (base64String + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(b64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function isIOSDevice() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function isStandalonePWA() {
+  return window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator.standalone === true;
+}
+
+function supportsNativeWebPush() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+function isNativeWebPushActive() {
+  return Boolean(state.config.nativePush && state.webPushSub?.endpoint && Notification.permission === 'granted');
+}
+
+async function syncWebPushState() {
+  if (!supportsNativeWebPush()) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    state.webPushSub = sub ? sub.toJSON() : null;
+    if (state.webPushSub && Notification.permission === 'granted' && state.config.nativePush !== false) {
+      state.config.nativePush = true;
+      saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    }
+    if (!state.webPushSub && state.config.nativePush) {
+      state.config.nativePush = false;
+      saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    }
+    renderSettingsTab();
+  } catch {}
+}
+
+async function enableNativeWebPush() {
+  if (isIOSDevice() && !isStandalonePWA()) {
+    showToast("iPhone'da önce Paylaş → Ana Ekrana Ekle ile açmalısın", 3800);
+    return false;
+  }
+  if (!supportsNativeWebPush()) {
+    showToast('Bu tarayıcı yerel web bildirimini desteklemiyor', 3200);
+    return false;
+  }
+  state.webPushBusy = true;
+  renderSettingsTab();
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      showToast('Bildirim izni verilmedi — Ayarlar → KADANS → Bildirimler’i kontrol et', 3800);
+      return false;
+    }
+
+    const keyRes = await fetch(`${PUSH_WORKER_URL}/vapid-public-key`, { cache: 'no-store' });
+    const keyData = await keyRes.json();
+    if (!keyRes.ok || !keyData?.publicKey) {
+      throw new Error('VAPID anahtarı alınamadı');
+    }
+
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      try { await sub.unsubscribe(); } catch {}
+    }
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(keyData.publicKey),
+    });
+
+    state.webPushSub = sub.toJSON();
+    state.config.nativePush = true;
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    triggerHaptic('success');
+    showToast('KADANS bildirimleri açıldı!', 2800);
+    return true;
+  } catch (err) {
+    console.error('Web Push enable error:', err);
+    showToast('Bildirim kurulumu başarısız oldu', 3200);
+    return false;
+  } finally {
+    state.webPushBusy = false;
+    renderSettingsTab();
+  }
+}
+
+async function disableNativeWebPush() {
+  state.webPushBusy = true;
+  renderSettingsTab();
+  try {
+    await cancelNativeWebPush();
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+    }
+    state.webPushSub = null;
+    state.config.nativePush = false;
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    triggerHaptic('light');
+    showToast('KADANS bildirimleri kapatıldı');
+  } catch {
+    showToast('Kapatılırken hata oluştu');
+  } finally {
+    state.webPushBusy = false;
+    renderSettingsTab();
+  }
+}
+
+async function ensureActivePushSub() {
+  if (state.webPushSub?.endpoint) return state.webPushSub;
+  if (!supportsNativeWebPush()) return null;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    state.webPushSub = sub ? sub.toJSON() : null;
+    return state.webPushSub;
+  } catch {
+    return null;
+  }
+}
+
+async function scheduleNativeWebPush(delaySec, exerciseName = '') {
+  if (!state.config.nativePush) return false;
+  const sub = await ensureActivePushSub();
+  const sec = Math.round(delaySec);
+  if (!sub?.endpoint || sec < 3) return false;
+  try {
+    const res = await fetch(`${PUSH_WORKER_URL}/schedule`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        subscription: sub,
+        delaySec: sec,
+        title: 'KADANS · Süre Doldu!',
+        body: exerciseName ? `${exerciseName} — Sıradaki sete hazırsın.` : 'Dinlenme bitti, sıradaki sete hazırsın.',
+        tag: 'kadans-rest',
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function cancelNativeWebPush() {
+  const endpoint = state.webPushSub?.endpoint;
+  if (!endpoint) return;
+  try {
+    await fetch(`${PUSH_WORKER_URL}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ endpoint }),
+    });
+  } catch {}
+}
+
+async function testNativeWebPush(delaySec = 5) {
+  const sub = await ensureActivePushSub();
+  if (!sub?.endpoint) {
+    showToast('Önce KADANS Bildirimlerini aç');
+    return false;
+  }
+  try {
+    const res = await fetch(`${PUSH_WORKER_URL}/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: sub, delaySec }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
 
 function cleanNtfyTopic(raw = '') {
   return raw.trim().replace(/^https?:\/\/ntfy\.sh\//i, '').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -1488,10 +1677,22 @@ function tickRestTimer() {
     return;
   }
   const remMs = getRestRemainingMs();
+  // App is open and visible right before 00:00 -> quietly cancel remote lock-screen push to avoid duplicate banner
+  if (
+    remMs > 0 &&
+    remMs <= 1600 &&
+    document.visibilityState === 'visible' &&
+    !state.timer.fgPushCancelled &&
+    isNativeWebPushActive()
+  ) {
+    state.timer.fgPushCancelled = true;
+    cancelNativeWebPush();
+  }
   if (remMs <= 0) {
     const overdueMs = -remMs;
     state.timer.endAt = 0;
     state.timer.ntfySeqId = '';
+    state.timer.fgPushCancelled = false;
     saveJSON(STORAGE_KEYS.TIMER, state.timer);
     clearInterval(state.restInterval);
     state.restInterval = null;
@@ -1528,6 +1729,7 @@ function startRestTimer(seconds, exerciseName = '') {
     totalSec: sec,
     ntfySeqId: NTFY_REST_SEQ,
     exerciseName: exerciseName || '',
+    fgPushCancelled: false,
   };
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   clearInterval(state.restInterval);
@@ -1535,7 +1737,14 @@ function startRestTimer(seconds, exerciseName = '') {
   renderRestBanner();
   state.restInterval = setInterval(tickRestTimer, 250);
 
-  if (cleanNtfyTopic(state.config.ntfyTopic)) {
+  if (isNativeWebPushActive()) {
+    ntfyAdjustTimeout = setTimeout(() => {
+      const remSec = Math.round(getRestRemainingMs() / 1000);
+      if (remSec >= 3) {
+        scheduleNativeWebPush(remSec, state.timer.exerciseName);
+      }
+    }, 200);
+  } else if (cleanNtfyTopic(state.config.ntfyTopic)) {
     ntfyAdjustTimeout = setTimeout(() => {
       const remSec = Math.round(getRestRemainingMs() / 1000);
       if (remSec >= 10) {
@@ -1551,10 +1760,21 @@ function adjustRestTimer(deltaSec) {
   const newEnd = Math.max(Date.now() + 5000, state.timer.endAt + deltaSec * 1000);
   state.timer.endAt = newEnd;
   state.timer.totalSec = Math.max(state.timer.totalSec, Math.ceil((newEnd - Date.now()) / 1000));
+  state.timer.fgPushCancelled = false;
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   renderRestBanner();
 
-  if (cleanNtfyTopic(state.config.ntfyTopic)) {
+  if (isNativeWebPushActive()) {
+    clearTimeout(ntfyAdjustTimeout);
+    ntfyAdjustTimeout = setTimeout(async () => {
+      const remSec = Math.round(getRestRemainingMs() / 1000);
+      if (remSec >= 3) {
+        await scheduleNativeWebPush(remSec, state.timer.exerciseName);
+      } else {
+        await cancelNativeWebPush();
+      }
+    }, 450);
+  } else if (cleanNtfyTopic(state.config.ntfyTopic)) {
     clearTimeout(ntfyAdjustTimeout);
     ntfyAdjustTimeout = setTimeout(async () => {
       const remSec = Math.round(getRestRemainingMs() / 1000);
@@ -1574,9 +1794,10 @@ function stopRestTimer() {
   state.restDoneUntil = 0;
   state.restTipOpen = false;
   ntfyOpGen++;
-  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, ntfySeqId: '', exerciseName: '' };
+  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, ntfySeqId: '', exerciseName: '', fgPushCancelled: false };
   state.restTip = null;
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
+  cancelNativeWebPush();
   cancelNtfyPush(NTFY_REST_SEQ);
   clearInterval(state.restInterval);
   state.restInterval = null;
@@ -4828,12 +5049,27 @@ function renderSettingsTab() {
         </div>
         <label class="switch"><input type="checkbox" id="swHaptic" ${state.config.haptic ? 'checked' : ''} /><span class="slider"></span></label>
       </div>
+      <div class="inset-row static">
+        <div>
+          <div class="row-title">KADANS Bildirimleri</div>
+          <div class="row-sub">${isNativeWebPushActive() ? 'Aktif · Kendi KADANS logosuyla kilit ekranı' : 'Kendi logosuyla kilit ekranı bildirimi (ntfy gerekmez)'}</div>
+        </div>
+        ${isNativeWebPushActive()
+          ? `<button id="btnDisableWebPush" class="btn btn-tinted btn-sm" style="height:34px; padding:0 12px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>Kapat</button>`
+          : `<button id="btnEnableWebPush" class="btn btn-primary btn-sm" style="height:34px; padding:0 14px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>${state.webPushBusy ? '…' : 'Aç'}</button>`}
+      </div>
+      ${isNativeWebPushActive() ? `
+        <div class="inset-row static" style="padding-top:8px; padding-bottom:10px;">
+          <div class="row-sub" style="color:var(--green);">Kilit ekranı hazır — hemen deneyebilirsin</div>
+          <button id="btnTestWebPush" class="btn btn-tinted btn-sm" style="height:34px; padding:0 12px;" type="button">Test Et (5 sn)</button>
+        </div>
+      ` : ''}
       <button class="inset-row" id="btnToggleNtfyForm" type="button">
         <div>
-          <div class="row-title">Kilit Ekranı Bildirimi (ntfy)</div>
-          <div class="row-sub">${cleanNtfyTopic(state.config.ntfyTopic) ? esc(cleanNtfyTopic(state.config.ntfyTopic)) : 'Telefon kilitliyken anlık push'}</div>
+          <div class="row-title">Alternatif Bildirim (ntfy)</div>
+          <div class="row-sub">${cleanNtfyTopic(state.config.ntfyTopic) ? (isNativeWebPushActive() ? 'Yedek · KADANS bildirimi öncelikli' : esc(cleanNtfyTopic(state.config.ntfyTopic))) : 'İsteğe bağlı harici bildirim kanalı'}</div>
         </div>
-        <span class="row-right ${cleanNtfyTopic(state.config.ntfyTopic) ? 'positive' : 'accent'}">${state.ntfyFormOpen ? 'Kapat' : (cleanNtfyTopic(state.config.ntfyTopic) ? 'Aktif' : 'Kur')} ${SVG_CHEV}</span>
+        <span class="row-right ${cleanNtfyTopic(state.config.ntfyTopic) && !isNativeWebPushActive() ? 'positive' : ''}">${state.ntfyFormOpen ? 'Kapat' : (cleanNtfyTopic(state.config.ntfyTopic) ? 'Düzenle' : 'Kur')} ${SVG_CHEV}</span>
       </button>
       ${state.ntfyFormOpen ? `
         <div class="inset-expand" style="border-bottom:none;">
@@ -4902,8 +5138,32 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v29</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v30</div>
   `;
+
+  el.querySelector('#btnEnableWebPush')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    enableNativeWebPush();
+  });
+
+  el.querySelector('#btnDisableWebPush')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    disableNativeWebPush();
+  });
+
+  el.querySelector('#btnTestWebPush')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    triggerHaptic('light');
+    const ok = await testNativeWebPush(5);
+    if (ok) {
+      showToast('5 sn içinde gelecek — şimdi ekranı kilitle!', 3800);
+    } else {
+      showToast('Test bildirimi gönderilemedi');
+    }
+    setTimeout(() => { btn.disabled = false; }, 4500);
+  });
 
   el.querySelector('#btnSettingsThemes')?.addEventListener('click', () => {
     triggerHaptic('light');
@@ -5675,6 +5935,7 @@ async function init() {
       .register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {
         reg.update().catch(() => {});
+        syncWebPushState();
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') reg.update().catch(() => {});
         });
