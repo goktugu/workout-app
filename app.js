@@ -1,8 +1,8 @@
-// KADANS PWA v32 — Ambient Audio, Manual Card Close, Per-Set Delete/Swipe & High-Readability Session Card
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=32';
-import { EXERCISE_META } from './exercise-meta.js?v=32';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=32';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=32';
+// KADANS PWA v33 — Chronological Execution Order + Editorial Cover 9:16 Session Poster
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=33';
+import { EXERCISE_META } from './exercise-meta.js?v=33';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=33';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=33';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -2654,7 +2654,17 @@ async function finishActiveWorkout() {
   if (!state.active) return;
 
   const prsHit = [];
-  const completedExercises = state.active.exercises
+  const orderedSource = state.active.exercises
+    .map((ex, idx) => ({ ex, idx }))
+    .sort((a, b) => {
+      const ta = Number(a.ex.firstDoneAt) || Number.MAX_SAFE_INTEGER;
+      const tb = Number(b.ex.firstDoneAt) || Number.MAX_SAFE_INTEGER;
+      if (ta !== tb) return ta - tb;
+      return a.idx - b.idx;
+    })
+    .map((x) => x.ex);
+
+  const completedExercises = orderedSource
     .map((ex) => {
       const doneSets = ex.sets
         .filter((s) => s.done && toNum(s.reps) > 0)
@@ -2839,9 +2849,7 @@ function demoteCompletedExercise(exIdx) {
   const idxSet = new Set(groupIndices);
   const moving = list.filter((_, i) => idxSet.has(i));
   const rest = list.filter((_, i) => !idxSet.has(i));
-  const firstCompletedInRest = rest.findIndex((e) => e.sets.length > 0 && e.sets.every((s) => s.done));
-  const insertAt = firstCompletedInRest === -1 ? rest.length : firstCompletedInRest;
-  state.active.exercises = [...rest.slice(0, insertAt), ...moving, ...rest.slice(insertAt)];
+  state.active.exercises = [...rest, ...moving];
   return true;
 }
 
@@ -3477,6 +3485,7 @@ function renderWorkoutTab() {
       s.done = !s.done;
       let shouldScrollTop = false;
       if (s.done) {
+        if (!ex.firstDoneAt) ex.firstDoneAt = Date.now();
         s.pr = !s.warmup ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps)) : '';
         if (s.pr) {
           state.lastPRShimmEx = ei;
@@ -3500,6 +3509,7 @@ function renderWorkoutTab() {
         if (promoteExerciseToTop(ei)) shouldScrollTop = true;
       } else {
         s.pr = '';
+        if (!ex.sets.some((x) => x.done)) ex.firstDoneAt = null;
         ex.collapsed = false;
         if (promoteExerciseToTop(ei)) shouldScrollTop = true;
         triggerHaptic('light');
@@ -5181,7 +5191,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v32</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v33</div>
   `;
 
   el.querySelector('#btnEnableWebPush')?.addEventListener('click', () => {
