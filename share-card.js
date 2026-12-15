@@ -1,61 +1,54 @@
-// KADANS v29 — Full-Screen 1080x1920 (9:16) Editorial Session Card Generator (Canvas + SVG)
+// KADANS v32 — High-Readability 1080x1920 (9:16) Editorial Session Card Generator
 
 const CARD_PALETTES = {
   classic: {
-    bgTop: '#060a14', bgBot: '#030407',
-    card: 'rgba(17, 20, 29, 0.86)', cardAlt: 'rgba(24, 29, 43, 0.92)',
-    border: 'rgba(255, 255, 255, 0.11)', divider: 'rgba(255, 255, 255, 0.08)',
-    text: '#f5f6fa', sub: '#8f96aa', accent: '#0a84ff', accentSoft: 'rgba(10, 132, 255, 0.16)',
-    glow: 'rgba(10, 132, 255, 0.24)', dot: 'rgba(255, 255, 255, 0.045)',
-    barBg: 'rgba(255, 255, 255, 0.08)', light: false, sharp: false,
+    bgTop: '#070b15', bgBot: '#03050a',
+    card: '#111622', cardAlt: '#171e2f', rowAlt: 'rgba(255, 255, 255, 0.032)',
+    border: 'rgba(255, 255, 255, 0.16)', divider: 'rgba(255, 255, 255, 0.12)',
+    text: '#ffffff', sub: '#bec7dc', accent: '#2b99ff', accentSoft: 'rgba(43, 153, 255, 0.20)',
+    glow: 'rgba(10, 132, 255, 0.16)', barBg: 'rgba(255, 255, 255, 0.14)', light: false, sharp: false,
   },
   obsidiyen: {
-    bgTop: '#070a03', bgBot: '#000000',
-    card: 'rgba(13, 16, 11, 0.88)', cardAlt: 'rgba(19, 24, 15, 0.94)',
-    border: 'rgba(200, 255, 46, 0.22)', divider: 'rgba(200, 255, 46, 0.11)',
-    text: '#f7faf0', sub: '#929d82', accent: '#c8ff2e', accentSoft: 'rgba(200, 255, 46, 0.15)',
-    glow: 'rgba(200, 255, 46, 0.20)', dot: 'rgba(200, 255, 46, 0.055)',
-    barBg: 'rgba(200, 255, 46, 0.10)', light: false, sharp: false,
+    bgTop: '#070a04', bgBot: '#000000',
+    card: '#10140d', cardAlt: '#171d12', rowAlt: 'rgba(200, 255, 46, 0.04)',
+    border: 'rgba(200, 255, 46, 0.30)', divider: 'rgba(200, 255, 46, 0.15)',
+    text: '#ffffff', sub: '#c5d2b2', accent: '#c8ff2e', accentSoft: 'rgba(200, 255, 46, 0.18)',
+    glow: 'rgba(200, 255, 46, 0.14)', barBg: 'rgba(200, 255, 46, 0.16)', light: false, sharp: false,
   },
   monolit: {
-    bgTop: '#14100b', bgBot: '#080706',
-    card: 'rgba(24, 20, 15, 0.88)', cardAlt: 'rgba(32, 27, 20, 0.94)',
-    border: 'rgba(216, 180, 115, 0.22)', divider: 'rgba(216, 180, 115, 0.12)',
-    text: '#f8f4ec', sub: '#a89c8a', accent: '#e0bc7a', accentSoft: 'rgba(224, 188, 122, 0.16)',
-    glow: 'rgba(216, 180, 115, 0.20)', dot: 'rgba(216, 180, 115, 0.05)',
-    barBg: 'rgba(216, 180, 115, 0.10)', light: false, sharp: false,
+    bgTop: '#14100b', bgBot: '#090706',
+    card: '#1b1611', cardAlt: '#241d16', rowAlt: 'rgba(224, 188, 122, 0.04)',
+    border: 'rgba(224, 188, 122, 0.28)', divider: 'rgba(224, 188, 122, 0.15)',
+    text: '#fbf7f0', sub: '#d1c5b3', accent: '#ecc987', accentSoft: 'rgba(236, 201, 135, 0.19)',
+    glow: 'rgba(216, 180, 115, 0.14)', barBg: 'rgba(236, 201, 135, 0.16)', light: false, sharp: false,
   },
   braun: {
-    bgTop: '#18191d', bgBot: '#0e0e10',
-    card: 'rgba(28, 29, 34, 0.92)', cardAlt: 'rgba(35, 36, 42, 0.96)',
-    border: 'rgba(255, 255, 255, 0.12)', divider: 'rgba(255, 255, 255, 0.08)',
-    text: '#f4f4f1', sub: '#9a9ca4', accent: '#ff4d00', accentSoft: 'rgba(255, 77, 0, 0.17)',
-    glow: 'rgba(255, 77, 0, 0.22)', dot: 'rgba(255, 255, 255, 0.045)',
-    barBg: 'rgba(255, 255, 255, 0.09)', light: false, sharp: false,
+    bgTop: '#17181c', bgBot: '#0d0d10',
+    card: '#1f2026', cardAlt: '#282a31', rowAlt: 'rgba(255, 255, 255, 0.03)',
+    border: 'rgba(255, 255, 255, 0.17)', divider: 'rgba(255, 255, 255, 0.12)',
+    text: '#ffffff', sub: '#c5c7d0', accent: '#ff5d1a', accentSoft: 'rgba(255, 93, 26, 0.20)',
+    glow: 'rgba(255, 77, 0, 0.15)', barBg: 'rgba(255, 255, 255, 0.14)', light: false, sharp: false,
   },
   daylight: {
-    bgTop: '#f7f8fc', bgBot: '#e9ecf4',
-    card: 'rgba(255, 255, 255, 0.94)', cardAlt: 'rgba(244, 246, 251, 0.96)',
-    border: 'rgba(15, 17, 22, 0.11)', divider: 'rgba(15, 17, 22, 0.08)',
-    text: '#0e1117', sub: '#5d6374', accent: '#0057ff', accentSoft: 'rgba(0, 87, 255, 0.11)',
-    glow: 'rgba(0, 87, 255, 0.13)', dot: 'rgba(15, 17, 22, 0.055)',
-    barBg: 'rgba(15, 17, 22, 0.08)', light: true, sharp: false,
+    bgTop: '#f5f7fb', bgBot: '#e8ecf5',
+    card: '#ffffff', cardAlt: '#f2f5fc', rowAlt: 'rgba(15, 17, 22, 0.028)',
+    border: 'rgba(15, 17, 22, 0.15)', divider: 'rgba(15, 17, 22, 0.11)',
+    text: '#0b0e14', sub: '#3f4759', accent: '#0052eb', accentSoft: 'rgba(0, 82, 235, 0.12)',
+    glow: 'rgba(0, 87, 255, 0.08)', barBg: 'rgba(15, 17, 22, 0.12)', light: true, sharp: false,
   },
   kinetic: {
-    bgTop: '#14060b', bgBot: '#050507',
-    card: 'rgba(21, 18, 25, 0.88)', cardAlt: 'rgba(29, 22, 32, 0.94)',
-    border: 'rgba(255, 55, 95, 0.24)', divider: 'rgba(255, 55, 95, 0.12)',
-    text: '#ffffff', sub: '#9e9aaa', accent: '#ff375f', accentSoft: 'rgba(255, 55, 95, 0.17)',
-    glow: 'rgba(255, 55, 95, 0.24)', dot: 'rgba(255, 55, 95, 0.055)',
-    barBg: 'rgba(255, 55, 95, 0.11)', light: false, sharp: false,
+    bgTop: '#15070c', bgBot: '#060609',
+    card: '#18141e', cardAlt: '#211926', rowAlt: 'rgba(255, 55, 95, 0.04)',
+    border: 'rgba(255, 55, 95, 0.30)', divider: 'rgba(255, 55, 95, 0.16)',
+    text: '#ffffff', sub: '#ccc6d8', accent: '#ff476e', accentSoft: 'rgba(255, 71, 110, 0.20)',
+    glow: 'rgba(255, 55, 95, 0.16)', barBg: 'rgba(255, 71, 110, 0.18)', light: false, sharp: false,
   },
   manifesto: {
-    bgTop: '#eeeae0', bgBot: '#e6e2d7',
-    card: '#e2dfd5', cardAlt: '#dad6ca',
-    border: '#0a0a0c', divider: 'rgba(10, 10, 12, 0.22)',
-    text: '#0a0a0c', sub: '#474640', accent: '#ff2600', accentSoft: 'rgba(255, 38, 0, 0.12)',
-    glow: 'rgba(255, 38, 0, 0.08)', dot: 'rgba(10, 10, 12, 0.06)',
-    barBg: 'rgba(10, 10, 12, 0.12)', light: true, sharp: true,
+    bgTop: '#f0ece2', bgBot: '#e6e2d7',
+    card: '#e7e3d9', cardAlt: '#dcd7cb', rowAlt: 'rgba(10, 10, 12, 0.04)',
+    border: '#0a0a0c', divider: 'rgba(10, 10, 12, 0.28)',
+    text: '#0a0a0c', sub: '#2c2b26', accent: '#e62200', accentSoft: 'rgba(230, 34, 0, 0.13)',
+    glow: 'rgba(255, 38, 0, 0.06)', barBg: 'rgba(10, 10, 12, 0.16)', light: true, sharp: true,
   },
 };
 
@@ -119,33 +112,16 @@ function formatCardCardio(c) {
   return parts.join('  ·  ');
 }
 
-function drawReticleCorners(ctx, x, y, w, h, len, color, lw = 2) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
-  // Top-left
-  ctx.beginPath();
-  ctx.moveTo(x, y + len); ctx.lineTo(x, y); ctx.lineTo(x + len, y);
-  // Top-right
-  ctx.moveTo(x + w - len, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + len);
-  // Bottom-left
-  ctx.moveTo(x, y + h - len); ctx.lineTo(x, y + h); ctx.lineTo(x + len, y + h);
-  // Bottom-right
-  ctx.moveTo(x + w - len, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - len);
-  ctx.stroke();
-  ctx.restore();
-}
-
 function drawCardioIcon(ctx, cx, cy, color) {
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(cx - 22, cy + 6);
   ctx.lineTo(cx - 10, cy + 6);
-  ctx.lineTo(cx - 3, cy - 14);
+  ctx.lineTo(cx - 3, cy - 15);
   ctx.lineTo(cx + 6, cy + 16);
   ctx.lineTo(cx + 13, cy - 2);
   ctx.lineTo(cx + 22, cy - 2);
@@ -158,149 +134,128 @@ export async function generateSessionCardBlob(workout, opts = {}) {
   const pal = CARD_PALETTES[themeId] || CARD_PALETTES.classic;
   const W = 1080;
   const H = 1920;
-  const R = pal.sharp ? 0 : 22;
-  const PAD = 64;
+  const R = pal.sharp ? 0 : 24;
+  const PAD = 46;
   const CW = W - PAD * 2;
+  const SANS = '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const MONO = '"JetBrains Mono", ui-monospace, "SF Mono", monospace';
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  // 1. Rich Vertical Background Gradient
+  // 1. Clean Vertical Background Gradient
   const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
   bgGrad.addColorStop(0, pal.bgTop);
   bgGrad.addColorStop(1, pal.bgBot);
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // 2. Editorial Ambient Spotlights (non-Manifesto)
+  // Subtle top spotlight (no noisy texture behind cards)
   if (!pal.sharp) {
-    const spot1 = ctx.createRadialGradient(W * 0.5, 670, 30, W * 0.5, 670, 560);
-    spot1.addColorStop(0, pal.glow);
-    spot1.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = spot1;
-    ctx.fillRect(0, 120, W, 1120);
-
-    const spot2 = ctx.createRadialGradient(W * 0.88, 120, 10, W * 0.88, 120, 420);
-    spot2.addColorStop(0, pal.accentSoft);
-    spot2.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = spot2;
-    ctx.fillRect(W * 0.3, 0, W * 0.7, 600);
-  }
-
-  // 3. Subtle Architectural Dot-Grid Texture
-  ctx.fillStyle = pal.dot;
-  for (let gx = 48; gx < W; gx += 48) {
-    for (let gy = 48; gy < H; gy += 48) {
-      ctx.fillRect(gx, gy, 2, 2);
-    }
+    const spot = ctx.createRadialGradient(W * 0.5, 280, 40, W * 0.5, 280, 620);
+    spot.addColorStop(0, pal.glow);
+    spot.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, W, 920);
   }
 
   // Top Accent Bar
   ctx.fillStyle = pal.accent;
-  ctx.fillRect(0, 0, W, 10);
+  ctx.fillRect(0, 0, W, 12);
 
   // Outer frame for Manifesto
   if (pal.sharp) {
     ctx.strokeStyle = pal.border;
     ctx.lineWidth = 4;
-    ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.strokeRect(24, 24, W - 48, H - 48);
   }
 
-  // 4. Masthead: Vertical Accent Pillar + KADANS + Date Pill
+  // 2. Masthead: Brand + High-Contrast Date Pill
   ctx.fillStyle = pal.accent;
-  roundRect(ctx, PAD, 64, 10, 48, pal.sharp ? 0 : 4);
+  roundRect(ctx, PAD, 56, 12, 52, pal.sharp ? 0 : 5);
   ctx.fill();
 
   ctx.fillStyle = pal.text;
-  ctx.font = '800 42px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
-  ctx.fillText('KADANS', PAD + 26, 104);
+  ctx.font = `800 46px ${SANS}`;
+  ctx.fillText('KADANS', PAD + 28, 100);
 
   const dateStr = [opts.dateLabel || workout.date || '', workout.startTime || ''].filter(Boolean).join(' · ');
-  ctx.font = '700 22px "JetBrains Mono", ui-monospace, monospace';
+  ctx.font = `700 26px ${MONO}`;
   const dateW = ctx.measureText(dateStr).width;
-  const pillW = dateW + 34;
+  const pillW = dateW + 40;
   const pillX = W - PAD - pillW;
   ctx.fillStyle = pal.card;
-  roundRect(ctx, pillX, 66, pillW, 44, pal.sharp ? 0 : 12);
+  roundRect(ctx, pillX, 56, pillW, 52, pal.sharp ? 0 : 14);
   ctx.fill();
   ctx.strokeStyle = pal.border;
-  ctx.lineWidth = pal.sharp ? 2 : 1.5;
+  ctx.lineWidth = pal.sharp ? 2.5 : 2;
   ctx.stroke();
-  ctx.fillStyle = pal.sub;
-  ctx.fillText(dateStr, pillX + 17, 96);
+  ctx.fillStyle = pal.text;
+  ctx.fillText(dateStr, pillX + 20, 91);
 
-  // Masthead Divider
-  ctx.strokeStyle = pal.divider;
-  ctx.lineWidth = pal.sharp ? 2 : 1.5;
-  ctx.beginPath();
-  ctx.moveTo(PAD, 142);
-  ctx.lineTo(W - PAD, 142);
-  ctx.stroke();
-
-  // 5. Hero Workout Title + PR Badge
+  // 3. Hero Workout Title + Optional PR Badge
   const titleText = workout.name || 'Antrenman';
-  const titleSize = titleText.length > 22 ? 50 : 62;
-  ctx.font = `800 ${titleSize}px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif`;
-
+  const titleSize = titleText.length > 22 ? 54 : 68;
   let maxTitleW = CW;
   if (workout.prs > 0) {
     const prLabel = `★ ${workout.prs} PR`;
     ctx.save();
-    ctx.font = '800 22px "JetBrains Mono", ui-monospace, monospace';
-    const prW = ctx.measureText(prLabel).width + 32;
+    ctx.font = `800 26px ${MONO}`;
+    const prW = ctx.measureText(prLabel).width + 36;
     const prX = W - PAD - prW;
     ctx.fillStyle = pal.accentSoft;
-    roundRect(ctx, prX, 178, prW, 46, pal.sharp ? 0 : 12);
+    roundRect(ctx, prX, 146, prW, 52, pal.sharp ? 0 : 14);
     ctx.fill();
     ctx.strokeStyle = pal.accent;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.fillStyle = pal.accent;
-    ctx.fillText(prLabel, prX + 16, 209);
+    ctx.fillText(prLabel, prX + 18, 182);
     ctx.restore();
-    maxTitleW = CW - prW - 20;
+    maxTitleW = CW - prW - 22;
   }
 
   ctx.fillStyle = pal.text;
-  ctx.font = `800 ${titleSize}px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif`;
-  ctx.fillText(trimText(ctx, titleText, maxTitleW), PAD, 224);
+  ctx.font = `800 ${titleSize}px ${SANS}`;
+  ctx.fillText(trimText(ctx, titleText, maxTitleW), PAD, 198);
 
-  // 6. Asymmetric Editorial KPI Telemetry Strip
-  const kpiY = 260;
-  const kpiH = 166;
+  // 4. High-Contrast KPI Telemetry Strip
+  const kpiY = 234;
+  const kpiH = 196;
   ctx.fillStyle = pal.card;
   roundRect(ctx, PAD, kpiY, CW, kpiH, R);
   ctx.fill();
   ctx.strokeStyle = pal.border;
-  ctx.lineWidth = pal.sharp ? 2 : 1.5;
+  ctx.lineWidth = pal.sharp ? 2.5 : 2;
   ctx.stroke();
 
-  // Accent left edge on KPI strip
+  // Thick accent left stripe
   ctx.fillStyle = pal.accent;
-  roundRect(ctx, PAD, kpiY, 7, kpiH, pal.sharp ? 0 : 4);
+  roundRect(ctx, PAD, kpiY, 9, kpiH, pal.sharp ? 0 : 5);
   ctx.fill();
 
-  const splitX = PAD + Math.round(CW * 0.52);
+  const splitX = PAD + Math.round(CW * 0.50);
   // Left Hero Tonnage
   ctx.fillStyle = pal.sub;
-  ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText('TOPLAM TONAJ', PAD + 34, kpiY + 46);
+  ctx.font = `700 22px ${MONO}`;
+  ctx.fillText('TOPLAM TONAJ', PAD + 34, kpiY + 48);
 
   const volNum = Number(opts.vol || 0).toLocaleString('tr-TR');
   ctx.fillStyle = pal.accent;
-  ctx.font = '800 64px "JetBrains Mono", ui-monospace, monospace';
-  const volText = `${volNum}`;
-  ctx.fillText(trimText(ctx, volText, splitX - PAD - 120), PAD + 34, kpiY + 126);
-  const volW = Math.min(ctx.measureText(volText).width, splitX - PAD - 120);
-  ctx.fillStyle = pal.sub;
-  ctx.font = '700 26px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText('kg', PAD + 34 + volW + 12, kpiY + 122);
+  ctx.font = `800 76px ${MONO}`;
+  const maxVolW = splitX - PAD - 128;
+  const volText = trimText(ctx, `${volNum}`, maxVolW);
+  ctx.fillText(volText, PAD + 34, kpiY + 144);
+  const volW = ctx.measureText(volText).width;
+  ctx.fillStyle = pal.text;
+  ctx.font = `700 32px ${MONO}`;
+  ctx.fillText('kg', PAD + 34 + volW + 14, kpiY + 140);
 
   // Vertical Divider
   ctx.strokeStyle = pal.divider;
-  ctx.lineWidth = pal.sharp ? 2 : 1.5;
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(splitX, kpiY + 24);
   ctx.lineTo(splitX, kpiY + kpiH - 24);
@@ -315,121 +270,120 @@ export async function generateSessionCardBlob(workout, opts = {}) {
 
   const miniStats = [
     { lbl: 'SÜRE', val: `${workout.durationMin || 0} dk` },
-    { lbl: 'ÇALIŞMA SETİ', val: `${setsCount}` },
+    { lbl: 'SET', val: `${setsCount}` },
     { lbl: 'HAREKET', val: `${allExercises.length}` },
     cardioMin > 0
       ? { lbl: 'KARDİYO', val: `${cardioMin} dk`, accent: true }
       : { lbl: 'ORT. SET', val: `${avgSetKg} kg` },
   ];
-  const rColW = (W - PAD - splitX - 36) / 2;
+  const rColW = (W - PAD - splitX - 30) / 2;
   miniStats.forEach((st, idx) => {
     const col = idx % 2;
     const row = Math.floor(idx / 2);
-    const sx = splitX + 28 + col * rColW;
-    const sy = kpiY + 42 + row * 70;
+    const sx = splitX + 26 + col * rColW;
+    const sy = kpiY + 46 + row * 84;
     ctx.fillStyle = pal.sub;
-    ctx.font = '700 15px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = `700 19px ${MONO}`;
     ctx.fillText(st.lbl, sx, sy);
     ctx.fillStyle = st.accent ? pal.accent : pal.text;
-    ctx.font = '800 30px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText(trimText(ctx, st.val, rColW - 12), sx, sy + 34);
+    ctx.font = `800 38px ${MONO}`;
+    ctx.fillText(trimText(ctx, st.val, rColW - 10), sx, sy + 42);
   });
 
-  // 7. Illuminated Anatomy Spotlight Card
-  const mapY = 452;
-  const mapH = 472;
+  // 5. Sleek Anatomy Spotlight Card
+  const mapY = 454;
+  const mapH = 358;
   ctx.fillStyle = pal.card;
   roundRect(ctx, PAD, mapY, CW, mapH, R);
   ctx.fill();
   ctx.strokeStyle = pal.border;
-  ctx.lineWidth = pal.sharp ? 2 : 1.5;
+  ctx.lineWidth = pal.sharp ? 2.5 : 2;
   ctx.stroke();
 
-  drawReticleCorners(ctx, PAD + 16, mapY + 16, CW - 32, mapH - 32, 16, pal.accent, 2);
-
-  // Subtle floor aura inside anatomy card
-  if (!pal.sharp) {
-    const innerGlow = ctx.createRadialGradient(W / 2, mapY + 210, 20, W / 2, mapY + 210, 320);
-    innerGlow.addColorStop(0, pal.accentSoft);
-    innerGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = innerGlow;
-    roundRect(ctx, PAD + 2, mapY + 2, CW - 4, mapH - 4, R);
-    ctx.fill();
-  }
-
   ctx.fillStyle = pal.sub;
-  ctx.font = '700 17px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText('ÇALIŞAN KAS HARİTASI', PAD + 34, mapY + 44);
+  ctx.font = `700 22px ${MONO}`;
+  ctx.fillText('ÇALIŞAN KASLAR', PAD + 30, mapY + 42);
 
   if (opts.svgPair?.front && opts.svgPair?.back) {
     const [imgF, imgB] = await Promise.all([
       loadSvgImage(opts.svgPair.front),
       loadSvgImage(opts.svgPair.back),
     ]);
-    const drawH = 342;
+    const drawH = 228;
     const drawW = Math.round(drawH * (644 / 1340));
-    const centerGap = 154;
+    const centerGap = 156;
     const startX = Math.round((W - (drawW * 2 + centerGap)) / 2);
-    const startY = mapY + 44;
+    const startY = mapY + 42;
 
     if (imgF) ctx.drawImage(imgF, startX, startY, drawW, drawH);
     if (imgB) ctx.drawImage(imgB, startX + drawW + centerGap, startY, drawW, drawH);
 
     ctx.fillStyle = pal.sub;
-    ctx.font = '700 16px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = `700 20px ${MONO}`;
     ctx.textAlign = 'center';
-    ctx.fillText('ÖN', startX + drawW / 2, startY + drawH + 18);
-    ctx.fillText('ARKA', startX + drawW + centerGap + drawW / 2, startY + drawH + 18);
+    ctx.fillText('ÖN', startX + drawW / 2, startY + drawH + 22);
+    ctx.fillText('ARKA', startX + drawW + centerGap + drawW / 2, startY + drawH + 22);
     ctx.textAlign = 'left';
   }
 
   // Worked Muscle Chips along bottom of Anatomy Panel
   const workedMuscles = (opts.workedMuscles || []).slice(0, 5);
   if (workedMuscles.length) {
-    ctx.font = '700 17px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = `700 22px ${MONO}`;
     const chipGap = 12;
     const chips = workedMuscles.map((m) => {
       const lbl = String(m).toUpperCase();
-      return { lbl, w: ctx.measureText(lbl).width + 28 };
+      return { lbl, w: ctx.measureText(lbl).width + 32 };
     });
     const totalChipW = chips.reduce((s, c) => s + c.w, 0) + chipGap * (chips.length - 1);
-    let cx = Math.max(PAD + 28, Math.round((W - totalChipW) / 2));
-    const cy = mapY + mapH - 50;
+    let cx = Math.max(PAD + 24, Math.round((W - totalChipW) / 2));
+    const cy = mapY + mapH - 54;
     for (const chip of chips) {
-      if (cx + chip.w > W - PAD - 20) break;
+      if (cx + chip.w > W - PAD - 16) break;
       ctx.fillStyle = pal.accentSoft;
-      roundRect(ctx, cx, cy, chip.w, 32, pal.sharp ? 0 : 999);
+      roundRect(ctx, cx, cy, chip.w, 38, pal.sharp ? 0 : 999);
       ctx.fill();
-      ctx.fillStyle = pal.accent;
-      ctx.fillText(chip.lbl, cx + 14, cy + 22);
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = pal.light ? pal.text : '#ffffff';
+      ctx.fillText(chip.lbl, cx + 16, cy + 26);
       cx += chip.w + chipGap;
     }
   }
 
-  // 8. ALL Exercises Ledger (Dynamic Height, Zero Truncation)
+  // 6. High-Readability Exercises Ledger (Zero Truncation, Large 2-Line Typography)
   const hasCardio = Boolean(cardioText);
-  const cardioH = hasCardio ? 132 : 0;
-  const cardioGap = hasCardio ? 24 : 0;
-  const footerTop = 1844;
-  const listY = 950;
-  const listH = footerTop - 26 - cardioH - cardioGap - listY;
+  const cardioH = hasCardio ? 148 : 0;
+  const cardioGap = hasCardio ? 22 : 0;
+  const footerTop = 1848;
+  const listY = 836;
+  const listH = footerTop - 22 - cardioH - cardioGap - listY;
 
   ctx.fillStyle = pal.card;
   roundRect(ctx, PAD, listY, CW, listH, R);
   ctx.fill();
   ctx.strokeStyle = pal.border;
-  ctx.lineWidth = pal.sharp ? 2 : 1.5;
+  ctx.lineWidth = pal.sharp ? 2.5 : 2;
   ctx.stroke();
 
   ctx.fillStyle = pal.sub;
-  ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText('TÜM HAREKETLER', PAD + 32, listY + 42);
+  ctx.font = `700 23px ${MONO}`;
+  ctx.fillText('HAREKETLER', PAD + 30, listY + 46);
 
   const countTag = `${allExercises.length} HAREKET`;
   const countW = ctx.measureText(countTag).width;
-  ctx.fillText(countTag, W - PAD - 32 - countW, listY + 42);
+  ctx.fillText(countTag, W - PAD - 30 - countW, listY + 46);
 
-  // Precompute per-exercise metrics & relative volume share
+  // Header underline
+  ctx.strokeStyle = pal.divider;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(PAD + 28, listY + 64);
+  ctx.lineTo(W - PAD - 28, listY + 64);
+  ctx.stroke();
+
+  // Precompute per-exercise metrics
   const exRows = allExercises.map((ex) => {
     const workSets = (ex.sets || []).filter((s) => !s.warmup && s.done !== false);
     const sets = workSets.length ? workSets : (ex.sets || []);
@@ -444,96 +398,143 @@ export async function generateSessionCardBlob(workout, opts = {}) {
     );
     const bestW = Number(best.weight) || 0;
     const bestR = Number(best.reps) || 0;
-    const statText = bestW > 0 ? `${sets.length}× · ${bestW} kg × ${bestR}` : `${sets.length}× · ${bestR} tk`;
-    return { name: ex.name || 'Hareket', setsCount: sets.length, vol: exVol, statText };
+    const detailStat = bestW > 0
+      ? `${sets.length} set  ·  En iyi ${bestW} kg × ${bestR}`
+      : `${sets.length} set  ·  ${bestR} tekrar`;
+    const shortStat = bestW > 0 ? `${sets.length}× · ${bestW} kg × ${bestR}` : `${sets.length}× · ${bestR} tk`;
+    return { name: ex.name || 'Hareket', setsCount: sets.length, vol: exVol, detailStat, shortStat };
   });
   const maxExVol = Math.max(1, ...exRows.map((r) => r.vol));
 
-  const bodyTop = listY + 64;
-  const bodyH = listH - 80;
+  const bodyTop = listY + 74;
+  const bodyH = listH - 86;
   const N = exRows.length;
 
   if (N === 0) {
     ctx.fillStyle = pal.sub;
-    ctx.font = '600 24px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText('Kayıtlı hareket yok', PAD + 32, bodyTop + 50);
-  } else if (N <= 10) {
-    // Full-width single-column ledger with volume bars — fits up to 10 exercises cleanly!
-    const rowH = Math.min(106, Math.floor(bodyH / N));
-    const compact = rowH < 72;
-    const nameSize = compact ? 21 : 25;
-    const statSize = compact ? 20 : 23;
+    ctx.font = `700 30px ${SANS}`;
+    ctx.fillText('Kayıtlı hareket yok', PAD + 30, bodyTop + 60);
+  } else if (N <= 8) {
+    // Generous 2-line editorial rows — huge crisp typography, full exercise names!
+    const rowH = Math.min(144, Math.floor(bodyH / N));
+    const tight = rowH < 104;
+    const nameSize = tight ? 29 : 34;
+    const statSize = tight ? 25 : 29;
+    const volSize = tight ? 22 : 24;
+    const idxSize = tight ? 22 : 25;
 
     exRows.forEach((row, idx) => {
       const ry = bodyTop + idx * rowH;
-      const textY = ry + (compact ? Math.round(rowH * 0.56) : Math.round(rowH * 0.44));
 
-      if (idx > 0) {
+      // Subtle alternating row band for effortless horizontal scanning
+      if (idx % 2 === 1) {
+        ctx.fillStyle = pal.rowAlt;
+        roundRect(ctx, PAD + 14, ry + 2, CW - 28, rowH - 4, pal.sharp ? 0 : 14);
+        ctx.fill();
+      } else if (idx > 0) {
         ctx.strokeStyle = pal.divider;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(PAD + 32, ry);
-        ctx.lineTo(W - PAD - 32, ry);
+        ctx.moveTo(PAD + 28, ry);
+        ctx.lineTo(W - PAD - 28, ry);
         ctx.stroke();
       }
 
-      // Row number index (01, 02...)
+      const line1Y = ry + (tight ? Math.round(rowH * 0.40) : Math.round(rowH * 0.37));
+      const line2Y = ry + (tight ? Math.round(rowH * 0.78) : Math.round(rowH * 0.74));
+
+      // Row number badge (01, 02...)
       const numStr = String(idx + 1).padStart(2, '0');
       ctx.fillStyle = pal.sub;
-      ctx.font = `700 ${compact ? 17 : 19}px "JetBrains Mono", ui-monospace, monospace`;
-      ctx.fillText(numStr, PAD + 32, textY);
+      ctx.font = `700 ${idxSize}px ${MONO}`;
+      ctx.fillText(numStr, PAD + 30, line1Y);
 
-      // Right stat text
-      ctx.fillStyle = pal.accent;
-      ctx.font = `700 ${statSize}px "JetBrains Mono", ui-monospace, monospace`;
-      const statW = ctx.measureText(row.statText).width;
-      ctx.fillText(row.statText, W - PAD - 32 - statW, textY);
+      // Right-aligned exercise tonnage on Line 1
+      let volW = 0;
+      if (row.vol > 0) {
+        const volStr = `${Math.round(row.vol).toLocaleString('tr-TR')} kg`;
+        ctx.fillStyle = pal.sub;
+        ctx.font = `700 ${volSize}px ${MONO}`;
+        volW = ctx.measureText(volStr).width;
+        ctx.fillText(volStr, W - PAD - 30 - volW, line1Y);
+      }
 
-      // Exercise name
-      const nameX = PAD + 74;
-      const maxNameW = W - PAD - 32 - statW - nameX - 20;
+      // Full Exercise Name on Line 1
+      const nameX = PAD + 82;
+      const maxNameW = W - PAD - 30 - (volW ? volW + 22 : 0) - nameX;
       ctx.fillStyle = pal.text;
-      ctx.font = `700 ${nameSize}px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif`;
-      ctx.fillText(trimText(ctx, row.name, maxNameW), nameX, textY);
+      ctx.font = `800 ${nameSize}px ${SANS}`;
+      ctx.fillText(trimText(ctx, row.name, maxNameW), nameX, line1Y);
 
-      // Subtle proportional volume bar & kg total below name (when spacious)
-      if (!compact) {
-        const barY = textY + 18;
-        const barW = CW - 106;
-        const fillW = Math.max(14, Math.round(barW * (row.vol / maxExVol)));
+      // Line 2 Left: Big High-Contrast Set & Weight Stat
+      ctx.fillStyle = pal.accent;
+      ctx.font = `800 ${statSize}px ${MONO}`;
+      const statStr = trimText(ctx, row.detailStat, CW - 260);
+      ctx.fillText(statStr, nameX, line2Y);
+      const statW = ctx.measureText(statStr).width;
+
+      // Line 2 Right: Clean Proportional Volume Bar (only if plenty of horizontal space)
+      const barStartX = nameX + statW + 26;
+      const barMaxW = W - PAD - 30 - barStartX;
+      if (barMaxW >= 90 && row.vol > 0) {
+        const barH = 10;
+        const barY = line2Y - 14;
+        const fillW = Math.max(18, Math.round(barMaxW * (row.vol / maxExVol)));
         ctx.fillStyle = pal.barBg;
-        roundRect(ctx, nameX, barY, barW - 110, 6, pal.sharp ? 0 : 999);
+        roundRect(ctx, barStartX, barY, barMaxW, barH, pal.sharp ? 0 : 999);
         ctx.fill();
         ctx.fillStyle = pal.accent;
-        roundRect(ctx, nameX, barY, Math.min(fillW, barW - 110), 6, pal.sharp ? 0 : 999);
+        roundRect(ctx, barStartX, barY, fillW, barH, pal.sharp ? 0 : 999);
         ctx.fill();
-
-        if (row.vol > 0) {
-          const volStr = `${Math.round(row.vol).toLocaleString('tr-TR')} kg`;
-          ctx.fillStyle = pal.sub;
-          ctx.font = '600 16px "JetBrains Mono", ui-monospace, monospace';
-          const vw = ctx.measureText(volStr).width;
-          ctx.fillText(volStr, W - PAD - 32 - vw, barY + 7);
-        }
       }
     });
+  } else if (N <= 11) {
+    // Clean single-column crisp rows for 9-11 exercises
+    const rowH = Math.floor(bodyH / N);
+    const nameSize = 27;
+    const statSize = 24;
+
+    exRows.forEach((row, idx) => {
+      const ry = bodyTop + idx * rowH;
+      const ty = ry + Math.round(rowH * 0.62);
+
+      if (idx % 2 === 1) {
+        ctx.fillStyle = pal.rowAlt;
+        roundRect(ctx, PAD + 14, ry + 1, CW - 28, rowH - 2, pal.sharp ? 0 : 10);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = pal.sub;
+      ctx.font = `700 20px ${MONO}`;
+      ctx.fillText(String(idx + 1).padStart(2, '0'), PAD + 28, ty);
+
+      ctx.fillStyle = pal.accent;
+      ctx.font = `800 ${statSize}px ${MONO}`;
+      const sw = ctx.measureText(row.shortStat).width;
+      ctx.fillText(row.shortStat, W - PAD - 28 - sw, ty);
+
+      const nameX = PAD + 74;
+      ctx.fillStyle = pal.text;
+      ctx.font = `800 ${nameSize}px ${SANS}`;
+      ctx.fillText(trimText(ctx, row.name, W - PAD - 28 - sw - nameX - 18), nameX, ty);
+    });
   } else {
-    // 11+ exercises: clean 2-column grid so EVERY single exercise appears!
+    // 12+ exercises: crisp 2-column grid
     const rowsPerCol = Math.ceil(N / 2);
-    const colGap = 28;
-    const colW = Math.floor((CW - 64 - colGap) / 2);
-    const rowH = Math.min(72, Math.floor(bodyH / rowsPerCol));
+    const colGap = 24;
+    const colW = Math.floor((CW - 56 - colGap) / 2);
+    const rowH = Math.min(82, Math.floor(bodyH / rowsPerCol));
 
     exRows.forEach((row, idx) => {
       const col = idx < rowsPerCol ? 0 : 1;
       const rIdx = col === 0 ? idx : idx - rowsPerCol;
-      const rx = PAD + 32 + col * (colW + colGap);
+      const rx = PAD + 28 + col * (colW + colGap);
       const ry = bodyTop + rIdx * rowH;
-      const ty = ry + Math.round(rowH * 0.56);
+      const ty = ry + Math.round(rowH * 0.60);
 
       if (rIdx > 0) {
         ctx.strokeStyle = pal.divider;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(rx, ry);
         ctx.lineTo(rx + colW, ry);
@@ -541,69 +542,66 @@ export async function generateSessionCardBlob(workout, opts = {}) {
       }
 
       ctx.fillStyle = pal.accent;
-      ctx.font = '700 16px "JetBrains Mono", ui-monospace, monospace';
-      const sw = ctx.measureText(row.statText).width;
-      ctx.fillText(row.statText, rx + colW - sw, ty);
+      ctx.font = `800 19px ${MONO}`;
+      const sw = ctx.measureText(row.shortStat).width;
+      ctx.fillText(row.shortStat, rx + colW - sw, ty);
 
       ctx.fillStyle = pal.text;
-      ctx.font = '700 18px "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.font = `700 21px ${SANS}`;
       ctx.fillText(trimText(ctx, `${idx + 1}. ${row.name}`, colW - sw - 12), rx, ty);
     });
   }
 
-  // 9. Dedicated Cardio Telemetry Strip (when logged)
+  // 7. Dedicated High-Contrast Cardio Strip
   if (hasCardio) {
     const cardioY = listY + listH + cardioGap;
     ctx.fillStyle = pal.cardAlt;
     roundRect(ctx, PAD, cardioY, CW, cardioH, R);
     ctx.fill();
     ctx.strokeStyle = pal.accent;
-    ctx.lineWidth = pal.sharp ? 2.5 : 1.8;
+    ctx.lineWidth = pal.sharp ? 3 : 2.2;
     ctx.stroke();
 
-    // Thick accent left stripe
     ctx.fillStyle = pal.accent;
-    roundRect(ctx, PAD, cardioY, 8, cardioH, pal.sharp ? 0 : 4);
+    roundRect(ctx, PAD, cardioY, 10, cardioH, pal.sharp ? 0 : 5);
     ctx.fill();
 
-    // Cardio Icon Circle
-    const iconCx = PAD + 58;
+    const iconCx = PAD + 62;
     const iconCy = cardioY + cardioH / 2;
     ctx.fillStyle = pal.accentSoft;
-    roundRect(ctx, iconCx - 30, iconCy - 30, 60, 60, pal.sharp ? 0 : 16);
+    roundRect(ctx, iconCx - 34, iconCy - 34, 68, 68, pal.sharp ? 0 : 18);
     ctx.fill();
     drawCardioIcon(ctx, iconCx, iconCy, pal.accent);
 
-    // Cardio Title + Formatted Values
     const cType = String(workout.cardio?.type || 'Eğimli Yürüyüş').toUpperCase();
     ctx.fillStyle = pal.sub;
-    ctx.font = '700 17px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText(`KARDİYO · ${cType}`, PAD + 112, cardioY + 46);
+    ctx.font = `700 21px ${MONO}`;
+    ctx.fillText(`KARDİYO · ${cType}`, PAD + 118, cardioY + 50);
 
     ctx.fillStyle = pal.text;
-    ctx.font = '800 32px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText(trimText(ctx, cardioText, CW - 140), PAD + 112, cardioY + 96);
+    ctx.font = `800 36px ${MONO}`;
+    ctx.fillText(trimText(ctx, cardioText, CW - 144), PAD + 118, cardioY + 108);
   }
 
-  // 10. Editorial Footer
+  // 8. Clean High-Contrast Footer
   ctx.strokeStyle = pal.divider;
-  ctx.lineWidth = pal.sharp ? 2 : 1.5;
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(PAD, footerTop);
   ctx.lineTo(W - PAD, footerTop);
   ctx.stroke();
 
   ctx.fillStyle = pal.accent;
-  roundRect(ctx, PAD, footerTop + 22, 6, 22, pal.sharp ? 0 : 3);
+  roundRect(ctx, PAD, footerTop + 20, 8, 26, pal.sharp ? 0 : 4);
   ctx.fill();
 
   ctx.fillStyle = pal.sub;
-  ctx.font = '700 19px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText(`KADANS · ${(opts.themeName || 'Klasik').toUpperCase()}`, PAD + 18, footerTop + 40);
+  ctx.font = `700 22px ${MONO}`;
+  ctx.fillText(`KADANS · ${(opts.themeName || 'Klasik').toUpperCase()}`, PAD + 22, footerTop + 42);
 
   const rightSig = '9:16 SEANS KARTI';
   const rSigW = ctx.measureText(rightSig).width;
-  ctx.fillText(rightSig, W - PAD - rSigW, footerTop + 40);
+  ctx.fillText(rightSig, W - PAD - rSigW, footerTop + 42);
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('PNG oluşturulamadı');

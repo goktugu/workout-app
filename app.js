@@ -1,8 +1,8 @@
-// KADANS PWA v31 — Volt Hex-Dumbbell Brand Icon + Native Web Push
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=31';
-import { EXERCISE_META } from './exercise-meta.js?v=31';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=31';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=31';
+// KADANS PWA v32 — Ambient Audio, Manual Card Close, Per-Set Delete/Swipe & High-Readability Session Card
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=32';
+import { EXERCISE_META } from './exercise-meta.js?v=32';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=32';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=32';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -258,11 +258,22 @@ function fmtDuration(sec) {
   return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-function showToast(msg, ms = 2400) {
+function showToast(msg, ms = 2400, action = null) {
   const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.classList.remove('hidden');
   clearTimeout(el._t);
+  if (action && typeof action.onClick === 'function') {
+    el.innerHTML = `<span class="toast-msg">${esc(msg)}</span><button class="toast-action" type="button">${esc(action.label || 'Geri Al')}</button>`;
+    el.classList.add('has-action');
+    el.querySelector('.toast-action')?.addEventListener('click', () => {
+      clearTimeout(el._t);
+      el.classList.add('hidden');
+      action.onClick();
+    });
+  } else {
+    el.textContent = msg;
+    el.classList.remove('has-action');
+  }
+  el.classList.remove('hidden');
   el._t = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
@@ -1206,62 +1217,18 @@ function formatCardioSummary(c) {
   return parts.join(' · ');
 }
 
-let cachedChimeWavUri = null;
-function buildChimeWavDataUri() {
-  if (cachedChimeWavUri) return cachedChimeWavUri;
-  const sr = 22050;
-  const totalDur = 0.85;
-  const numSamples = Math.floor(sr * totalDur);
-  const buf = new ArrayBuffer(44 + numSamples * 2);
-  const view = new DataView(buf);
-  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
-  writeStr(0, 'RIFF');
-  view.setUint32(4, 36 + numSamples * 2, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sr, true);
-  view.setUint32(28, sr * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, 'data');
-  view.setUint32(40, numSamples * 2, true);
-
-  // 3-tone crisp rising gym bell (A5 -> C#6 -> E6)
-  const notes = [
-    { f: 880.0, start: 0.0, dur: 0.24 },
-    { f: 1108.73, start: 0.16, dur: 0.26 },
-    { f: 1318.51, start: 0.32, dur: 0.48 },
-  ];
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sr;
-    let sample = 0;
-    for (const n of notes) {
-      if (t >= n.start && t <= n.start + n.dur) {
-        const lt = t - n.start;
-        const attack = Math.min(1, lt / 0.01);
-        const decay = Math.exp(-lt * 6.5);
-        const env = attack * decay;
-        sample += env * (0.72 * Math.sin(2 * Math.PI * n.f * lt) + 0.22 * Math.sin(2 * Math.PI * n.f * 2 * lt));
-      }
+function configureAmbientAudioSession() {
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'ambient') {
+      navigator.audioSession.type = 'ambient';
     }
-    const clamped = Math.max(-1, Math.min(1, sample * 0.82));
-    view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
-  }
-  const bytes = new Uint8Array(buf);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  cachedChimeWavUri = `data:audio/wav;base64,${btoa(bin)}`;
-  return cachedChimeWavUri;
+  } catch {}
 }
 
 function getAudioCtx() {
   if (!state.config.sound) return null;
   try {
+    configureAmbientAudioSession();
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     if (!state.audioCtx) state.audioCtx = new AudioCtx();
@@ -1273,29 +1240,8 @@ function getAudioCtx() {
 }
 
 function unlockAudio() {
+  configureAmbientAudioSession();
   getAudioCtx();
-  if (!state.config.sound) return;
-  try {
-    const audio = document.getElementById('kadansChimeAudio');
-    if (audio && !state.chimeUnlocked) {
-      if (!audio.src) audio.src = buildChimeWavDataUri();
-      audio.muted = true;
-      audio.volume = 0;
-      const p = audio.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          audio.pause();
-          audio.currentTime = 0;
-          audio.muted = false;
-          audio.volume = 1;
-          state.chimeUnlocked = true;
-        }).catch(() => {
-          audio.muted = false;
-          audio.volume = 1;
-        });
-      }
-    }
-  } catch {}
 }
 
 function playTone(freqStart, freqEnd, duration, gainPeak = 0.08, delay = 0, type = 'sine') {
@@ -1342,23 +1288,13 @@ function playFinishFanfare() {
 
 function playChime() {
   if (state.config.sound) {
-    let htmlPlayed = false;
-    try {
-      const audio = document.getElementById('kadansChimeAudio');
-      if (audio) {
-        if (!audio.src) audio.src = buildChimeWavDataUri();
-        audio.muted = false;
-        audio.volume = 1;
-        audio.currentTime = 0;
-        const p = audio.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-        htmlPlayed = true;
-      }
-    } catch {}
-    // Backup / reinforcement via WebAudio (louder & clear)
-    playTone(880, 880, 0.22, htmlPlayed ? 0.14 : 0.28, 0, 'sine');
-    playTone(1108.73, 1108.73, 0.24, htmlPlayed ? 0.15 : 0.28, 0.16, 'sine');
-    playTone(1318.51, 1318.51, 0.36, htmlPlayed ? 0.18 : 0.32, 0.32, 'sine');
+    // Pure ambient Web Audio gym bell (mixes over YouTube/Spotify without pausing background media)
+    playTone(880, 880, 0.22, 0.22, 0, 'sine');
+    playTone(1760, 1760, 0.16, 0.06, 0, 'sine');
+    playTone(1108.73, 1108.73, 0.24, 0.24, 0.16, 'sine');
+    playTone(2217.46, 2217.46, 0.18, 0.06, 0.16, 'sine');
+    playTone(1318.51, 1318.51, 0.38, 0.28, 0.32, 'sine');
+    playTone(2637.02, 2637.02, 0.28, 0.07, 0.32, 'sine');
   }
   triggerHaptic('done');
 }
@@ -3178,14 +3114,18 @@ function renderWorkoutTab() {
         const prevTxt = s.warmup ? 'Isınma' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
         const isNext = setIdx === firstUndoneIdx;
         return `
-          <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
-            <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}">${s.warmup ? 'W' : workNum}</button>
-            <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}">
-              ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
-            </button>
-            <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
-            <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
-            <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">${SVG_CHECK}</button>
+          <div class="set-swipe-wrap" data-swipe-set="${exIdx}:${setIdx}">
+            <button class="set-swipe-del" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti sil">Sil</button>
+            <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
+              <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}">${s.warmup ? 'W' : workNum}</button>
+              <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}">
+                ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
+              </button>
+              <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
+              <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
+              <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">${SVG_CHECK}</button>
+              <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti kaldır" title="Seti kaldır">${SVG_X}</button>
+            </div>
           </div>
         `;
       }).join('');
@@ -3235,13 +3175,14 @@ function renderWorkoutTab() {
             <span>KG</span>
             <span>Tekrar</span>
             <span></span>
+            <span></span>
           </div>
           ${rows}
 
           <div class="ex-add-row">
             <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ Set Ekle</button>
             <button class="btn btn-tinted btn-sm" type="button" data-add-warmup="${exIdx}" title="Çalışma ağırlığının %50 ve %75'inden ısınma seti ekle">+ Isınma</button>
-            <button class="btn btn-tinted btn-sm" type="button" data-del-set="${exIdx}" aria-label="Son seti sil">−</button>
+            ${allDone ? `<button class="btn btn-sm btn-close-ex" type="button" data-toggle-collapse="${exIdx}">✓ Kapat</button>` : ''}
           </div>
         </div>
       `;
@@ -3438,9 +3379,14 @@ function renderWorkoutTab() {
       const ex = state.active.exercises[ei];
       if (!ex) return;
       ex.collapsed = !ex.collapsed;
+      let shouldScrollTop = false;
+      if (ex.collapsed && ex.sets.length > 0 && ex.sets.every((x) => x.done)) {
+        if (demoteCompletedExercise(ei)) shouldScrollTop = true;
+      }
       triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
+      if (shouldScrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
 
@@ -3550,13 +3496,8 @@ function renderWorkoutTab() {
         } else {
           startRestTimer(undefined, ex.name || '');
         }
-        // Tüm setler bittiyse hareketi otomatik katla ve bitmemişlerin altına al; devam ediyorsa en üste sabitle
-        if (ex.sets.length > 0 && ex.sets.every((x) => x.done)) {
-          ex.collapsed = true;
-          if (demoteCompletedExercise(ei)) shouldScrollTop = true;
-        } else {
-          if (promoteExerciseToTop(ei)) shouldScrollTop = true;
-        }
+        // Kartı asla otomatik kapatma/geçme — kullanıcı isterse ek set ekleyip kendisi kapatsın
+        if (promoteExerciseToTop(ei)) shouldScrollTop = true;
       } else {
         s.pr = '';
         ex.collapsed = false;
@@ -3584,16 +3525,118 @@ function renderWorkoutTab() {
     });
   });
 
-  el.querySelectorAll('[data-del-set]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const ei = Number(btn.dataset.delSet);
-      if (state.active.exercises[ei].sets.length > 1) {
-        state.active.exercises[ei].sets.pop();
+  const deleteSetAt = (ei, si) => {
+    const ex = state.active?.exercises?.[ei];
+    if (!ex || !ex.sets[si]) return;
+    if (ex.sets.length <= 1) {
+      triggerHaptic('light');
+      showToast('En az 1 set kalmalı (hareketi üstteki × ile kaldır)');
+      return;
+    }
+    const [removed] = ex.sets.splice(si, 1);
+    const exName = ex.name;
+    triggerHaptic('light');
+    persistActive();
+    renderWorkoutTab();
+    showToast('Set kaldırıldı', 4200, {
+      label: 'Geri Al',
+      onClick: () => {
+        const targetEx = state.active?.exercises?.find((e) => e.name === exName);
+        if (!targetEx) return;
+        const insertAt = Math.min(si, targetEx.sets.length);
+        targetEx.sets.splice(insertAt, 0, removed);
+        targetEx.collapsed = false;
         triggerHaptic('light');
         persistActive();
         renderWorkoutTab();
-      }
+      },
     });
+  };
+
+  el.querySelectorAll('[data-del-set-row]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const [ei, si] = btn.dataset.delSetRow.split(':').map(Number);
+      deleteSetAt(ei, si);
+    });
+  });
+
+  let openSwipedWrap = null;
+  const closeOpenSwipe = () => {
+    if (openSwipedWrap) {
+      const r = openSwipedWrap.querySelector('.set-row');
+      if (r) r.style.transform = '';
+      openSwipedWrap.classList.remove('is-open', 'is-swiping');
+      openSwipedWrap = null;
+    }
+  };
+
+  el.querySelectorAll('[data-swipe-set]').forEach((wrap) => {
+    const row = wrap.querySelector('.set-row');
+    if (!row) return;
+    const [ei, si] = wrap.dataset.swipeSet.split(':').map(Number);
+    let startX = 0;
+    let startY = 0;
+    let curX = 0;
+    let baseOffset = 0;
+    let swiping = false;
+    let lockedVertical = false;
+
+    row.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      if (e.target.closest('input')) return;
+      if (openSwipedWrap && openSwipedWrap !== wrap) closeOpenSwipe();
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      baseOffset = openSwipedWrap === wrap ? -78 : 0;
+      curX = baseOffset;
+      swiping = false;
+      lockedVertical = false;
+    }, { passive: true });
+
+    row.addEventListener('touchmove', (e) => {
+      if (lockedVertical || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!swiping) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+          lockedVertical = true;
+          return;
+        }
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+          swiping = true;
+          row.classList.add('swiping');
+          wrap.classList.add('is-swiping');
+        } else {
+          return;
+        }
+      }
+      curX = Math.max(-160, Math.min(0, baseOffset + dx));
+      row.style.transform = `translate3d(${curX}px, 0, 0)`;
+    }, { passive: true });
+
+    const endSwipe = () => {
+      if (!swiping) return;
+      row.classList.remove('swiping');
+      wrap.classList.remove('is-swiping');
+      if (curX <= -132) {
+        openSwipedWrap = null;
+        wrap.classList.remove('is-open');
+        deleteSetAt(ei, si);
+      } else if (curX <= -40) {
+        row.style.transform = 'translate3d(-78px, 0, 0)';
+        wrap.classList.add('is-open');
+        openSwipedWrap = wrap;
+      } else {
+        row.style.transform = '';
+        wrap.classList.remove('is-open');
+        if (openSwipedWrap === wrap) openSwipedWrap = null;
+      }
+      swiping = false;
+    };
+
+    row.addEventListener('touchend', endSwipe, { passive: true });
+    row.addEventListener('touchcancel', endSwipe, { passive: true });
   });
 
   el.querySelectorAll('[data-remove-ex]').forEach((btn) => {
@@ -5138,7 +5181,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v31</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v32</div>
   `;
 
   el.querySelector('#btnEnableWebPush')?.addEventListener('click', () => {
@@ -5841,6 +5884,7 @@ function renderAll() {
 }
 
 async function init() {
+  configureAmbientAudioSession();
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       triggerHaptic('light');
