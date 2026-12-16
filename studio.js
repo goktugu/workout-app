@@ -14,45 +14,28 @@ const MAJOR_MUSCLE_GROUPS = [
 
 // ---------------- Shared Dual-UI Switcher (Works in BOTH Classic & Atelier) ----------------
 
-export function renderUiModeSwitcherHTML(currentUi = 'hadsiz') {
-  const mode = currentUi === 'classic' ? 'classic' : (currentUi === 'atelier' ? 'atelier' : 'hadsiz');
+export function renderUiModeSwitcherHTML(currentUi = 'atelier') {
+  const isAtelier = currentUi !== 'classic';
   return `
     <div class="ui-switch-section">
       <div class="ui-switch-head">
         <span class="ui-switch-title">Arayüz Tasarımı</span>
-        <span class="ui-switch-badge">3 Tasarım · Anında</span>
+        <span class="ui-switch-badge">Anında Geçiş</span>
       </div>
-      <div class="ui-switch-grid cols-3">
-        <button class="ui-mode-card ${mode === 'hadsiz' ? 'active' : ''}" type="button" data-pick-ui="hadsiz">
-          <div class="ui-mode-preview" aria-hidden="true" style="border-radius:0;">
-            <div class="ui-prev-hadsiz-strip"></div>
-            <div class="ui-prev-hadsiz-hero">
-              <span class="ui-prev-hadsiz-num">01</span>
-              <span class="ui-prev-pill accent" style="width:44%; height:10px; border-radius:0;"></span>
-            </div>
-            <div class="ui-prev-hadsiz-bar"></div>
-          </div>
-          <div class="ui-mode-meta">
-            <div class="ui-mode-name-row">
-              <span class="ui-mode-name">Hadsiz</span>
-              ${mode === 'hadsiz' ? '<span class="ui-mode-check">✓</span>' : ''}
-            </div>
-            <span class="ui-mode-sub">Poster · Pit-Wall</span>
-          </div>
-        </button>
-
-        <button class="ui-mode-card ${mode === 'atelier' ? 'active' : ''}" type="button" data-pick-ui="atelier">
+      <div class="ui-switch-grid">
+        <button class="ui-mode-card ${isAtelier ? 'active' : ''}" type="button" data-pick-ui="atelier">
           <div class="ui-mode-preview" aria-hidden="true">
             <div class="ui-prev-row">
-              <span class="ui-prev-pill accent" style="width:42%;"></span>
-              <span class="ui-prev-pill" style="width:24%; margin-left:auto;"></span>
+              <span class="ui-prev-pill accent" style="width:36%;"></span>
+              <span class="ui-prev-pill" style="width:22%; margin-left:auto;"></span>
             </div>
-            <div class="ui-prev-card" style="height:18px;">
+            <div class="ui-prev-card">
               <span class="ui-prev-pill" style="width:52%;"></span>
-              <span class="ui-prev-pill accent" style="width:24%; height:8px;"></span>
+              <span class="ui-prev-pill accent" style="width:24%; height:10px;"></span>
             </div>
             <div class="ui-prev-dock">
               <span class="ui-prev-dock-dot accent"></span>
+              <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
             </div>
@@ -60,22 +43,23 @@ export function renderUiModeSwitcherHTML(currentUi = 'hadsiz') {
           <div class="ui-mode-meta">
             <div class="ui-mode-name-row">
               <span class="ui-mode-name">Atelier</span>
-              ${mode === 'atelier' ? '<span class="ui-mode-check">✓</span>' : ''}
+              ${isAtelier ? '<span class="ui-mode-check">✓</span>' : ''}
             </div>
-            <span class="ui-mode-sub">Odak · Kapsül</span>
+            <span class="ui-mode-sub">Yeni · Odak kokpiti, kapsül dock & yeni kartlar</span>
           </div>
         </button>
 
-        <button class="ui-mode-card ${mode === 'classic' ? 'active' : ''}" type="button" data-pick-ui="classic">
+        <button class="ui-mode-card ${!isAtelier ? 'active' : ''}" type="button" data-pick-ui="classic">
           <div class="ui-mode-preview" aria-hidden="true">
             <div class="ui-prev-row">
-              <span class="ui-prev-pill" style="width:52%;"></span>
+              <span class="ui-prev-pill" style="width:48%;"></span>
             </div>
-            <div class="ui-prev-card" style="height:20px;">
-              <span class="ui-prev-pill" style="width:68%;"></span>
+            <div class="ui-prev-card" style="height:26px;">
+              <span class="ui-prev-pill" style="width:65%;"></span>
             </div>
             <div class="ui-prev-classic-bar">
               <span class="ui-prev-dock-dot accent"></span>
+              <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
             </div>
@@ -83,9 +67,9 @@ export function renderUiModeSwitcherHTML(currentUi = 'hadsiz') {
           <div class="ui-mode-meta">
             <div class="ui-mode-name-row">
               <span class="ui-mode-name">Klasik</span>
-              ${mode === 'classic' ? '<span class="ui-mode-check">✓</span>' : ''}
+              ${!isAtelier ? '<span class="ui-mode-check">✓</span>' : ''}
             </div>
-            <span class="ui-mode-sub">v1 · Kompakt</span>
+            <span class="ui-mode-sub">v1 · Alıştığın kompakt KADANS tasarımı</span>
           </div>
         </button>
       </div>

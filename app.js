@@ -1,8 +1,8 @@
-// KADANS PWA v35 — Triple UI (Hadsiz + Atelier + Classic) with Instant Theme-Like Switching
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=35';
-import { EXERCISE_META } from './exercise-meta.js?v=35';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=35';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=35';
+// KADANS PWA v36 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=36';
+import { EXERCISE_META } from './exercise-meta.js?v=36';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=36';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=36';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,13 +10,7 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=35';
-import {
-  renderHadsizHeader,
-  renderHadsizWorkoutTab,
-  renderHadsizHistoryTab,
-  renderHadsizBodyTab,
-} from './hadsiz.js?v=35';
+} from './studio.js?v=36';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -104,13 +98,13 @@ const DEFAULT_CONFIG = {
   notify: false,
   ntfyTopic: '',
   theme: 'classic',
-  ui: 'hadsiz',
+  ui: 'atelier',
   motion: true,
   showTips: true,
 };
 
-const UI_MODES = ['hadsiz', 'atelier', 'classic'];
-const UI_LABELS = { hadsiz: 'Hadsiz', atelier: 'Atelier', classic: 'Klasik' };
+const UI_MODES = ['atelier', 'classic'];
+const UI_LABELS = { atelier: 'Atelier', classic: 'Klasik' };
 
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const TR_MONTHS_FULL = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -184,11 +178,7 @@ function getActiveThemeMeta() {
 }
 
 function getActiveUiMode() {
-  return UI_MODES.includes(state.config.ui) ? state.config.ui : 'hadsiz';
-}
-
-function isHadsizUI() {
-  return getActiveUiMode() === 'hadsiz';
+  return state.config.ui === 'classic' ? 'classic' : 'atelier';
 }
 
 function isAtelierUI() {
@@ -196,8 +186,7 @@ function isAtelierUI() {
 }
 
 function isFocusCockpitUI() {
-  const m = getActiveUiMode();
-  return m === 'atelier' || m === 'hadsiz';
+  return getActiveUiMode() === 'atelier';
 }
 
 function applyAppearance() {
@@ -212,7 +201,7 @@ function applyAppearance() {
 }
 
 function setUiMode(nextUi) {
-  const clean = UI_MODES.includes(nextUi) ? nextUi : 'hadsiz';
+  const clean = nextUi === 'classic' ? 'classic' : 'atelier';
   if (state.config.ui === clean) return;
   state.config.ui = clean;
   saveJSON(STORAGE_KEYS.CONFIG, state.config);
@@ -1972,10 +1961,6 @@ function formatHeaderDate() {
 }
 
 function renderHeader() {
-  if (isHadsizUI()) {
-    renderHadsizHeader(getStudioCtx());
-    return;
-  }
   if (isAtelierUI()) {
     renderAtelierHeader(getStudioCtx());
     return;
@@ -3054,10 +3039,6 @@ function getTemplateLastDoneLabel(tpl) {
 }
 
 function renderWorkoutTab() {
-  if (isHadsizUI()) {
-    renderHadsizWorkoutTab(getStudioCtx());
-    return;
-  }
   if (isAtelierUI()) {
     renderAtelierWorkoutTab(getStudioCtx());
     return;
@@ -4669,10 +4650,6 @@ function renderActivityCalendar(workouts) {
 }
 
 function renderHistoryTab() {
-  if (isHadsizUI()) {
-    renderHadsizHistoryTab(getStudioCtx());
-    return;
-  }
   if (isAtelierUI()) {
     renderAtelierHistoryTab(getStudioCtx());
     return;
@@ -5043,10 +5020,6 @@ function openBodyModal(focusGoals = false) {
 }
 
 function renderBodyTab() {
-  if (isHadsizUI()) {
-    renderHadsizBodyTab(getStudioCtx());
-    return;
-  }
   if (isAtelierUI()) {
     renderAtelierBodyTab(getStudioCtx());
     return;
@@ -5151,7 +5124,7 @@ function renderThemesModalBody() {
   if (!body) return;
   const activeMeta = getActiveThemeMeta();
   const curTheme = activeMeta.id;
-  const uiLabel = UI_LABELS[getActiveUiMode()] || 'Hadsiz';
+  const uiLabel = UI_LABELS[getActiveUiMode()] || 'Atelier';
   if (sub) sub.textContent = `Arayüz: ${uiLabel} · Renk: ${activeMeta.name}`;
 
   body.innerHTML = `
@@ -5224,7 +5197,7 @@ function renderSettingsTab() {
       <button class="inset-row" id="btnSettingsThemes" type="button">
         <div>
           <div class="row-title">Temalar & Arayüz</div>
-          <div class="row-sub">${THEMES.length} renk teması · 3 arayüz tasarımı</div>
+          <div class="row-sub">${THEMES.length} renk teması · 2 arayüz tasarımı</div>
         </div>
         <span class="row-right">
           <span class="theme-row-pill">
@@ -5384,7 +5357,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v35 · ${UI_LABELS[getActiveUiMode()] || 'Hadsiz'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v36 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);

@@ -1,21 +1,19 @@
-const CACHE_NAME = 'workout-pwa-v35';
+const CACHE_NAME = 'workout-pwa-v36';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=35',
-  './studio.css?v=35',
-  './hadsiz.css?v=35',
-  './app.js?v=35',
-  './studio.js?v=35',
-  './hadsiz.js?v=35',
-  './muscles.js?v=35',
-  './exercise-meta.js?v=35',
-  './tips.js?v=35',
-  './share-card.js?v=35',
-  './manifest.json?v=35',
-  './icon-192.png?v=35',
-  './icon-512.png?v=35',
-  './apple-touch-icon.png?v=35'
+  './styles.css?v=36',
+  './studio.css?v=36',
+  './app.js?v=36',
+  './studio.js?v=36',
+  './muscles.js?v=36',
+  './exercise-meta.js?v=36',
+  './tips.js?v=36',
+  './share-card.js?v=36',
+  './manifest.json?v=36',
+  './icon-192.png?v=36',
+  './icon-512.png?v=36',
+  './apple-touch-icon.png?v=36'
 ];
 
 self.addEventListener('install', (event) => {
@@ -89,8 +87,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: './icon-192.png?v=35',
-      badge: './icon-192.png?v=35',
+      icon: './icon-192.png?v=36',
+      badge: './icon-192.png?v=36',
       tag: data.tag,
       renotify: true,
       vibrate: [140, 80, 140],
