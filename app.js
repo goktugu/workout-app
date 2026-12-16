@@ -1,8 +1,16 @@
-// KADANS PWA v33 — Chronological Execution Order + Editorial Cover 9:16 Session Poster
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=33';
-import { EXERCISE_META } from './exercise-meta.js?v=33';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=33';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=33';
+// KADANS PWA v34 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=34';
+import { EXERCISE_META } from './exercise-meta.js?v=34';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=34';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=34';
+import {
+  renderUiModeSwitcherHTML,
+  bindUiModeSwitcher,
+  renderAtelierHeader,
+  renderAtelierWorkoutTab,
+  renderAtelierHistoryTab,
+  renderAtelierBodyTab,
+} from './studio.js?v=34';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -90,6 +98,7 @@ const DEFAULT_CONFIG = {
   notify: false,
   ntfyTopic: '',
   theme: 'classic',
+  ui: 'atelier',
   motion: true,
   showTips: true,
 };
@@ -149,6 +158,8 @@ const state = {
   webPushBusy: false,
   activeCardioOpen: false,
   activeNoteOpen: false,
+  atelierActiveView: 'focus',
+  atelierFocusExName: null,
   lastPRShimmEx: -1,
   restInterval: null,
   sessionInterval: null,
@@ -163,13 +174,107 @@ function getActiveThemeMeta() {
   return THEMES.find((t) => t.id === state.config.theme) || THEMES[0];
 }
 
+function isAtelierUI() {
+  return state.config.ui !== 'classic';
+}
+
 function applyAppearance() {
   const themeMeta = getActiveThemeMeta();
   state.config.theme = themeMeta.id;
+  state.config.ui = state.config.ui === 'classic' ? 'classic' : 'atelier';
   document.body.dataset.theme = themeMeta.id;
+  document.body.dataset.ui = state.config.ui;
   document.body.dataset.motion = state.config.motion !== false ? 'on' : 'off';
   const metaColor = document.querySelector('meta[name="theme-color"]');
   if (metaColor) metaColor.setAttribute('content', themeMeta.themeColor);
+}
+
+function setUiMode(nextUi) {
+  const clean = nextUi === 'classic' ? 'classic' : 'atelier';
+  if (state.config.ui === clean) return;
+  state.config.ui = clean;
+  saveJSON(STORAGE_KEYS.CONFIG, state.config);
+  applyAppearance();
+  triggerHaptic('light');
+  playTapPop();
+  renderAll();
+  const themesModal = document.getElementById('themesModal');
+  if (themesModal && !themesModal.classList.contains('hidden')) {
+    renderThemesModalBody();
+  }
+  showToast(clean === 'atelier' ? 'Arayüz: Atelier (Yeni)' : 'Arayüz: Klasik (v1)');
+}
+
+function getStudioCtx() {
+  return {
+    state,
+    esc,
+    ICONS,
+    MUSCLE_COLORS,
+    SVG_CHECK,
+    SVG_CHEV,
+    SVG_X,
+    SVG_SYNC,
+    todayStr,
+    fmtShortDate,
+    fmtDuration,
+    formatHeaderDate,
+    formatCardioSummary,
+    est1RM,
+    calcVolume,
+    calcSets,
+    toNum,
+    hasGitHubConfig,
+    pushPendingToGitHub,
+    pullFromGitHub,
+    switchTab,
+    showToast,
+    triggerHaptic,
+    playTapPop,
+    toggleUiMode: setUiMode,
+    getCurrentWeekDays,
+    getMondayIso,
+    computeWeeklyStreak,
+    computeMuscleRecoveryHours,
+    computeMuscleZoneBreakdown,
+    getUnderworkedMuscles,
+    buildMonthlyBars,
+    buildWeightSparkline,
+    getActiveHomeTip,
+    isTipFav,
+    toggleTipFav,
+    pickRandomTip,
+    getTemplateAnatomy,
+    getTemplateLastDoneLabel,
+    getTemplateMuscleDots,
+    getSessionMuscleDots,
+    getExerciseInfo,
+    getLastPerformance,
+    getProgressiveOverloadCoach,
+    getExerciseSetupNote,
+    getLivePeakPR,
+    renderMiniMusclePreviewSVG,
+    renderMuscleRecoverySVG,
+    renderRecoveryInspector,
+    renderMuscleHeatmapSVG,
+    renderHeatmapInspector,
+    renderActivityCalendar,
+    bindMuscleMapClicks,
+    startWorkoutFromTemplate,
+    finishActiveWorkout,
+    persistActive,
+    saveTodayMeasurement,
+    openCalendarModal,
+    openTipsModal,
+    openRoutineModal,
+    openExerciseModal,
+    openExerciseProgressModal,
+    openSessionModal,
+    openBodyModal,
+    renderWorkoutTab,
+    renderHistoryTab,
+    bindActiveWorkoutEvents,
+  };
 }
 
 applyAppearance();
@@ -1837,6 +1942,10 @@ function formatHeaderDate() {
 }
 
 function renderHeader() {
+  if (isAtelierUI()) {
+    renderAtelierHeader(getStudioCtx());
+    return;
+  }
   const left = document.getElementById('headerLeft');
   const right = document.getElementById('headerRight');
 
@@ -1874,11 +1983,19 @@ function renderHeader() {
   }
 
   right.innerHTML = `
+    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Yeni Atelier tasarımına geç" aria-label="Yeni Atelier tasarımına geç">
+      <span class="ui-quick-dot" aria-hidden="true"></span>
+      <span>Klasik</span>
+    </button>
     <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
       <span id="syncDot" class="status-dot"></span>
       ${SVG_SYNC}
     </button>
   `;
+
+  document.getElementById('btnQuickUiSwitch')?.addEventListener('click', () => {
+    setUiMode('atelier');
+  });
 
   document.getElementById('syncBtn').addEventListener('click', () => {
     if (!hasGitHubConfig()) {
@@ -2779,6 +2896,7 @@ function addExerciseToActive(exerciseName) {
       { weight: baseW, reps: baseR, warmup: false, done: false },
     ],
   });
+  state.atelierFocusExName = exerciseName;
   persistActive();
   closeModal('exerciseModal');
   renderWorkoutTab();
@@ -2814,6 +2932,7 @@ function replaceExerciseInActive(exIdx, newExerciseName) {
     ...(oldEx.supersetId ? { supersetId: oldEx.supersetId } : {}),
     sets,
   };
+  if (state.atelierFocusExName === oldEx.name) state.atelierFocusExName = newExerciseName;
   if (state.editingNoteEx === oldEx.name) state.editingNoteEx = null;
   state.swapExIdx = null;
   persistActive();
@@ -2901,6 +3020,10 @@ function getTemplateLastDoneLabel(tpl) {
 }
 
 function renderWorkoutTab() {
+  if (isAtelierUI()) {
+    renderAtelierWorkoutTab(getStudioCtx());
+    return;
+  }
   const el = document.getElementById('tab-workout');
   if (!state.active) {
     const templates = state.catalog?.templates || [];
@@ -3226,6 +3349,10 @@ function renderWorkoutTab() {
     <button id="btnCancelActive" class="btn btn-danger-ghost btn-block" type="button">Antrenmanı İptal Et</button>
   `;
 
+  bindActiveWorkoutEvents(el);
+}
+
+function bindActiveWorkoutEvents(el) {
   el.querySelector('#activeNotes')?.addEventListener('input', (e) => {
     state.active.notes = e.target.value;
     persistActive();
@@ -3506,12 +3633,14 @@ function renderWorkoutTab() {
           startRestTimer(undefined, ex.name || '');
         }
         // Kartı asla otomatik kapatma/geçme — kullanıcı isterse ek set ekleyip kendisi kapatsın
-        if (promoteExerciseToTop(ei)) shouldScrollTop = true;
+        const inFocus = isAtelierUI() && state.atelierActiveView === 'focus';
+        if (!inFocus && promoteExerciseToTop(ei)) shouldScrollTop = true;
       } else {
         s.pr = '';
         if (!ex.sets.some((x) => x.done)) ex.firstDoneAt = null;
         ex.collapsed = false;
-        if (promoteExerciseToTop(ei)) shouldScrollTop = true;
+        const inFocus = isAtelierUI() && state.atelierActiveView === 'focus';
+        if (!inFocus && promoteExerciseToTop(ei)) shouldScrollTop = true;
         triggerHaptic('light');
       }
       persistActive();
@@ -4502,6 +4631,10 @@ function renderActivityCalendar(workouts) {
 }
 
 function renderHistoryTab() {
+  if (isAtelierUI()) {
+    renderAtelierHistoryTab(getStudioCtx());
+    return;
+  }
   const el = document.getElementById('tab-history');
   const all = state.workouts || [];
   const totalSets = all.reduce((sum, w) => sum + calcSets(w), 0);
@@ -4806,6 +4939,7 @@ async function saveTodayMeasurement(partial, profilePatch = null) {
   saveJSON(STORAGE_KEYS.PENDING, state.pending);
   refreshSyncIndicator();
   renderBodyTab();
+  if (!state.active) renderWorkoutTab();
 
   if (hasGitHubConfig()) {
     await pushPendingToGitHub(true);
@@ -4867,6 +5001,10 @@ function openBodyModal(focusGoals = false) {
 }
 
 function renderBodyTab() {
+  if (isAtelierUI()) {
+    renderAtelierBodyTab(getStudioCtx());
+    return;
+  }
   const el = document.getElementById('tab-body');
   const data = state.measurements || {
     profile: { targetWeightKg: null, proteinGoalG: 140, waterGoalL: 2.5, stepsGoal: 8000 },
@@ -4967,9 +5105,15 @@ function renderThemesModalBody() {
   if (!body) return;
   const activeMeta = getActiveThemeMeta();
   const curTheme = activeMeta.id;
-  if (sub) sub.textContent = `Aktif: ${activeMeta.name} · ${activeMeta.sub}`;
+  const uiLabel = isAtelierUI() ? 'Atelier' : 'Klasik';
+  if (sub) sub.textContent = `Arayüz: ${uiLabel} · Renk: ${activeMeta.name}`;
 
   body.innerHTML = `
+    ${renderUiModeSwitcherHTML(state.config.ui)}
+    <div class="ui-switch-head" style="margin-top:4px;">
+      <span class="ui-switch-title">Renk Temaları</span>
+      <span class="caption">${THEMES.length} tema</span>
+    </div>
     <div class="theme-grid" style="padding:2px 0 8px;">
       ${THEMES.map((t) => `
         <button class="theme-card ${curTheme === t.id ? 'active' : ''}" type="button" data-pick-theme="${t.id}">
@@ -4991,6 +5135,8 @@ function renderThemesModalBody() {
       `).join('')}
     </div>
   `;
+
+  bindUiModeSwitcher(body, setUiMode);
 
   body.querySelectorAll('[data-pick-theme]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -5026,12 +5172,13 @@ function renderSettingsTab() {
   const favTipsCount = (state.tipsFavs || []).length;
 
   el.innerHTML = `
+    ${renderUiModeSwitcherHTML(state.config.ui)}
     <div class="section-title">Görünüm</div>
     <div class="inset-list">
       <button class="inset-row" id="btnSettingsThemes" type="button">
         <div>
-          <div class="row-title">Temalar</div>
-          <div class="row-sub">${THEMES.length} tasarım teması</div>
+          <div class="row-title">Temalar & Arayüz</div>
+          <div class="row-sub">${THEMES.length} renk teması · 2 arayüz tasarımı</div>
         </div>
         <span class="row-right">
           <span class="theme-row-pill">
@@ -5191,8 +5338,10 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v33</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v34 · ${isAtelierUI() ? 'Atelier' : 'Klasik'}</div>
   `;
+
+  bindUiModeSwitcher(el, setUiMode);
 
   el.querySelector('#btnEnableWebPush')?.addEventListener('click', () => {
     triggerHaptic('light');
