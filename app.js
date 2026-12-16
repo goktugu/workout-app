@@ -1,8 +1,8 @@
-// KADANS PWA v36 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=36';
-import { EXERCISE_META } from './exercise-meta.js?v=36';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=36';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=36';
+// KADANS PWA v37 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=37';
+import { EXERCISE_META } from './exercise-meta.js?v=37';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=37';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=37';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,7 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=36';
+} from './studio.js?v=37';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -249,8 +249,8 @@ function getStudioCtx() {
     showToast,
     triggerHaptic,
     playTapPop,
-    toggleUiMode: setUiMode,
     cycleUiMode,
+    detectSetPR,
     getCurrentWeekDays,
     getMondayIso,
     computeWeeklyStreak,
@@ -518,9 +518,19 @@ async function pullFromGitHub(silent = false) {
     }
 
     const remoteWorkouts = woRes.content.workouts || [];
-    const byId = new Map(remoteWorkouts.map((w) => [w.id, w]));
-    for (const localW of state.workouts || []) {
-      if (!byId.has(localW.id)) byId.set(localW.id, localW);
+    let byId;
+    if (!state.pending.workouts) {
+      // Remote öncelikli birleştirme; yerelde olup remote'ta olmayanlar korunur.
+      byId = new Map(remoteWorkouts.map((w) => [w.id, w]));
+      for (const localW of state.workouts || []) {
+        if (!byId.has(localW.id)) byId.set(localW.id, localW);
+      }
+    } else {
+      // Bekleyen yerel değişiklik varsa yerel kayıtlar ezilmez; sadece eksik remote kayıtları eklenir.
+      byId = new Map((state.workouts || []).map((w) => [w.id, w]));
+      for (const remoteW of remoteWorkouts) {
+        if (!byId.has(remoteW.id)) byId.set(remoteW.id, remoteW);
+      }
     }
     state.workouts = Array.from(byId.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
     saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
@@ -2058,6 +2068,7 @@ function startWorkoutFromTemplate(templateId) {
     };
   });
 
+  state.atelierFocusExName = null;
   state.active = {
     startedAt: Date.now(),
     date: todayStr(),
@@ -2869,6 +2880,7 @@ async function finishActiveWorkout() {
   state.active = null;
   state.swapExIdx = null;
   state.editingNoteEx = null;
+  state.atelierFocusExName = null;
   localStorage.removeItem(STORAGE_KEYS.ACTIVE);
   clearInterval(state.sessionInterval);
   stopRestTimer();
@@ -2891,6 +2903,7 @@ function cancelActiveWorkout() {
   state.active = null;
   state.swapExIdx = null;
   state.editingNoteEx = null;
+  state.atelierFocusExName = null;
   localStorage.removeItem(STORAGE_KEYS.ACTIVE);
   clearInterval(state.sessionInterval);
   stopRestTimer();
@@ -5357,7 +5370,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v36 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v37 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);
@@ -5801,9 +5814,10 @@ function renderSettingsTab() {
         const keys = await caches.keys();
         await Promise.all(keys.map((k) => caches.delete(k)));
       }
+      // Push aboneliğini korumak için SW kaydı silinmez; sadece yeni sürüm kontrol edilir.
       if ('serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.unregister()));
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
       }
     } catch { /* ignore */ }
     window.location.replace(`${window.location.pathname}?u=${Date.now()}`);

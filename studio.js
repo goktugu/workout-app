@@ -254,7 +254,7 @@ function getRoutinePreviewPills(tpl, ctx) {
     const shortName = te.name.replace(/\s*\([^)]*\)/g, '');
     const last = getLastPerformance(te.name);
     const info = getExerciseInfo(te.name);
-    const w = last?.top?.weight ?? te.targetWeight ?? info.targetW1 ?? null;
+    const w = te.targetWeight ?? last?.sets?.find?.((s) => !s.warmup)?.weight ?? last?.top?.weight ?? info.targetW1 ?? null;
     return { name: shortName, weight: w };
   });
 }
@@ -799,6 +799,7 @@ function renderAtelierActiveCockpit(el, ctx) {
   const {
     state, esc, SVG_CHEV, fmtDuration, calcSets, calcVolume, formatCardioSummary,
     bindActiveWorkoutEvents, openExerciseModal, triggerHaptic, playTapPop, persistActive, renderWorkoutTab, toNum,
+    detectSetPR,
   } = ctx;
 
   const exercises = state.active.exercises || [];
@@ -962,6 +963,7 @@ function renderAtelierActiveCockpit(el, ctx) {
       const cur = toNum(s.weight);
       const next = Math.max(0, Math.round((cur + delta) * 10) / 10);
       s.weight = next;
+      s.pr = (s.done && !s.warmup) ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps)) : '';
       triggerHaptic('light');
       playTapPop();
       persistActive();
