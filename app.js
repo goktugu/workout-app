@@ -1,8 +1,8 @@
-// KADANS PWA v34 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=34';
-import { EXERCISE_META } from './exercise-meta.js?v=34';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=34';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=34';
+// KADANS PWA v35 — Triple UI (Hadsiz + Atelier + Classic) with Instant Theme-Like Switching
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=35';
+import { EXERCISE_META } from './exercise-meta.js?v=35';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=35';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=35';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,13 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=34';
+} from './studio.js?v=35';
+import {
+  renderHadsizHeader,
+  renderHadsizWorkoutTab,
+  renderHadsizHistoryTab,
+  renderHadsizBodyTab,
+} from './hadsiz.js?v=35';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -98,10 +104,13 @@ const DEFAULT_CONFIG = {
   notify: false,
   ntfyTopic: '',
   theme: 'classic',
-  ui: 'atelier',
+  ui: 'hadsiz',
   motion: true,
   showTips: true,
 };
+
+const UI_MODES = ['hadsiz', 'atelier', 'classic'];
+const UI_LABELS = { hadsiz: 'Hadsiz', atelier: 'Atelier', classic: 'Klasik' };
 
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const TR_MONTHS_FULL = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -174,14 +183,27 @@ function getActiveThemeMeta() {
   return THEMES.find((t) => t.id === state.config.theme) || THEMES[0];
 }
 
+function getActiveUiMode() {
+  return UI_MODES.includes(state.config.ui) ? state.config.ui : 'hadsiz';
+}
+
+function isHadsizUI() {
+  return getActiveUiMode() === 'hadsiz';
+}
+
 function isAtelierUI() {
-  return state.config.ui !== 'classic';
+  return getActiveUiMode() === 'atelier';
+}
+
+function isFocusCockpitUI() {
+  const m = getActiveUiMode();
+  return m === 'atelier' || m === 'hadsiz';
 }
 
 function applyAppearance() {
   const themeMeta = getActiveThemeMeta();
   state.config.theme = themeMeta.id;
-  state.config.ui = state.config.ui === 'classic' ? 'classic' : 'atelier';
+  state.config.ui = getActiveUiMode();
   document.body.dataset.theme = themeMeta.id;
   document.body.dataset.ui = state.config.ui;
   document.body.dataset.motion = state.config.motion !== false ? 'on' : 'off';
@@ -190,7 +212,7 @@ function applyAppearance() {
 }
 
 function setUiMode(nextUi) {
-  const clean = nextUi === 'classic' ? 'classic' : 'atelier';
+  const clean = UI_MODES.includes(nextUi) ? nextUi : 'hadsiz';
   if (state.config.ui === clean) return;
   state.config.ui = clean;
   saveJSON(STORAGE_KEYS.CONFIG, state.config);
@@ -202,7 +224,14 @@ function setUiMode(nextUi) {
   if (themesModal && !themesModal.classList.contains('hidden')) {
     renderThemesModalBody();
   }
-  showToast(clean === 'atelier' ? 'Arayüz: Atelier (Yeni)' : 'Arayüz: Klasik (v1)');
+  showToast(`Arayüz: ${UI_LABELS[clean] || clean}`);
+}
+
+function cycleUiMode() {
+  const cur = getActiveUiMode();
+  const idx = UI_MODES.indexOf(cur);
+  const next = UI_MODES[(idx + 1) % UI_MODES.length];
+  setUiMode(next);
 }
 
 function getStudioCtx() {
@@ -232,6 +261,7 @@ function getStudioCtx() {
     triggerHaptic,
     playTapPop,
     toggleUiMode: setUiMode,
+    cycleUiMode,
     getCurrentWeekDays,
     getMondayIso,
     computeWeeklyStreak,
@@ -1942,6 +1972,10 @@ function formatHeaderDate() {
 }
 
 function renderHeader() {
+  if (isHadsizUI()) {
+    renderHadsizHeader(getStudioCtx());
+    return;
+  }
   if (isAtelierUI()) {
     renderAtelierHeader(getStudioCtx());
     return;
@@ -1983,7 +2017,7 @@ function renderHeader() {
   }
 
   right.innerHTML = `
-    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Yeni Atelier tasarımına geç" aria-label="Yeni Atelier tasarımına geç">
+    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Arayüz değiştir" aria-label="Arayüz değiştir">
       <span class="ui-quick-dot" aria-hidden="true"></span>
       <span>Klasik</span>
     </button>
@@ -1994,7 +2028,7 @@ function renderHeader() {
   `;
 
   document.getElementById('btnQuickUiSwitch')?.addEventListener('click', () => {
-    setUiMode('atelier');
+    cycleUiMode();
   });
 
   document.getElementById('syncBtn').addEventListener('click', () => {
@@ -3020,6 +3054,10 @@ function getTemplateLastDoneLabel(tpl) {
 }
 
 function renderWorkoutTab() {
+  if (isHadsizUI()) {
+    renderHadsizWorkoutTab(getStudioCtx());
+    return;
+  }
   if (isAtelierUI()) {
     renderAtelierWorkoutTab(getStudioCtx());
     return;
@@ -3633,13 +3671,13 @@ function bindActiveWorkoutEvents(el) {
           startRestTimer(undefined, ex.name || '');
         }
         // Kartı asla otomatik kapatma/geçme — kullanıcı isterse ek set ekleyip kendisi kapatsın
-        const inFocus = isAtelierUI() && state.atelierActiveView === 'focus';
+        const inFocus = isFocusCockpitUI() && state.atelierActiveView === 'focus';
         if (!inFocus && promoteExerciseToTop(ei)) shouldScrollTop = true;
       } else {
         s.pr = '';
         if (!ex.sets.some((x) => x.done)) ex.firstDoneAt = null;
         ex.collapsed = false;
-        const inFocus = isAtelierUI() && state.atelierActiveView === 'focus';
+        const inFocus = isFocusCockpitUI() && state.atelierActiveView === 'focus';
         if (!inFocus && promoteExerciseToTop(ei)) shouldScrollTop = true;
         triggerHaptic('light');
       }
@@ -4631,6 +4669,10 @@ function renderActivityCalendar(workouts) {
 }
 
 function renderHistoryTab() {
+  if (isHadsizUI()) {
+    renderHadsizHistoryTab(getStudioCtx());
+    return;
+  }
   if (isAtelierUI()) {
     renderAtelierHistoryTab(getStudioCtx());
     return;
@@ -5001,6 +5043,10 @@ function openBodyModal(focusGoals = false) {
 }
 
 function renderBodyTab() {
+  if (isHadsizUI()) {
+    renderHadsizBodyTab(getStudioCtx());
+    return;
+  }
   if (isAtelierUI()) {
     renderAtelierBodyTab(getStudioCtx());
     return;
@@ -5105,7 +5151,7 @@ function renderThemesModalBody() {
   if (!body) return;
   const activeMeta = getActiveThemeMeta();
   const curTheme = activeMeta.id;
-  const uiLabel = isAtelierUI() ? 'Atelier' : 'Klasik';
+  const uiLabel = UI_LABELS[getActiveUiMode()] || 'Hadsiz';
   if (sub) sub.textContent = `Arayüz: ${uiLabel} · Renk: ${activeMeta.name}`;
 
   body.innerHTML = `
@@ -5178,7 +5224,7 @@ function renderSettingsTab() {
       <button class="inset-row" id="btnSettingsThemes" type="button">
         <div>
           <div class="row-title">Temalar & Arayüz</div>
-          <div class="row-sub">${THEMES.length} renk teması · 2 arayüz tasarımı</div>
+          <div class="row-sub">${THEMES.length} renk teması · 3 arayüz tasarımı</div>
         </div>
         <span class="row-right">
           <span class="theme-row-pill">
@@ -5338,7 +5384,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v34 · ${isAtelierUI() ? 'Atelier' : 'Klasik'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v35 · ${UI_LABELS[getActiveUiMode()] || 'Hadsiz'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);

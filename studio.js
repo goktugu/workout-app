@@ -14,28 +14,45 @@ const MAJOR_MUSCLE_GROUPS = [
 
 // ---------------- Shared Dual-UI Switcher (Works in BOTH Classic & Atelier) ----------------
 
-export function renderUiModeSwitcherHTML(currentUi = 'atelier') {
-  const isAtelier = currentUi !== 'classic';
+export function renderUiModeSwitcherHTML(currentUi = 'hadsiz') {
+  const mode = currentUi === 'classic' ? 'classic' : (currentUi === 'atelier' ? 'atelier' : 'hadsiz');
   return `
     <div class="ui-switch-section">
       <div class="ui-switch-head">
         <span class="ui-switch-title">Arayüz Tasarımı</span>
-        <span class="ui-switch-badge">Anında Geçiş</span>
+        <span class="ui-switch-badge">3 Tasarım · Anında</span>
       </div>
-      <div class="ui-switch-grid">
-        <button class="ui-mode-card ${isAtelier ? 'active' : ''}" type="button" data-pick-ui="atelier">
+      <div class="ui-switch-grid cols-3">
+        <button class="ui-mode-card ${mode === 'hadsiz' ? 'active' : ''}" type="button" data-pick-ui="hadsiz">
+          <div class="ui-mode-preview" aria-hidden="true" style="border-radius:0;">
+            <div class="ui-prev-hadsiz-strip"></div>
+            <div class="ui-prev-hadsiz-hero">
+              <span class="ui-prev-hadsiz-num">01</span>
+              <span class="ui-prev-pill accent" style="width:44%; height:10px; border-radius:0;"></span>
+            </div>
+            <div class="ui-prev-hadsiz-bar"></div>
+          </div>
+          <div class="ui-mode-meta">
+            <div class="ui-mode-name-row">
+              <span class="ui-mode-name">Hadsiz</span>
+              ${mode === 'hadsiz' ? '<span class="ui-mode-check">✓</span>' : ''}
+            </div>
+            <span class="ui-mode-sub">Poster · Pit-Wall</span>
+          </div>
+        </button>
+
+        <button class="ui-mode-card ${mode === 'atelier' ? 'active' : ''}" type="button" data-pick-ui="atelier">
           <div class="ui-mode-preview" aria-hidden="true">
             <div class="ui-prev-row">
-              <span class="ui-prev-pill accent" style="width:36%;"></span>
-              <span class="ui-prev-pill" style="width:22%; margin-left:auto;"></span>
+              <span class="ui-prev-pill accent" style="width:42%;"></span>
+              <span class="ui-prev-pill" style="width:24%; margin-left:auto;"></span>
             </div>
-            <div class="ui-prev-card">
+            <div class="ui-prev-card" style="height:18px;">
               <span class="ui-prev-pill" style="width:52%;"></span>
-              <span class="ui-prev-pill accent" style="width:24%; height:10px;"></span>
+              <span class="ui-prev-pill accent" style="width:24%; height:8px;"></span>
             </div>
             <div class="ui-prev-dock">
               <span class="ui-prev-dock-dot accent"></span>
-              <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
             </div>
@@ -43,23 +60,22 @@ export function renderUiModeSwitcherHTML(currentUi = 'atelier') {
           <div class="ui-mode-meta">
             <div class="ui-mode-name-row">
               <span class="ui-mode-name">Atelier</span>
-              ${isAtelier ? '<span class="ui-mode-check">✓</span>' : ''}
+              ${mode === 'atelier' ? '<span class="ui-mode-check">✓</span>' : ''}
             </div>
-            <span class="ui-mode-sub">Yeni · Odak kokpiti, kapsül dock & yeni kartlar</span>
+            <span class="ui-mode-sub">Odak · Kapsül</span>
           </div>
         </button>
 
-        <button class="ui-mode-card ${!isAtelier ? 'active' : ''}" type="button" data-pick-ui="classic">
+        <button class="ui-mode-card ${mode === 'classic' ? 'active' : ''}" type="button" data-pick-ui="classic">
           <div class="ui-mode-preview" aria-hidden="true">
             <div class="ui-prev-row">
-              <span class="ui-prev-pill" style="width:48%;"></span>
+              <span class="ui-prev-pill" style="width:52%;"></span>
             </div>
-            <div class="ui-prev-card" style="height:26px;">
-              <span class="ui-prev-pill" style="width:65%;"></span>
+            <div class="ui-prev-card" style="height:20px;">
+              <span class="ui-prev-pill" style="width:68%;"></span>
             </div>
             <div class="ui-prev-classic-bar">
               <span class="ui-prev-dock-dot accent"></span>
-              <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
             </div>
@@ -67,9 +83,9 @@ export function renderUiModeSwitcherHTML(currentUi = 'atelier') {
           <div class="ui-mode-meta">
             <div class="ui-mode-name-row">
               <span class="ui-mode-name">Klasik</span>
-              ${!isAtelier ? '<span class="ui-mode-check">✓</span>' : ''}
+              ${mode === 'classic' ? '<span class="ui-mode-check">✓</span>' : ''}
             </div>
-            <span class="ui-mode-sub">v1 · Alıştığın kompakt KADANS tasarımı</span>
+            <span class="ui-mode-sub">v1 · Kompakt</span>
           </div>
         </button>
       </div>
@@ -262,7 +278,7 @@ function getRoutinePreviewPills(tpl, ctx) {
 // ---------------- Atelier Top Header ----------------
 
 export function renderAtelierHeader(ctx) {
-  const { state, esc, formatHeaderDate, SVG_SYNC, hasGitHubConfig, switchTab, showToast, pushPendingToGitHub, pullFromGitHub, finishActiveWorkout, persistActive, toggleUiMode } = ctx;
+  const { state, esc, formatHeaderDate, SVG_SYNC, hasGitHubConfig, switchTab, showToast, pushPendingToGitHub, pullFromGitHub, finishActiveWorkout, persistActive, cycleUiMode } = ctx;
   const left = document.getElementById('headerLeft');
   const right = document.getElementById('headerRight');
   if (!left || !right) return;
@@ -303,7 +319,7 @@ export function renderAtelierHeader(ctx) {
   `;
 
   right.innerHTML = `
-    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Klasik tasarıma geç" aria-label="Klasik tasarıma geç">
+    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Arayüz değiştir" aria-label="Arayüz değiştir">
       <span class="ui-quick-dot" aria-hidden="true"></span>
       <span>Atelier</span>
     </button>
@@ -314,7 +330,7 @@ export function renderAtelierHeader(ctx) {
   `;
 
   document.getElementById('btnQuickUiSwitch')?.addEventListener('click', () => {
-    toggleUiMode('classic');
+    cycleUiMode();
   });
 
   document.getElementById('syncBtn')?.addEventListener('click', () => {
