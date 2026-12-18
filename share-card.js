@@ -128,12 +128,21 @@ function loadSvgImage(svgMarkup) {
 
 function trimText(ctx, text, maxWidth) {
   const str = String(text || '');
+  if (maxWidth <= 0) return '';
   if (ctx.measureText(str).width <= maxWidth) return str;
   let out = str;
-  while (out.length > 3 && ctx.measureText(out + '…').width > maxWidth) {
+  while (out.length > 1 && ctx.measureText(out + '…').width > maxWidth) {
     out = out.slice(0, -1);
   }
   return out + '…';
+}
+
+function cardEst1RM(w, r) {
+  const weight = Number(w) || 0;
+  const reps = Math.min(30, Number(r) || 0);
+  if (weight <= 0 || reps <= 0) return 0;
+  if (reps === 1) return weight;
+  return weight * (1 + reps / 30);
 }
 
 function wrapLines(ctx, text, maxWidth, maxLines = 2) {
@@ -215,6 +224,12 @@ function extractCardioMetrics(c) {
 }
 
 export async function generateSessionCardBlob(workout, opts = {}) {
+  try {
+    if (document.fonts?.ready) {
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
+    }
+  } catch {}
+
   const themeId = opts.themeId || 'classic';
   const pal = CARD_PALETTES[themeId] || CARD_PALETTES.classic;
   const W = 1080;
@@ -404,13 +419,13 @@ export async function generateSessionCardBlob(workout, opts = {}) {
     ctx.fillText('ARKA', startX + drawW + bodyGap + drawW / 2, startY + drawH + 20);
     ctx.textAlign = 'left';
 
-    // Compact worked muscle tags right below silhouette (up to 3 crisp tags)
+    // Compact worked muscle tags right below silhouette (fits strictly inside [anatX, W - PAD])
     const topMuscles = (opts.workedMuscles || []).slice(0, 3);
     if (topMuscles.length) {
       ctx.font = `700 18px ${MONO}`;
-      const mLine = topMuscles.map((m) => String(m).toUpperCase()).join(' · ');
-      const trimmedM = trimText(ctx, mLine, anatW + 10);
-      const mW = ctx.measureText(trimmedM).width + 26;
+      const mLine = topMuscles.map((m) => String(m).toLocaleUpperCase('tr-TR')).join(' · ');
+      const trimmedM = trimText(ctx, mLine, anatW - 26);
+      const mW = Math.min(anatW, ctx.measureText(trimmedM).width + 26);
       const mx = Math.round(anatX + (anatW - mW) / 2);
       const my = startY + drawH + 36;
       ctx.fillStyle = pal.accentSoft;
@@ -500,11 +515,7 @@ export async function generateSessionCardBlob(workout, opts = {}) {
     const sets = workSets.length ? workSets : (ex.sets || []);
     const exVol = sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);
     const best = sets.reduce(
-      (b, c) =>
-        (Number(c.weight) || 0) * (1 + (Number(c.reps) || 0) / 30) >
-        (Number(b.weight) || 0) * (1 + (Number(b.reps) || 0) / 30)
-          ? c
-          : b,
+      (b, c) => (cardEst1RM(c.weight, c.reps) > cardEst1RM(b.weight, b.reps) ? c : b),
       sets[0] || { weight: 0, reps: 0 }
     );
     const bestW = Number(best.weight) || 0;
@@ -637,15 +648,24 @@ export async function generateSessionCardBlob(workout, opts = {}) {
       }
     });
   } else {
-    // 9+ exercises: sleek compact 2-column athletic tiles
-    const cols = N >= 11 ? 2 : 1;
-    const rowsPerCol = Math.ceil(N / cols);
+    // 9+ exercises: sleek compact 2-column athletic tiles (capped at 18 tiles to prevent text crush)
+    const MAX_TILES = 18;
+    const overflowCount = N > MAX_TILES ? N - (MAX_TILES - 1) : 0;
+    const displayRows = overflowCount > 0
+      ? [
+          ...exRows.slice(0, MAX_TILES - 1),
+          { name: `+${overflowCount} diğer hareket`, setsCount: 0, peakBadge: '', isOverflow: true },
+        ]
+      : exRows;
+    const dispN = displayRows.length;
+    const cols = dispN >= 11 ? 2 : 1;
+    const rowsPerCol = Math.ceil(dispN / cols);
     const colGap = 16;
     const rowGap = 10;
     const colW = cols === 2 ? Math.floor((CW - colGap) / 2) : CW;
-    const tileH = Math.min(84, Math.floor((availH - rowGap * (rowsPerCol - 1)) / rowsPerCol));
+    const tileH = Math.max(54, Math.min(84, Math.floor((availH - rowGap * (rowsPerCol - 1)) / rowsPerCol)));
 
-    exRows.forEach((row, idx) => {
+    displayRows.forEach((row, idx) => {
       const col = cols === 2 && idx >= rowsPerCol ? 1 : 0;
       const rIdx = col === 0 ? idx : idx - rowsPerCol;
       const rx = PAD + col * (colW + colGap);
@@ -658,6 +678,13 @@ export async function generateSessionCardBlob(workout, opts = {}) {
       ctx.strokeStyle = pal.border;
       ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      if (row.isOverflow) {
+        ctx.fillStyle = pal.sub;
+        ctx.font = `700 ${cols === 2 ? 20 : 24}px ${SANS}`;
+        ctx.fillText(row.name, rx + 18, ty);
+        return;
+      }
 
       ctx.fillStyle = pal.accent;
       ctx.font = `800 ${cols === 2 ? 19 : 23}px ${MONO}`;
@@ -685,11 +712,11 @@ export async function generateSessionCardBlob(workout, opts = {}) {
     ctx.stroke();
 
     // Header Line inside Cardio Banner
-    const cType = String(workout.cardio?.type || 'Eğimli Yürüyüş').toUpperCase();
+    const cType = String(workout.cardio?.type || 'Eğimli Yürüyüş').toLocaleUpperCase('tr-TR');
     drawPulseIcon(ctx, PAD + 44, cY + 38, pal.accent);
     ctx.fillStyle = pal.sub;
     ctx.font = `700 20px ${MONO}`;
-    ctx.fillText(`KARDİYO FİNİŞ  ·  ${cType}`, PAD + 78, cY + 45);
+    ctx.fillText(trimText(ctx, `KARDİYO FİNİŞ  ·  ${cType}`, CW - 106), PAD + 78, cY + 45);
 
     // Big Separated Metric Columns
     const mCount = cardioMetrics.length;
@@ -725,7 +752,7 @@ export async function generateSessionCardBlob(workout, opts = {}) {
   drawKadansMark(ctx, PAD - 2, footerTop + 14, 30, pal.sub, pal.accent);
   ctx.fillStyle = pal.sub;
   ctx.font = `700 20px ${MONO}`;
-  ctx.fillText(`KADANS  ·  ${(opts.themeName || 'Klasik').toUpperCase()}`, PAD + 34, footerTop + 37);
+  ctx.fillText(`KADANS  ·  ${(opts.themeName || 'Klasik').toLocaleUpperCase('tr-TR')}`, PAD + 34, footerTop + 37);
 
   const rightSig = workout.date ? workout.date.split('-').reverse().join('.') : 'PERFORMANS KARTI';
   const rSigW = ctx.measureText(rightSig).width;

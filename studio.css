@@ -173,7 +173,8 @@
   flex-shrink: 0;
 }
 
-body[data-theme="obsidiyen"] .ui-mode-check {
+body[data-theme="obsidiyen"] .ui-mode-check,
+body[data-theme="monolit"] .ui-mode-check {
   color: #090a0c;
 }
 
@@ -269,6 +270,10 @@ body[data-ui="atelier"] .top-bar {
   border-bottom: 1px solid color-mix(in srgb, var(--hairline) 70%, transparent);
 }
 
+body[data-ui="atelier"][data-theme="manifesto"] .top-bar {
+  border-bottom: 1.5px solid #0a0a0c;
+}
+
 body[data-ui="atelier"] .at-top-brand {
   display: flex;
   flex-direction: column;
@@ -297,6 +302,12 @@ body[data-ui="atelier"] .at-top-title {
   align-items: center;
   gap: 8px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-ui="atelier"] .at-top-title > span:last-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -363,11 +374,22 @@ body[data-ui="atelier"] .bottom-nav .nav-btn {
 
 body[data-ui="atelier"][data-theme="manifesto"] .bottom-nav .nav-btn {
   border-radius: 0;
+  border-right: none;
+}
+
+body[data-ui="atelier"][data-theme="manifesto"] .bottom-nav .nav-center-slot {
+  border-right: none;
 }
 
 body[data-ui="atelier"] .bottom-nav .nav-btn.active {
   background: var(--blue-soft);
   color: var(--blue);
+}
+
+body[data-ui="atelier"][data-theme="manifesto"] .bottom-nav .nav-btn.active {
+  background: #0a0a0c;
+  color: #ece9e0;
+  box-shadow: none;
 }
 
 body[data-ui="atelier"] .bottom-nav .nav-btn svg {
@@ -382,7 +404,7 @@ body[data-ui="atelier"] .bottom-nav .nav-btn span {
 }
 
 body[data-ui="atelier"] .bottom-nav .nav-center-slot {
-  position: static;
+  position: relative;
   width: 52px;
   height: 52px;
   margin: 0 auto;
@@ -392,7 +414,7 @@ body[data-ui="atelier"] .bottom-nav .nav-center-slot {
 }
 
 body[data-ui="atelier"] .bottom-nav .nav-center-btn {
-  position: static;
+  position: relative;
   transform: none;
   width: 48px;
   height: 48px;
@@ -413,6 +435,10 @@ body[data-ui="atelier"] .bottom-nav .nav-center-btn.is-live {
   box-shadow: 0 0 0 4px var(--green-soft);
 }
 
+body[data-ui="atelier"] .bottom-nav .nav-center-btn.is-live::after {
+  display: none;
+}
+
 body[data-ui="atelier"] .bottom-nav .nav-center-btn:active {
   transform: scale(0.92);
 }
@@ -420,7 +446,8 @@ body[data-ui="atelier"] .bottom-nav .nav-center-btn:active {
 /* ---------- Rest Timer HUD in Atelier ---------- */
 
 body[data-ui="atelier"] .rest-bar {
-  margin: 6px 15px 4px;
+  top: var(--header-h);
+  margin: 0 15px 6px;
   border-radius: var(--at-radius-lg);
   border: 1px solid var(--at-card-border);
   box-shadow: var(--at-shadow), var(--at-card-highlight);
@@ -663,11 +690,24 @@ body[data-ui="atelier"] .at-spot-stats {
 }
 
 body[data-ui="atelier"] .at-spot-anatomy {
+  width: 96px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   padding: 6px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--bg) 55%, transparent);
   border: 1px solid var(--hairline);
+}
+
+body[data-ui="atelier"] .at-spot-anatomy .muscle-svg {
+  width: 42px;
+  max-width: 42px;
+  height: auto;
+  display: block;
+  pointer-events: none;
 }
 
 body[data-ui="atelier"] .at-spot-weights {
@@ -870,7 +910,7 @@ body[data-ui="atelier"] .at-fuel-fill.water { background: var(--blue); }
 body[data-ui="atelier"] .at-fuel-fill.steps { background: var(--amber); }
 
 body[data-ui="atelier"] .at-fuel-btn {
-  height: 34px;
+  height: 38px;
   border-radius: var(--at-radius-sm);
   border: 1px solid var(--hairline);
   background: var(--surface-2);
@@ -1008,6 +1048,10 @@ body[data-ui="atelier"] .at-dot-strip {
   gap: 4px;
 }
 
+body[data-ui="atelier"] .at-dot-strip .session-dots-row {
+  margin-left: 0;
+}
+
 body[data-ui="atelier"] .at-m-dot {
   width: 7px;
   height: 7px;
@@ -1017,6 +1061,15 @@ body[data-ui="atelier"] .at-m-dot {
 /* 7. Editorial Coach Insight Card */
 body[data-ui="atelier"] .at-insight-card {
   padding: 15px 16px;
+}
+
+body[data-ui="atelier"] .at-insight-trigger {
+  all: unset;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
 }
 
 body[data-ui="atelier"] .at-insight-title {
@@ -1041,8 +1094,8 @@ body[data-ui="atelier"] .at-insight-actions {
 }
 
 body[data-ui="atelier"] .at-mini-ico-btn {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 999px;
   border: 1px solid var(--hairline);
   background: var(--surface-2);
@@ -1082,13 +1135,15 @@ body[data-ui="atelier"] .at-live-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  gap: 8px 10px;
 }
 
 body[data-ui="atelier"] .at-live-metrics {
   display: flex;
   align-items: baseline;
-  gap: 16px;
+  gap: 12px;
 }
 
 body[data-ui="atelier"] .at-lm {
@@ -1106,9 +1161,10 @@ body[data-ui="atelier"] .at-lm-lbl {
 
 body[data-ui="atelier"] .at-lm-val {
   font-family: var(--font-mono);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text);
+  white-space: nowrap;
 }
 
 body[data-ui="atelier"] .at-view-seg {
@@ -1120,6 +1176,7 @@ body[data-ui="atelier"] .at-view-seg {
 }
 
 body[data-ui="atelier"] .at-view-btn {
+  min-height: 30px;
   border: none;
   background: transparent;
   color: var(--text-3);
@@ -1243,7 +1300,7 @@ body[data-ui="atelier"] .at-nudge-btns {
 }
 
 body[data-ui="atelier"] .at-nudge-btn {
-  height: 30px;
+  height: 36px;
   padding: 0 9px;
   border-radius: 8px;
   border: 1px solid var(--hairline);
@@ -1298,11 +1355,17 @@ body[data-ui="atelier"] .at-stage-nav-btn:disabled {
 }
 
 /* Make existing .ex-block harmonize with Atelier aesthetic */
-body[data-ui="atelier"] .ex-block {
+body[data-ui="atelier"] .ex-block,
+body[data-ui="atelier"][data-motion] .ex-block {
   background: var(--at-card-bg);
   border: 1px solid var(--at-card-border);
   border-radius: var(--at-radius-xl);
   box-shadow: var(--at-shadow), var(--at-card-highlight);
+}
+
+body[data-ui="atelier"][data-motion] .inset-list {
+  background: var(--at-card-bg);
+  border-color: var(--at-card-border);
 }
 
 body[data-ui="atelier"] .ex-name {
@@ -1313,6 +1376,11 @@ body[data-ui="atelier"] .ex-name {
 /* ==========================================================================
    TAB 2 (ANALYTICS STUDIO) — NEW CARDS
    ========================================================================== */
+
+body[data-ui="atelier"] .at-studio-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
 
 body[data-ui="atelier"] .at-stat-grid {
   display: grid;
@@ -1361,6 +1429,7 @@ body[data-ui="atelier"] .at-vol-col {
   justify-content: flex-end;
   gap: 5px;
   height: 100%;
+  min-width: 0;
 }
 
 body[data-ui="atelier"] .at-vol-val {
@@ -1639,6 +1708,7 @@ body[data-ui="atelier"] .at-trio-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 body[data-ui="atelier"] .at-trio-lbl {
@@ -1680,4 +1750,39 @@ body[data-ui="atelier"] #tab-settings .section-title {
   font-family: var(--at-display);
   font-size: 13px;
   letter-spacing: 0.04em;
+}
+
+/* ==========================================================================
+   ATELIER v38 — MANIFESTO PARITY & DESKTOP RAIL ALIGNMENT
+   ========================================================================== */
+
+body[data-theme="manifesto"] .ui-quick-pill,
+body[data-theme="manifesto"] .ui-mode-card,
+body[data-theme="manifesto"] .ui-switch-badge,
+body[data-ui="atelier"][data-theme="manifesto"] .at-chip,
+body[data-ui="atelier"][data-theme="manifesto"] .at-ex-chip,
+body[data-ui="atelier"][data-theme="manifesto"] .at-view-seg,
+body[data-ui="atelier"][data-theme="manifesto"] .at-view-btn,
+body[data-ui="atelier"][data-theme="manifesto"] .at-gain-delta,
+body[data-ui="atelier"][data-theme="manifesto"] .at-cardio-tag,
+body[data-ui="atelier"][data-theme="manifesto"] .at-launch-arrow,
+body[data-ui="atelier"][data-theme="manifesto"] .at-mini-ico-btn,
+body[data-ui="atelier"][data-theme="manifesto"] .at-date-badge,
+body[data-ui="atelier"][data-theme="manifesto"] .at-spot-anatomy {
+  border-radius: 0;
+}
+
+body[data-ui="atelier"][data-theme="manifesto"] .ex-block,
+body[data-ui="atelier"][data-theme="manifesto"] .inset-list {
+  box-shadow: var(--at-shadow) !important;
+}
+
+@media (min-width: 520px) {
+  body[data-ui="atelier"] .at-ex-rail,
+  body[data-ui="atelier"] .at-deck-scroll {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
 }

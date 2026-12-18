@@ -362,13 +362,14 @@ function renderAtelierHome(el, ctx) {
   const rOffset = rCirc * (1 - readiness.score / 100);
 
   // Daily fuel state
-  const mData = state.measurements || { profile: { proteinGoalG: 175, waterGoalL: 3.0 }, entries: [] };
+  const defProf = ctx.DEFAULT_MEASUREMENT_PROFILE || { targetWeightKg: null, proteinGoalG: 175, waterGoalL: 3.0, stepsGoal: 8500 };
+  const mData = state.measurements || { profile: { ...defProf }, entries: [] };
   const today = todayStr();
   const todayEntry = (mData.entries || []).find((e) => e.date === today) || {};
   const curProtein = Number(todayEntry.proteinG) || 0;
   const curWater = Number(todayEntry.waterL) || 0;
-  const proteinGoal = Number(mData.profile?.proteinGoalG) || 175;
-  const waterGoal = Number(mData.profile?.waterGoalL) || 3.0;
+  const proteinGoal = Number(mData.profile?.proteinGoalG) || defProf.proteinGoalG;
+  const waterGoal = Number(mData.profile?.waterGoalL) || defProf.waterGoalL;
   const proteinPct = Math.min(100, Math.round((curProtein / proteinGoal) * 100));
   const waterPct = Math.min(100, Math.round((curWater / waterGoal) * 100));
 
@@ -386,6 +387,7 @@ function renderAtelierHome(el, ctx) {
   const others = templates.slice(1);
   const heroMeta = featured ? getTemplateAnatomy(featured) : null;
   const previewPills = featured ? getRoutinePreviewPills(featured, ctx) : [];
+  const isLightTheme = state.config.theme === 'daylight' || state.config.theme === 'manifesto';
 
   el.innerHTML = `
     <div class="at-stack">
@@ -419,8 +421,8 @@ function renderAtelierHome(el, ctx) {
                 <span>${heroMeta.totalSets} set</span>
               </div>
             </div>
-            <div class="at-spot-anatomy">
-              ${renderMiniMusclePreviewSVG(heroMeta.primary, heroMeta.secondary)}
+            <div class="at-spot-anatomy" aria-hidden="true">
+              ${renderMiniMusclePreviewSVG(heroMeta.primary, heroMeta.secondary, { bare: true, darkSurface: !isLightTheme })}
             </div>
           </div>
 
@@ -564,10 +566,10 @@ function renderAtelierHome(el, ctx) {
               <button class="at-mini-ico-btn" id="btnNextHomeTip" type="button" aria-label="Sonraki not">${ICONS.refresh}</button>
             </div>
           </div>
-          <div id="btnOpenTipsModal" style="cursor:pointer;">
+          <button id="btnOpenTipsModal" class="at-insight-trigger" type="button">
             <div class="at-insight-title">${esc(tip.title)}</div>
             <p class="at-insight-text">${esc(tip.text)}</p>
-          </div>
+          </button>
         </div>
       ` : ''}
     </div>
@@ -592,7 +594,7 @@ function renderAtelierHome(el, ctx) {
   el.querySelectorAll('[data-open-progress]').forEach((btn) => {
     btn.addEventListener('click', () => {
       triggerHaptic('light');
-      openExerciseProgressModal(btn.dataset.openProgress, 'progress');
+      openExerciseProgressModal(btn.dataset.openProgress, 'stats');
     });
   });
   el.querySelector('#btnOpenRoutineManager')?.addEventListener('click', () => {
@@ -695,8 +697,8 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
           <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}">
             ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
           </button>
-          <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
-          <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
+          <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
+          <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
           <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">${SVG_CHECK}</button>
           <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti kaldır" title="Seti kaldır">${SVG_X}</button>
         </div>
@@ -814,14 +816,20 @@ function renderAtelierActiveCockpit(el, ctx) {
 
   const viewMode = state.atelierActiveView || 'focus';
 
-  // Resolve focused exercise cleanly even if exercises get reordered
+  // Resolve focused exercise cleanly by _uid (handles duplicate exercise names!) then fallback to name
   let focusIdx = 0;
-  if (state.atelierFocusExName) {
+  if (state.atelierFocusExUid) {
+    const foundUid = exercises.findIndex((e) => e._uid && e._uid === state.atelierFocusExUid);
+    if (foundUid >= 0) focusIdx = foundUid;
+  } else if (state.atelierFocusExName) {
     const found = exercises.findIndex((e) => e.name === state.atelierFocusExName);
     if (found >= 0) focusIdx = found;
   }
   if (focusIdx >= exercises.length) focusIdx = Math.max(0, exercises.length - 1);
-  if (exercises[focusIdx]) state.atelierFocusExName = exercises[focusIdx].name;
+  if (exercises[focusIdx]) {
+    state.atelierFocusExName = exercises[focusIdx].name;
+    state.atelierFocusExUid = exercises[focusIdx]._uid || null;
+  }
 
   el.innerHTML = `
     <div class="at-stack">
@@ -843,8 +851,8 @@ function renderAtelierActiveCockpit(el, ctx) {
             </div>
           </div>
           <div class="at-view-seg" role="tablist" aria-label="Görünüm modu">
-            <button class="at-view-btn ${viewMode === 'focus' ? 'active' : ''}" type="button" data-active-view="focus">Odak</button>
-            <button class="at-view-btn ${viewMode === 'list' ? 'active' : ''}" type="button" data-active-view="list">Tümü</button>
+            <button class="at-view-btn ${viewMode === 'focus' ? 'active' : ''}" type="button" role="tab" aria-selected="${viewMode === 'focus'}" data-active-view="focus">Odak</button>
+            <button class="at-view-btn ${viewMode === 'list' ? 'active' : ''}" type="button" role="tab" aria-selected="${viewMode === 'list'}" data-active-view="list">Tümü</button>
           </div>
         </div>
         <div class="at-live-bar"><div class="at-live-bar-fill" style="width:${progressPct}%;"></div></div>
@@ -890,9 +898,9 @@ function renderAtelierActiveCockpit(el, ctx) {
         ${state.activeCardioOpen ? `
           <div class="inset-expand">
             <div class="grid-3">
-              <div class="field" style="margin:0;"><label>Süre (dk)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="15" id="cDur" value="${esc(state.active.cardio.durationMin ?? '')}" /></div>
-              <div class="field" style="margin:0;"><label>Mesafe (km)</label><input class="field-input mono" type="text" inputmode="decimal" placeholder="1.10" id="cDist" value="${esc(state.active.cardio.distanceKm ?? '')}" /></div>
-              <div class="field" style="margin:0;"><label>Tırmanış (m)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="85" id="cElev" value="${esc(state.active.cardio.elevationM ?? '')}" /></div>
+              <div class="field" style="margin:0;"><label for="cDur">Süre (dk)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="15" id="cDur" value="${esc(state.active.cardio.durationMin ?? '')}" /></div>
+              <div class="field" style="margin:0;"><label for="cDist">Mesafe (km)</label><input class="field-input mono" type="text" inputmode="decimal" placeholder="1.10" id="cDist" value="${esc(state.active.cardio.distanceKm ?? '')}" /></div>
+              <div class="field" style="margin:0;"><label for="cElev">Tırmanış (m)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="85" id="cElev" value="${esc(state.active.cardio.elevationM ?? '')}" /></div>
             </div>
           </div>
         ` : ''}
@@ -902,7 +910,7 @@ function renderAtelierActiveCockpit(el, ctx) {
         </button>
         ${state.activeNoteOpen ? `
           <div class="inset-expand" style="border-bottom:none;">
-            <textarea id="activeNotes" class="field-input" rows="2" placeholder="Kısa not...">${esc(state.active.notes || '')}</textarea>
+            <textarea id="activeNotes" class="field-input" rows="2" placeholder="Kısa not..." aria-label="Seans notu">${esc(state.active.notes || '')}</textarea>
           </div>
         ` : ''}
       </div>
@@ -928,6 +936,7 @@ function renderAtelierActiveCockpit(el, ctx) {
       if (!ex) return;
       state.atelierActiveView = 'focus';
       state.atelierFocusExName = ex.name;
+      state.atelierFocusExUid = ex._uid || null;
       ex.collapsed = false;
       triggerHaptic('light');
       playTapPop();
@@ -946,6 +955,7 @@ function renderAtelierActiveCockpit(el, ctx) {
       const nextIdx = Math.max(0, Math.min(exercises.length - 1, focusIdx + delta));
       if (exercises[nextIdx]) {
         state.atelierFocusExName = exercises[nextIdx].name;
+        state.atelierFocusExUid = exercises[nextIdx]._uid || null;
         exercises[nextIdx].collapsed = false;
         triggerHaptic('light');
         playTapPop();
@@ -963,7 +973,7 @@ function renderAtelierActiveCockpit(el, ctx) {
       const cur = toNum(s.weight);
       const next = Math.max(0, Math.round((cur + delta) * 10) / 10);
       s.weight = next;
-      s.pr = (s.done && !s.warmup) ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps)) : '';
+      s.pr = (s.done && !s.warmup) ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps), s) : '';
       triggerHaptic('light');
       playTapPop();
       persistActive();
@@ -1113,8 +1123,8 @@ export function renderAtelierHistoryTab(ctx) {
       <!-- 3. Interactive Muscle & Calendar Studio -->
       ${bars.length > 0 ? `
         <div class="at-card">
-          <div class="row-between" style="gap:8px; margin-bottom:10px;">
-            <span class="at-kicker">${ICONS.target}<span>Anatomi & Takvim</span></span>
+          <div class="row-between at-studio-head" style="gap:8px; margin-bottom:10px;">
+            <span class="at-kicker">${ICONS.target}<span>Anatomi</span></span>
             <div class="chart-mode-bar cols-3">
               <button class="chart-mode-btn ${state.historyChartMode === 'muscles' ? 'active' : ''}" type="button" data-hist-mode="muscles">Kaslar</button>
               <button class="chart-mode-btn ${state.historyChartMode === 'calendar' ? 'active' : ''}" type="button" data-hist-mode="calendar">Takvim</button>
@@ -1186,7 +1196,7 @@ export function renderAtelierHistoryTab(ctx) {
         <span class="at-section-title">Seans Arşivi</span>
       </div>
       <div class="field" style="margin:0;">
-        <input id="historySearch" type="search" class="field-input" placeholder="Hareket veya tarih ara..." value="${esc(state.historyQuery)}" autocomplete="off" />
+        <input id="historySearch" type="search" class="field-input" placeholder="Hareket veya tarih ara..." aria-label="Geçmişte hareket veya tarih ara" value="${esc(state.historyQuery)}" autocomplete="off" />
       </div>
       <div id="historyListWrap">${renderTimelineRows()}</div>
     </div>
@@ -1206,15 +1216,15 @@ export function renderAtelierHistoryTab(ctx) {
   };
   bindRows();
 
-  el.querySelectorAll('[data-open-progress]').forEach((btn) => {
+  el.querySelectorAll('.at-pr-list [data-open-progress]').forEach((btn) => {
     btn.addEventListener('click', () => {
       triggerHaptic('light');
-      openExerciseProgressModal(btn.dataset.openProgress, 'progress');
+      openExerciseProgressModal(btn.dataset.openProgress, 'stats');
     });
   });
 
   el.querySelectorAll('.cal-cell[data-cal-date]').forEach((cell) => {
-    cell.addEventListener('click', () => {
+    const openCalDay = () => {
       const iso = cell.dataset.calDate;
       const matches = all.filter((w) => w.date === iso);
       if (!matches.length) return;
@@ -1222,6 +1232,13 @@ export function renderAtelierHistoryTab(ctx) {
       playTapPop();
       if (matches.length === 1) openSessionModal(matches[0].id);
       else openCalendarModal(iso);
+    };
+    cell.addEventListener('click', openCalDay);
+    cell.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openCalDay();
+      }
     });
   });
 
@@ -1282,8 +1299,9 @@ export function renderAtelierBodyTab(ctx) {
   const el = document.getElementById('tab-body');
   if (!el) return;
 
+  const defProf = ctx.DEFAULT_MEASUREMENT_PROFILE || { targetWeightKg: null, proteinGoalG: 175, waterGoalL: 3.0, stepsGoal: 8500 };
   const data = state.measurements || {
-    profile: { targetWeightKg: 98, proteinGoalG: 175, waterGoalL: 3.0, stepsGoal: 8500 },
+    profile: { ...defProf },
     entries: [],
   };
   const entries = data.entries || [];
@@ -1310,9 +1328,9 @@ export function renderAtelierBodyTab(ctx) {
   const curProtein = Number(todayEntry.proteinG) || 0;
   const curWater = Number(todayEntry.waterL) || 0;
   const curSteps = Number(todayEntry.steps) || 0;
-  const proteinGoal = Number(data.profile?.proteinGoalG) || 175;
-  const waterGoal = Number(data.profile?.waterGoalL) || 3.0;
-  const stepsGoal = Number(data.profile?.stepsGoal) || 8500;
+  const proteinGoal = Number(data.profile?.proteinGoalG) || defProf.proteinGoalG;
+  const waterGoal = Number(data.profile?.waterGoalL) || defProf.waterGoalL;
+  const stepsGoal = Number(data.profile?.stepsGoal) || defProf.stepsGoal;
 
   const proteinPct = Math.min(100, Math.round((curProtein / proteinGoal) * 100));
   const waterPct = Math.min(100, Math.round((curWater / waterGoal) * 100));

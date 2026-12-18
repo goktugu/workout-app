@@ -251,7 +251,8 @@ function resolveZoneVisual(group, mode, data, pal) {
 
   // Recovery mode: color by hours elapsed since last worked (0-24h resting, 24-48h recovering, 48h+ ready)
   if (mode === 'recovery') {
-    const isLight = getActiveThemeId() === 'daylight' || getActiveThemeId() === 'manifesto';
+    const tid = data?.themeOverride || getActiveThemeId();
+    const isLight = tid === 'daylight' || tid === 'manifesto';
     const recColors = {
       rest: { fill: isLight ? '#d92d20' : '#ff453a', stroke: isLight ? '#912018' : '#ff8a80' },
       mid:  { fill: isLight ? '#d97706' : '#ff9f0a', stroke: isLight ? '#92400e' : '#ffd17a' },
@@ -408,6 +409,7 @@ function renderBodySVG(side, mode, data) {
   const structs = isFront ? FRONT_STRUCT : BACK_STRUCT;
   const muscles = isFront ? FRONT_MUSCLES : BACK_MUSCLES;
   const label = isFront ? 'Ön kas haritası' : 'Arka kas haritası';
+  const isDecorative = Boolean(data?.decorative);
 
   const structHtml = structs.map((s) => {
     const fill = s.slug === 'hair' ? pal.hair : pal.struct;
@@ -419,15 +421,18 @@ function renderBodySVG(side, mode, data) {
     const tapZone = resolveTapZone(g, mode, data);
     const safeTapZone = isValidZone(tapZone) ? tapZone : (isValidZone(g.id) ? g.id : '');
     const cls = `muscle-zone${v.active ? ' is-active' : ''}${v.selected ? ' is-selected' : ''}`;
+    const interactAttrs = isDecorative
+      ? ''
+      : ` data-muscle="${escHtml(safeTapZone)}" data-muscle-zones="${escHtml(g.zones.join(','))}" role="button" tabindex="0" aria-label="${escHtml(MUSCLE_TR[safeTapZone] || safeTapZone)}"`;
     return `
-      <g class="${cls}" data-muscle="${escHtml(safeTapZone)}" data-muscle-zones="${escHtml(g.zones.join(','))}" fill="${v.fill}" stroke="${v.stroke}" stroke-width="${v.strokeWidth}" stroke-linejoin="round" role="button" tabindex="0" aria-label="${escHtml(MUSCLE_TR[safeTapZone] || safeTapZone)}">
+      <g class="${cls}"${interactAttrs} fill="${v.fill}" stroke="${v.stroke}" stroke-width="${v.strokeWidth}" stroke-linejoin="round">
         ${g.paths.map((d) => `<path d="${d}" fill="${v.fill}"/>`).join('')}
       </g>
     `;
   }).join('');
 
   return `
-    <svg xmlns="http://www.w3.org/2000/svg"${dimAttr} viewBox="${viewBox}" class="muscle-svg" aria-label="${label}">
+    <svg xmlns="http://www.w3.org/2000/svg"${dimAttr} viewBox="${viewBox}" class="muscle-svg"${isDecorative ? ' aria-hidden="true"' : ` aria-label="${label}"`}>
       <path d="${outline}" fill="${pal.shell}" stroke="${pal.shellStroke}" stroke-width="3.2" stroke-linejoin="round"/>
       ${structHtml}
       ${musclesHtml}
@@ -436,17 +441,15 @@ function renderBodySVG(side, mode, data) {
 }
 
 function renderDualSVG(mode, data) {
-  const uidF = ++svgUid;
-  const uidB = ++svgUid;
   const interactiveAttr = data.mapId ? ` data-muscle-map="${escHtml(data.mapId)}"` : '';
   return `
     <div class="muscle-map-wrap"${interactiveAttr}>
       <div class="muscle-view">
-        ${renderBodySVG('front', mode, data, uidF)}
+        ${renderBodySVG('front', mode, data)}
         <div class="muscle-view-lbl">Ön</div>
       </div>
       <div class="muscle-view">
-        ${renderBodySVG('back', mode, data, uidB)}
+        ${renderBodySVG('back', mode, data)}
         <div class="muscle-view-lbl">Arka</div>
       </div>
     </div>
@@ -531,7 +534,7 @@ export function renderRawHeatmapSVGs(counts = {}, themeId = null) {
   }
   const vals = Object.values(safeCounts);
   const max = Math.max(1, ...vals);
-  const data = { counts: safeCounts, max, selectedZone: null, explicitDims: true, themeOverride: themeId || null };
+  const data = { counts: safeCounts, max, selectedZone: null, explicitDims: true, decorative: true, themeOverride: themeId || null };
   return {
     front: renderBodySVG('front', 'heatmap', data),
     back: renderBodySVG('back', 'heatmap', data),
@@ -546,14 +549,13 @@ export function renderMusclePickerSVG(selectedZone = null, opts = {}) {
   `;
 }
 
-export function renderMiniMusclePreviewSVG(primary = [], secondary = []) {
-  const uidF = ++svgUid;
-  const uidB = ++svgUid;
-  const data = { primary, secondary, selectedZone: null, darkSurface: true };
-  return `
-    <div class="hero-mini-anatomy" aria-hidden="true">
-      ${renderBodySVG('front', 'anatomy', data, uidF)}
-      ${renderBodySVG('back', 'anatomy', data, uidB)}
-    </div>
+export function renderMiniMusclePreviewSVG(primary = [], secondary = [], opts = {}) {
+  const darkSurface = opts.darkSurface !== false;
+  const data = { primary, secondary, selectedZone: null, darkSurface, decorative: true };
+  const inner = `
+    ${renderBodySVG('front', 'anatomy', data)}
+    ${renderBodySVG('back', 'anatomy', data)}
   `;
+  if (opts.bare) return inner;
+  return `<div class="hero-mini-anatomy" aria-hidden="true">${inner}</div>`;
 }
