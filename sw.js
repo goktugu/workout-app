@@ -1,22 +1,29 @@
-const CACHE_NAME = 'workout-pwa-v39';
+const CACHE_NAME = 'workout-pwa-v40';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=39',
-  './studio.css?v=39',
-  './app.js?v=39',
-  './studio.js?v=39',
-  './muscles.js?v=39',
-  './exercise-meta.js?v=39',
-  './tips.js?v=39',
-  './share-card.js?v=39',
-  './manifest.json?v=39',
+  './styles.css?v=40',
+  './studio.css?v=40',
+  './app.js?v=40',
+  './studio.js?v=40',
+  './muscles.js?v=40',
+  './exercise-meta.js?v=40',
+  './tips.js?v=40',
+  './share-card.js?v=40',
+  './manifest.json?v=40',
 ];
 const ICON_ASSETS = [
-  './icon-192.png?v=39',
-  './icon-512.png?v=39',
-  './apple-touch-icon.png?v=39',
+  './icon-192.png?v=40',
+  './icon-512.png?v=40',
+  './apple-touch-icon.png?v=40',
 ];
+const NETWORK_TIMEOUT_MS = 3000;
+
+function fetchWithTimeout(request, init = {}, timeoutMs = NETWORK_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -54,24 +61,58 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  event.respondWith(
-    fetch(event.request, { cache: 'no-cache' })
-      .then((res) => {
-        if (res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.match(event.request).then((cached) => {
-          if (cached) return cached;
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html').then((idx) => idx || caches.match('./') || new Response('Çevrimdışı', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
-          }
+
+  // Immutable versioned assets (?v=NN): cache-first for instant gym startup even on lie-fi
+  if (url.searchParams.has('v')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        try {
+          const res = await fetchWithTimeout(event.request, { cache: 'no-cache' }, 5000);
+          if (res.ok) cache.put(event.request, res.clone());
+          return res;
+        } catch {
           return new Response('', { status: 504, statusText: 'Offline' });
-        })
-      )
+        }
+      })
+    );
+    return;
+  }
+
+  // Navigations: network-first with 3s timeout, canonical cache key (no query-string cache bloat)
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        try {
+          const res = await fetchWithTimeout(event.request, { cache: 'no-cache' }, NETWORK_TIMEOUT_MS);
+          if (res.ok) {
+            cache.put('./index.html', res.clone());
+            return res;
+          }
+          const fallback = (await cache.match('./index.html')) || (await cache.match('./'));
+          return fallback || res;
+        } catch {
+          const fallback = (await cache.match('./index.html')) || (await cache.match('./'));
+          return fallback || new Response('Çevrimdışı', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        }
+      })
+    );
+    return;
+  }
+
+  // Other same-origin GETs: network-first with timeout, fallback to cached copy on non-OK or offline
+  event.respondWith(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(event.request, { ignoreSearch: true });
+      try {
+        const res = await fetchWithTimeout(event.request, { cache: 'no-cache' }, NETWORK_TIMEOUT_MS);
+        if (res.ok) return res;
+        return cached || res;
+      } catch {
+        return cached || new Response('', { status: 504, statusText: 'Offline' });
+      }
+    })
   );
 });
 
@@ -102,14 +143,28 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: './icon-192.png?v=39',
-      badge: './icon-192.png?v=39',
+      icon: './icon-192.png?v=40',
+      badge: './icon-192.png?v=40',
       tag: data.tag,
       renotify: true,
       vibrate: [140, 80, 140],
       data: { url: './' },
     })
   );
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    try {
+      const appKey = event.oldSubscription?.options?.applicationServerKey;
+      if (appKey) {
+        await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appKey,
+        });
+      }
+    } catch {}
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

@@ -1786,3 +1786,101 @@ body[data-ui="atelier"][data-theme="manifesto"] .inset-list {
     padding-right: 0;
   }
 }
+
+/* ==========================================================================
+   ATELIER v40 — ALIGNMENT, CONTRAST, HIT AREAS & MANIFESTO BLEED FIX
+   ========================================================================== */
+
+body[data-ui="atelier"] .rest-bar {
+  top: calc(var(--header-h) + 8px);
+}
+
+body[data-ui="atelier"] .at-weight-pill.is-more {
+  background: var(--blue-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Fix UI mode checkmark AA contrast on Braun/Kinetic/Manifesto & balanced card padding */
+.ui-mode-check {
+  color: var(--on-accent, #ffffff);
+}
+.ui-mode-card {
+  padding: 12px 14px;
+}
+
+/* Fix Manifesto Atelier readiness bottom red glow bleed & ensure opaque cards */
+body[data-ui="atelier"][data-theme="manifesto"] .at-card,
+body[data-ui="atelier"][data-theme="manifesto"] .at-fuel-tile,
+body[data-ui="atelier"][data-theme="manifesto"] .at-trio-card,
+body[data-ui="atelier"][data-theme="manifesto"] .at-live-hud {
+  background: #ece9e0;
+  box-shadow: 3px 3px 0 #0a0a0c;
+}
+body[data-ui="atelier"][data-theme="manifesto"] .at-readiness::before,
+body[data-ui="atelier"][data-theme="manifesto"] .at-readiness::after {
+  display: none;
+}
+
+/* Improve Daylight green/amber chip & gain delta text contrast */
+body[data-ui="atelier"][data-theme="daylight"] .at-chip.is-green,
+body[data-ui="atelier"][data-theme="daylight"] .at-gain-delta {
+  color: var(--green-text);
+}
+body[data-ui="atelier"][data-theme="daylight"] .at-chip.is-amber {
+  color: var(--amber-text);
+}
+
+/* Improve inactive Atelier dock label contrast on dark themes */
+body[data-ui="atelier"] .bottom-nav .nav-btn {
+  color: var(--text-2);
+}
+
+/* Valid span-based button children keep block/flex layout */
+body[data-ui="atelier"] .at-cadence-btn > .at-card-head {
+  display: flex;
+  width: 100%;
+}
+body[data-ui="atelier"] .at-cadence-btn > .at-cadence-bars {
+  display: grid;
+  width: 100%;
+}
+body[data-ui="atelier"] .at-cad-track,
+body[data-ui="atelier"] .at-cad-fill {
+  display: block;
+}
+
+/* Expand touch hit areas to 44x44px for compact Atelier buttons (D1) */
+body[data-ui="atelier"] .at-link-btn,
+body[data-ui="atelier"] .at-mini-ico-btn,
+body[data-ui="atelier"] .at-view-btn,
+body[data-ui="atelier"] .ui-quick-pill,
+body[data-ui="atelier"] #btnEditBodyGoals {
+  position: relative;
+}
+body[data-ui="atelier"] .at-link-btn::before,
+body[data-ui="atelier"] .at-mini-ico-btn::before,
+body[data-ui="atelier"] .ui-quick-pill::before,
+body[data-ui="atelier"] #btnEditBodyGoals::before {
+  content: '';
+  position: absolute;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+body[data-ui="atelier"] .at-view-btn::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: max(100%, 44px);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+body[data-ui="atelier"] .at-fuel-btn,
+body[data-ui="atelier"] .at-nudge-btn {
+  min-height: 40px;
+}
+

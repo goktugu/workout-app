@@ -1,8 +1,8 @@
-// KADANS PWA v39 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=39';
-import { EXERCISE_META } from './exercise-meta.js?v=39';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=39';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=39';
+// KADANS PWA v40 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=40';
+import { EXERCISE_META } from './exercise-meta.js?v=40';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=40';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=40';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,7 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=39';
+} from './studio.js?v=40';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -130,22 +130,100 @@ const SVG_CHEV_RIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 const SVG_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 const SVG_SYNC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
 
+function getDefaultMotionPref() {
+  try {
+    return !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  } catch {
+    return true;
+  }
+}
+
+function sanitizeActive(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.exercises)) return null;
+  const exercises = raw.exercises
+    .filter((ex) => ex && typeof ex === 'object' && typeof ex.name === 'string' && ex.name.trim())
+    .map((ex) => ({
+      ...ex,
+      _uid: ex._uid || makeExerciseUid(),
+      name: ex.name.trim(),
+      targetReps: ex.targetReps || '10-12',
+      collapsed: Boolean(ex.collapsed),
+      sets: Array.isArray(ex.sets) && ex.sets.length
+        ? ex.sets.map((s) => ({
+            weight: s?.weight ?? '',
+            reps: s?.reps ?? '',
+            warmup: Boolean(s?.warmup),
+            done: Boolean(s?.done),
+            ...(s?.pr ? { pr: String(s.pr) } : {}),
+          }))
+        : [{ weight: '', reps: 10, warmup: false, done: false }],
+    }));
+  const c = raw.cardio && typeof raw.cardio === 'object' ? raw.cardio : {};
+  return {
+    startedAt: Number.isFinite(Number(raw.startedAt)) ? Number(raw.startedAt) : Date.now(),
+    date: typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : todayStr(),
+    startTime: typeof raw.startTime === 'string' && /^\d{2}:\d{2}$/.test(raw.startTime) ? raw.startTime : '12:00',
+    name: typeof raw.name === 'string' ? raw.name : 'Antrenman',
+    templateId: raw.templateId || 'custom',
+    notes: typeof raw.notes === 'string' ? raw.notes : '',
+    cardioEnabled: Boolean(raw.cardioEnabled),
+    cardio: {
+      type: typeof c.type === 'string' ? c.type : 'Eğimli Yürüyüş',
+      durationMin: c.durationMin ?? '',
+      distanceKm: c.distanceKm ?? '',
+      elevationM: c.elevationM ?? '',
+    },
+    exercises,
+  };
+}
+
+function sanitizePending(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  return {
+    workouts: Boolean(p.workouts),
+    measurements: Boolean(p.measurements),
+    catalog: Boolean(p.catalog),
+    sessions: Array.isArray(p.sessions) ? p.sessions : [],
+    dirtyWorkoutIds: Array.isArray(p.dirtyWorkoutIds) ? p.dirtyWorkoutIds : [],
+    deletedWorkoutIds: Array.isArray(p.deletedWorkoutIds) ? p.deletedWorkoutIds : [],
+    fullReplaceWorkouts: Boolean(p.fullReplaceWorkouts),
+    dirtyMeasurementDates: Array.isArray(p.dirtyMeasurementDates) ? p.dirtyMeasurementDates : [],
+    deletedMeasurementDates: Array.isArray(p.deletedMeasurementDates) ? p.deletedMeasurementDates : [],
+    dirtyMeasurementProfile: Boolean(p.dirtyMeasurementProfile),
+    fullReplaceMeasurements: Boolean(p.fullReplaceMeasurements),
+    catalogNextTemplateId: typeof p.catalogNextTemplateId === 'string' ? p.catalogNextTemplateId : null,
+    catalogDirtyTemplates: Boolean(p.catalogDirtyTemplates),
+    catalogDirtyExercises: Array.isArray(p.catalogDirtyExercises) ? p.catalogDirtyExercises : [],
+    catalogDirtyNotes: Array.isArray(p.catalogDirtyNotes) ? p.catalogDirtyNotes : [],
+    fullReplaceCatalog: Boolean(p.fullReplaceCatalog),
+  };
+}
+
+function sanitizeTimer(raw) {
+  const t = raw && typeof raw === 'object' ? raw : {};
+  return {
+    endAt: Number.isFinite(Number(t.endAt)) ? Number(t.endAt) : 0,
+    totalSec: Number.isFinite(Number(t.totalSec)) && Number(t.totalSec) > 0 ? Number(t.totalSec) : 90,
+    exerciseName: typeof t.exerciseName === 'string' ? t.exerciseName : '',
+    fgPushCancelled: Boolean(t.fgPushCancelled),
+  };
+}
+
+const storedConfigRaw = loadJSON(STORAGE_KEYS.CONFIG, {});
+const mergedConfig = { ...DEFAULT_CONFIG, ...storedConfigRaw };
+if (storedConfigRaw.motion === undefined) {
+  mergedConfig.motion = getDefaultMotionPref();
+}
+
 const state = {
   tab: 'workout',
-  config: { ...DEFAULT_CONFIG, ...loadJSON(STORAGE_KEYS.CONFIG, {}) },
+  config: mergedConfig,
   catalog: loadJSON(STORAGE_KEYS.CATALOG, null),
-  workouts: loadJSON(STORAGE_KEYS.WORKOUTS, []),
+  workouts: Array.isArray(loadJSON(STORAGE_KEYS.WORKOUTS, [])) ? loadJSON(STORAGE_KEYS.WORKOUTS, []) : [],
   measurements: loadJSON(STORAGE_KEYS.MEASUREMENTS, null),
-  active: loadJSON(STORAGE_KEYS.ACTIVE, null),
-  pending: {
-    workouts: false,
-    measurements: false,
-    catalog: false,
-    sessions: [],
-    dirtyWorkoutIds: [],
-    ...loadJSON(STORAGE_KEYS.PENDING, {}),
-  },
-  timer: loadJSON(STORAGE_KEYS.TIMER, { endAt: 0, totalSec: 90, ntfySeqId: '', exerciseName: '' }),
+  active: sanitizeActive(loadJSON(STORAGE_KEYS.ACTIVE, null)),
+  pending: sanitizePending(loadJSON(STORAGE_KEYS.PENDING, {})),
+  timer: sanitizeTimer(loadJSON(STORAGE_KEYS.TIMER, null)),
   syncStatus: 'local',
   historyQuery: '',
   historyLimit: 20,
@@ -219,6 +297,11 @@ function applyAppearance() {
   document.body.dataset.motion = state.config.motion !== false ? 'on' : 'off';
   const metaColor = document.querySelector('meta[name="theme-color"]');
   if (metaColor) metaColor.setAttribute('content', themeMeta.themeColor);
+  const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (statusBarMeta) {
+    const isLight = themeMeta.id === 'daylight' || themeMeta.id === 'manifesto';
+    statusBarMeta.setAttribute('content', isLight ? 'default' : 'black-translucent');
+  }
 }
 
 function setUiMode(nextUi) {
@@ -322,11 +405,20 @@ applyAppearance();
 
 // ---------------- Utilities ----------------
 
+let quotaWarnedOnce = false;
+
 function loadJSON(key, fallback) {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(key);
+    raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
-  } catch {
+  } catch (err) {
+    console.error(`localStorage parse error (${key}):`, err);
+    if (raw) {
+      try {
+        localStorage.setItem(`${key}_corrupt_${Date.now()}`, raw);
+      } catch {}
+    }
     return fallback;
   }
 }
@@ -334,8 +426,18 @@ function loadJSON(key, fallback) {
 function saveJSON(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch (err) {
     console.error('localStorage error:', err);
+    if (!quotaWarnedOnce && (err?.name === 'QuotaExceededError' || err?.code === 22)) {
+      quotaWarnedOnce = true;
+      setTimeout(() => {
+        if (typeof showToast === 'function') {
+          showToast('Depolama dolu — Ayarlardan JSON yedek al', 6000);
+        }
+      }, 50);
+    }
+    return false;
   }
 }
 
@@ -406,8 +508,31 @@ function fmtDuration(sec) {
 
 function showToast(msg, ms = 2400, action = null) {
   const el = document.getElementById('toast');
+  if (!el) return;
   clearTimeout(el._t);
-  if (action && typeof action.onClick === 'function') {
+  const hasAction = Boolean(action && typeof action.onClick === 'function');
+  const duration = hasAction ? Math.max(6000, ms) : ms;
+  el._remaining = duration;
+  const startTimer = () => {
+    clearTimeout(el._t);
+    el._startedAt = Date.now();
+    el._t = setTimeout(() => el.classList.add('hidden'), Math.max(1200, el._remaining));
+  };
+  const pauseTimer = () => {
+    if (!el._t) return;
+    clearTimeout(el._t);
+    el._t = null;
+    const elapsed = Date.now() - (el._startedAt || Date.now());
+    el._remaining = Math.max(1500, (el._remaining || duration) - elapsed);
+  };
+  if (!el._pauseBound) {
+    el.addEventListener('mouseenter', pauseTimer);
+    el.addEventListener('mouseleave', () => { if (!el.classList.contains('hidden')) startTimer(); });
+    el.addEventListener('focusin', pauseTimer);
+    el.addEventListener('focusout', () => { if (!el.classList.contains('hidden')) startTimer(); });
+    el._pauseBound = true;
+  }
+  if (hasAction) {
     el.innerHTML = `<span class="toast-msg">${esc(msg)}</span><button class="toast-action" type="button">${esc(action.label || 'Geri Al')}</button>`;
     el.classList.add('has-action');
     el.querySelector('.toast-action')?.addEventListener('click', () => {
@@ -420,7 +545,7 @@ function showToast(msg, ms = 2400, action = null) {
     el.classList.remove('has-action');
   }
   el.classList.remove('hidden');
-  el._t = setTimeout(() => el.classList.add('hidden'), ms);
+  startTimer();
 }
 
 function utf8ToBase64(str) {
@@ -451,6 +576,31 @@ const SESSION_ID_RE = /^[\w-]+$/;
 const pendingDirtyRev = { workouts: 0, measurements: 0, catalog: 0 };
 let syncInFlight = false;
 let pushQueued = false;
+let pullQueued = false;
+let debouncedPushTimer = null;
+let syncRetryTimer = null;
+let syncFailStreak = 0;
+let lastPullAt = 0;
+let authErrorToastShown = false;
+let silentErrorToastShown = false;
+
+const SYNC_STATUS_META = {
+  synced: { label: 'Bulut senkronu güncel — yenilemek için dokun', glyph: '✓' },
+  pending: { label: 'Gönderilmeyi bekleyen yerel değişiklikler var — senkronize et', glyph: '•' },
+  syncing: { label: 'Bulutla senkronize ediliyor', glyph: '' },
+  error: { label: 'Senkron hatası — tekrar denemek için dokun', glyph: '!' },
+  local: { label: 'Yerel mod (GitHub bağlı değil)', glyph: '' },
+};
+
+function hasAnyPending() {
+  return Boolean(
+    state.pending.workouts ||
+    state.pending.measurements ||
+    state.pending.catalog ||
+    (state.pending.sessions?.length > 0) ||
+    (state.pending.deletedWorkoutIds?.length > 0)
+  );
+}
 
 function markPending(kind, workoutId = null) {
   if (kind === 'workouts' || kind === 'measurements' || kind === 'catalog') {
@@ -458,19 +608,91 @@ function markPending(kind, workoutId = null) {
     pendingDirtyRev[kind]++;
   }
   if (workoutId) {
+    const id = String(workoutId);
     const ids = new Set(Array.isArray(state.pending.dirtyWorkoutIds) ? state.pending.dirtyWorkoutIds : []);
-    ids.add(String(workoutId));
+    ids.add(id);
     state.pending.dirtyWorkoutIds = Array.from(ids);
+    if (Array.isArray(state.pending.deletedWorkoutIds)) {
+      state.pending.deletedWorkoutIds = state.pending.deletedWorkoutIds.filter((x) => x !== id);
+    }
+  }
+  saveJSON(STORAGE_KEYS.PENDING, state.pending);
+}
+
+function markWorkoutDeleted(workoutId) {
+  if (!workoutId) return;
+  const id = String(workoutId);
+  state.pending.workouts = true;
+  pendingDirtyRev.workouts++;
+  const del = new Set(Array.isArray(state.pending.deletedWorkoutIds) ? state.pending.deletedWorkoutIds : []);
+  del.add(id);
+  state.pending.deletedWorkoutIds = Array.from(del);
+  state.pending.dirtyWorkoutIds = (state.pending.dirtyWorkoutIds || []).filter((x) => x !== id);
+  state.pending.sessions = (state.pending.sessions || []).filter((s) => s?.id !== id);
+  saveJSON(STORAGE_KEYS.PENDING, state.pending);
+}
+
+function markPendingMeasurement(dateIso = null, { deleted = false, profile = false, fullReplace = false } = {}) {
+  state.pending.measurements = true;
+  pendingDirtyRev.measurements++;
+  if (fullReplace) {
+    state.pending.fullReplaceMeasurements = true;
+  }
+  if (profile) {
+    state.pending.dirtyMeasurementProfile = true;
+  }
+  if (dateIso) {
+    const dirty = new Set(state.pending.dirtyMeasurementDates || []);
+    const del = new Set(state.pending.deletedMeasurementDates || []);
+    if (deleted) {
+      del.add(dateIso);
+      dirty.delete(dateIso);
+    } else {
+      dirty.add(dateIso);
+      del.delete(dateIso);
+    }
+    state.pending.dirtyMeasurementDates = Array.from(dirty);
+    state.pending.deletedMeasurementDates = Array.from(del);
+  }
+  saveJSON(STORAGE_KEYS.PENDING, state.pending);
+}
+
+function markPendingCatalog({ nextTemplateId = null, templates = false, exerciseName = null, noteKey = null, fullReplace = false } = {}) {
+  state.pending.catalog = true;
+  pendingDirtyRev.catalog++;
+  if (fullReplace) state.pending.fullReplaceCatalog = true;
+  if (templates) state.pending.catalogDirtyTemplates = true;
+  if (nextTemplateId) state.pending.catalogNextTemplateId = String(nextTemplateId);
+  if (exerciseName) {
+    const exSet = new Set(state.pending.catalogDirtyExercises || []);
+    exSet.add(String(exerciseName));
+    state.pending.catalogDirtyExercises = Array.from(exSet);
+  }
+  if (noteKey) {
+    const noteSet = new Set(state.pending.catalogDirtyNotes || []);
+    noteSet.add(String(noteKey));
+    state.pending.catalogDirtyNotes = Array.from(noteSet);
   }
   saveJSON(STORAGE_KEYS.PENDING, state.pending);
 }
 
 function enqueuePendingSession(sess) {
   if (!sess?.id) return;
-  const nonce = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-  const copy = { ...sess, _syncNonce: nonce };
-  state.pending.sessions = [...(state.pending.sessions || []).filter((s) => s.id !== sess.id), copy];
-  markPending('workouts', sess.id);
+  if (hasGitHubConfig()) {
+    const nonce = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const copy = { ...sess, _syncNonce: nonce };
+    state.pending.sessions = [...(state.pending.sessions || []).filter((s) => s.id !== sess.id), copy];
+    markPending('workouts', sess.id);
+  }
+}
+
+function scheduleDebouncedPush(delayMs = 2800) {
+  if (!hasGitHubConfig()) return;
+  clearTimeout(debouncedPushTimer);
+  debouncedPushTimer = setTimeout(() => {
+    debouncedPushTimer = null;
+    pushPendingToGitHub(true);
+  }, delayMs);
 }
 
 function ghBaseHeaders(options = {}) {
@@ -532,7 +754,14 @@ async function ghReadJSON(path) {
   if ((!b64 || data.encoding === 'none') && data.sha) {
     b64 = await ghReadBlobBase64(data.sha);
   }
-  return { sha: data.sha, content: JSON.parse(base64ToUtf8(b64)) };
+  try {
+    return { sha: data.sha, content: JSON.parse(base64ToUtf8(b64)) };
+  } catch (parseErr) {
+    const err = new Error(`Bozuk uzak JSON (${path})`);
+    err.code = 'JSON_PARSE';
+    err.sha = data.sha;
+    throw err;
+  }
 }
 
 async function ghWriteJSON(path, objOrMergeFn, message, maxAttempts = 3) {
@@ -544,7 +773,16 @@ async function ghWriteJSON(path, objOrMergeFn, message, maxAttempts = 3) {
       sha = existing.sha;
       remoteContent = existing.content;
     } catch (err) {
-      if (err?.status !== 404) throw err;
+      if (err?.status === 404) {
+        sha = undefined;
+        remoteContent = null;
+      } else if (err?.code === 'JSON_PARSE' && err.sha) {
+        // Recover from hand-edited malformed remote JSON by keeping sha and overwriting cleanly
+        sha = err.sha;
+        remoteContent = null;
+      } else {
+        throw err;
+      }
     }
 
     const payload = typeof objOrMergeFn === 'function'
@@ -571,10 +809,21 @@ async function ghWriteJSON(path, objOrMergeFn, message, maxAttempts = 3) {
   }
 }
 
-function mergeWorkoutsWithRemote(localList, remoteList, dirtyIdsSet) {
-  const byId = new Map((remoteList || []).map((w) => [w.id, w]));
+function unionLocalWins(localList, remoteList) {
+  const byId = new Map((localList || []).filter((w) => w?.id).map((w) => [w.id, w]));
+  for (const rw of remoteList || []) {
+    if (rw?.id && !byId.has(rw.id)) byId.set(rw.id, rw);
+  }
+  return Array.from(byId.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+}
+
+function mergeWorkoutsWithRemote(localList, remoteList, dirtyIdsSet, deletedIdsSet = new Set()) {
+  const byId = new Map((remoteList || []).filter((w) => w?.id).map((w) => [w.id, w]));
+  for (const delId of deletedIdsSet || []) {
+    byId.delete(delId);
+  }
   for (const lw of localList || []) {
-    if (!lw?.id) continue;
+    if (!lw?.id || deletedIdsSet?.has(lw.id)) continue;
     if (dirtyIdsSet.has(lw.id)) {
       byId.set(lw.id, lw);
     }
@@ -582,47 +831,166 @@ function mergeWorkoutsWithRemote(localList, remoteList, dirtyIdsSet) {
   return Array.from(byId.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
 }
 
-function mergeMeasurementsWithRemote(localMeas, remoteMeas) {
+function mergeMeasurementsWithRemote(localMeas, remoteMeas, pendingSnap = state.pending) {
   if (!remoteMeas) return localMeas;
-  const byDate = new Map((remoteMeas.entries || []).map((e) => [e.date, e]));
-  for (const le of localMeas?.entries || []) {
-    if (!le?.date) continue;
-    byDate.set(le.date, { ...(byDate.get(le.date) || {}), ...le });
+  if (!localMeas) return remoteMeas;
+  if (pendingSnap?.fullReplaceMeasurements) {
+    return {
+      profile: { ...(remoteMeas.profile || {}), ...(localMeas.profile || {}) },
+      entries: [...(localMeas.entries || [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+    };
   }
+  const dirtyDates = new Set(pendingSnap?.dirtyMeasurementDates || []);
+  const deletedDates = new Set(pendingSnap?.deletedMeasurementDates || []);
+  const hasGranular = dirtyDates.size > 0 || deletedDates.size > 0 || Boolean(pendingSnap?.dirtyMeasurementProfile);
+
+  const byDate = new Map((remoteMeas.entries || []).filter((e) => e?.date).map((e) => [e.date, e]));
+  for (const d of deletedDates) byDate.delete(d);
+
+  if (hasGranular) {
+    for (const le of localMeas.entries || []) {
+      if (!le?.date || deletedDates.has(le.date)) continue;
+      if (dirtyDates.has(le.date)) {
+        byDate.set(le.date, { ...(byDate.get(le.date) || {}), ...le });
+      }
+    }
+  } else if (pendingSnap?.measurements) {
+    // Legacy pending flag without granular date list: merge non-destructively
+    for (const le of localMeas.entries || []) {
+      if (le?.date) byDate.set(le.date, { ...(byDate.get(le.date) || {}), ...le });
+    }
+  }
+
+  const mergedProfile = pendingSnap?.dirtyMeasurementProfile || (!hasGranular && pendingSnap?.measurements)
+    ? { ...(remoteMeas.profile || {}), ...(localMeas.profile || {}) }
+    : { ...(localMeas.profile || {}), ...(remoteMeas.profile || {}) };
+
   return {
-    profile: { ...(remoteMeas.profile || {}), ...(localMeas?.profile || {}) },
+    profile: mergedProfile,
     entries: Array.from(byDate.values()).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
   };
 }
 
-function mergeCatalogWithRemote(localCat, remoteCat) {
+function applyTemplateRotationById(templates, nextTemplateId) {
+  if (!nextTemplateId || !Array.isArray(templates) || templates.length < 2) return templates || [];
+  const main = templates.filter((t) => t.tag !== 'Opsiyonel');
+  const opt = templates.filter((t) => t.tag === 'Opsiyonel');
+  const idx = main.findIndex((t) => t.id === nextTemplateId);
+  if (idx === -1) return templates;
+  const rotated = [...main.slice(idx), ...main.slice(0, idx)].map((t, i) => ({
+    ...t,
+    tag: i === 0 ? 'Sıradaki' : 'Ana Plan',
+  }));
+  return [...rotated, ...opt];
+}
+
+function mergeCatalogWithRemote(localCat, remoteCat, pendingSnap = state.pending) {
   if (!remoteCat) return localCat;
-  const exByName = new Map((remoteCat.exercises || []).map((e) => [e.name, e]));
-  for (const le of localCat?.exercises || []) {
-    if (!le?.name) continue;
-    exByName.set(le.name, { ...(exByName.get(le.name) || {}), ...le });
+  if (!localCat) return remoteCat;
+  if (pendingSnap?.fullReplaceCatalog) {
+    return {
+      ...remoteCat,
+      ...localCat,
+      rules: { ...(remoteCat.rules || {}), ...(localCat.rules || {}) },
+      exerciseNotes: { ...(localCat.exerciseNotes || {}) },
+      templates: localCat.templates?.length ? localCat.templates : (remoteCat.templates || []),
+      exercises: localCat.exercises?.length ? localCat.exercises : (remoteCat.exercises || []),
+    };
   }
+
+  // Remote wins for agent-calibrated exercise targets/cues; only add user-created dirty exercises
+  const dirtyExNames = new Set(pendingSnap?.catalogDirtyExercises || []);
+  const exByName = new Map((remoteCat.exercises || []).filter((e) => e?.name).map((e) => [e.name, e]));
+  for (const le of localCat.exercises || []) {
+    if (!le?.name) continue;
+    if (dirtyExNames.has(le.name) || (le.custom && !exByName.has(le.name))) {
+      exByName.set(le.name, { ...(exByName.get(le.name) || {}), ...le });
+    }
+  }
+
+  // Templates: preserve remote calibrations unless user explicitly edited routines; apply rotation delta on top of remote
+  let mergedTemplates = Array.isArray(remoteCat.templates) && remoteCat.templates.length
+    ? remoteCat.templates
+    : (localCat.templates || []);
+  if (pendingSnap?.catalogDirtyTemplates && Array.isArray(localCat.templates)) {
+    mergedTemplates = localCat.templates;
+  } else if (pendingSnap?.catalogNextTemplateId) {
+    mergedTemplates = applyTemplateRotationById(mergedTemplates, pendingSnap.catalogNextTemplateId);
+  }
+
+  // Exercise notes: remote baseline + apply only locally dirty note keys (supports deletion tombstone)
+  const mergedNotes = { ...(remoteCat.exerciseNotes || {}) };
+  const dirtyNotes = new Set(pendingSnap?.catalogDirtyNotes || []);
+  for (const key of dirtyNotes) {
+    const val = localCat.exerciseNotes?.[key];
+    if (val && String(val).trim()) mergedNotes[key] = String(val).trim();
+    else delete mergedNotes[key];
+  }
+
   return {
-    ...remoteCat,
     ...localCat,
-    rules: { ...(remoteCat.rules || {}), ...(localCat?.rules || {}) },
-    exerciseNotes: { ...(remoteCat.exerciseNotes || {}), ...(localCat?.exerciseNotes || {}) },
-    templates: localCat?.templates?.length ? localCat.templates : (remoteCat.templates || []),
+    ...remoteCat,
+    rules: { ...(localCat.rules || {}), ...(remoteCat.rules || {}) },
+    exerciseNotes: mergedNotes,
+    templates: mergedTemplates,
     exercises: Array.from(exByName.values()),
   };
 }
 
 function setSyncStatus(status) {
   state.syncStatus = status;
+  const meta = SYNC_STATUS_META[status] || SYNC_STATUS_META.local;
   const btn = document.getElementById('syncBtn');
-  if (btn) btn.className = `icon-status-btn ${status}`;
+  if (btn) {
+    btn.className = `icon-status-btn ${status}`;
+    btn.dataset.syncStatus = status;
+    btn.setAttribute('aria-label', meta.label);
+    btn.setAttribute('title', meta.label);
+  }
+  const dot = document.getElementById('syncDot');
+  if (dot) {
+    dot.textContent = meta.glyph;
+    dot.setAttribute('aria-hidden', 'true');
+  }
 }
 
 function refreshSyncIndicator() {
-  const hasPending = state.pending.workouts || state.pending.measurements || state.pending.catalog || (state.pending.sessions?.length > 0);
   if (!hasGitHubConfig()) setSyncStatus('local');
-  else if (hasPending) setSyncStatus('pending');
+  else if (hasAnyPending()) setSyncStatus('pending');
   else setSyncStatus('synced');
+}
+
+function notifySyncError(err, silent) {
+  const status = err?.status;
+  if (status === 401 || status === 403) {
+    if (!silent || !authErrorToastShown) {
+      authErrorToastShown = true;
+      showToast('GitHub token geçersiz veya yetkisiz — Ayarlardan kontrol et', 6500);
+    }
+    return;
+  }
+  if (!silent) {
+    showToast(`Senkron hatası: ${err?.message || 'Bilinmeyen hata'}`, 4200);
+  } else if (!silentErrorToastShown) {
+    silentErrorToastShown = true;
+    showToast('Bulut senkronu başarısız — yerel kayıt güvende', 5500, {
+      label: 'Tekrar Dene',
+      onClick: () => pushPendingToGitHub(false),
+    });
+  }
+}
+
+function scheduleSyncBackoffRetry() {
+  clearTimeout(syncRetryTimer);
+  if (!hasGitHubConfig() || !hasAnyPending() || !navigator.onLine) return;
+  syncFailStreak = Math.min(syncFailStreak + 1, 5);
+  const delayMs = Math.min(300000, 15000 * Math.pow(2, syncFailStreak - 1));
+  syncRetryTimer = setTimeout(() => {
+    syncRetryTimer = null;
+    if (document.visibilityState === 'visible' && navigator.onLine && hasAnyPending()) {
+      pushPendingToGitHub(true);
+    }
+  }, delayMs);
 }
 
 async function pullFromGitHub(silent = false) {
@@ -631,7 +999,8 @@ async function pullFromGitHub(silent = false) {
     return false;
   }
   if (syncInFlight) {
-    if (!silent) showToast('Senkronizasyon devam ediyor...');
+    pullQueued = true;
+    if (!silent) showToast('Senkronizasyon devam ediyor, ardından yenilenecek...');
     return false;
   }
   syncInFlight = true;
@@ -648,8 +1017,11 @@ async function pullFromGitHub(silent = false) {
       throw failures[0].reason;
     }
 
-    if (catSettled.status === 'fulfilled' && !state.pending.catalog) {
-      state.catalog = catSettled.value.content;
+    if (catSettled.status === 'fulfilled') {
+      const remoteCat = catSettled.value.content;
+      state.catalog = state.pending.catalog
+        ? mergeCatalogWithRemote(state.catalog, remoteCat, state.pending)
+        : remoteCat;
       saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
       if (state.catalog?.exerciseNotes && typeof state.catalog.exerciseNotes === 'object') {
         state.exNotes = { ...state.catalog.exerciseNotes };
@@ -660,27 +1032,30 @@ async function pullFromGitHub(silent = false) {
     if (woSettled.status === 'fulfilled') {
       const remoteWorkouts = woSettled.value.content.workouts || [];
       const dirtyIds = new Set(Array.isArray(state.pending.dirtyWorkoutIds) ? state.pending.dirtyWorkoutIds : []);
+      const deletedIds = new Set(Array.isArray(state.pending.deletedWorkoutIds) ? state.pending.deletedWorkoutIds : []);
       for (const ps of state.pending.sessions || []) {
         if (ps?.id) dirtyIds.add(ps.id);
       }
-      if (state.pending.workouts && dirtyIds.size === 0) {
-        // Legacy pending flag without explicit dirty IDs: keep local edits non-destructively
-        const byId = new Map((state.workouts || []).map((w) => [w.id, w]));
-        for (const rw of remoteWorkouts) {
-          if (!byId.has(rw.id)) byId.set(rw.id, rw);
-        }
-        state.workouts = Array.from(byId.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+      if (state.pending.fullReplaceWorkouts || (state.pending.workouts && dirtyIds.size === 0 && deletedIds.size === 0)) {
+        state.workouts = unionLocalWins(state.workouts, remoteWorkouts);
       } else {
-        state.workouts = mergeWorkoutsWithRemote(state.workouts, remoteWorkouts, dirtyIds);
+        state.workouts = mergeWorkoutsWithRemote(state.workouts, remoteWorkouts, dirtyIds, deletedIds);
       }
       saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
     }
 
-    if (measSettled.status === 'fulfilled' && !state.pending.measurements) {
-      state.measurements = measSettled.value.content;
+    if (measSettled.status === 'fulfilled') {
+      const remoteMeas = measSettled.value.content;
+      state.measurements = state.pending.measurements
+        ? mergeMeasurementsWithRemote(state.measurements, remoteMeas, state.pending)
+        : remoteMeas;
       saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
     }
 
+    lastPullAt = Date.now();
+    authErrorToastShown = false;
+    silentErrorToastShown = false;
+    syncFailStreak = 0;
     refreshSyncIndicator();
     renderAll();
     if (!silent) showToast(failures.length ? 'Kısmen güncellendi' : 'Veriler güncellendi');
@@ -688,13 +1063,16 @@ async function pullFromGitHub(silent = false) {
   } catch (err) {
     console.error(err);
     setSyncStatus('error');
-    if (!silent) showToast(`Bağlantı hatası: ${err.message}`, 4000);
+    notifySyncError(err, silent);
     return false;
   } finally {
     syncInFlight = false;
     if (pushQueued) {
       pushQueued = false;
       setTimeout(() => pushPendingToGitHub(true), 250);
+    } else if (pullQueued) {
+      pullQueued = false;
+      setTimeout(() => pullFromGitHub(true), 250);
     }
   }
 }
@@ -704,8 +1082,7 @@ async function pushPendingToGitHub(silent = false) {
     refreshSyncIndicator();
     return false;
   }
-  const hasPending = state.pending.workouts || state.pending.measurements || state.pending.catalog || (state.pending.sessions?.length > 0);
-  if (!hasPending) {
+  if (!hasAnyPending()) {
     refreshSyncIndicator();
     if (!silent) showToast('Tüm veriler güncel');
     return true;
@@ -717,97 +1094,163 @@ async function pushPendingToGitHub(silent = false) {
 
   syncInFlight = true;
   setSyncStatus('syncing');
+  const errors = [];
   try {
     const queue = [...(state.pending.sessions || [])];
     const doneNonces = new Set();
     const doneLegacyIds = new Set();
-    try {
-      for (const sess of queue) {
-        const rawId = String(sess?.id || '').trim();
-        const safeId = SESSION_ID_RE.test(rawId) ? rawId : rawId.replace(/[^\w-]+/g, '_');
-        if (!safeId) continue;
-        const { _syncNonce, ...cleanSess } = sess;
+    for (const sess of queue) {
+      const rawId = String(sess?.id || '').trim();
+      const safeId = SESSION_ID_RE.test(rawId) ? rawId : rawId.replace(/[^\w-]+/g, '_');
+      if (!safeId) {
+        if (sess?._syncNonce) doneNonces.add(sess._syncNonce);
+        continue;
+      }
+      const { _syncNonce, ...cleanSess } = sess;
+      try {
         await ghWriteJSON(`data/sessions/${safeId}.json`, cleanSess, `workout: ${cleanSess.date} ${cleanSess.name}`);
         if (_syncNonce) doneNonces.add(_syncNonce);
         else doneLegacyIds.add(sess.id);
-      }
-    } finally {
-      if (doneNonces.size > 0 || doneLegacyIds.size > 0) {
-        state.pending.sessions = (state.pending.sessions || []).filter((s) =>
-          s._syncNonce ? !doneNonces.has(s._syncNonce) : !doneLegacyIds.has(s.id)
-        );
-        saveJSON(STORAGE_KEYS.PENDING, state.pending);
+      } catch (err) {
+        console.error(`Session push failed (${safeId}):`, err);
+        errors.push(err);
+        if (err?.status === 401 || err?.status === 403) break;
       }
     }
+    if (doneNonces.size > 0 || doneLegacyIds.size > 0) {
+      state.pending.sessions = (state.pending.sessions || []).filter((s) =>
+        s._syncNonce ? !doneNonces.has(s._syncNonce) : !doneLegacyIds.has(s.id)
+      );
+      saveJSON(STORAGE_KEYS.PENDING, state.pending);
+    }
 
-    if (state.pending.workouts) {
+    const authFailed = errors.some((e) => e?.status === 401 || e?.status === 403);
+
+    if (!authFailed && (state.pending.workouts || state.pending.deletedWorkoutIds?.length > 0)) {
       const startRev = pendingDirtyRev.workouts;
       const dirtyIdsSnapshot = new Set(Array.isArray(state.pending.dirtyWorkoutIds) ? state.pending.dirtyWorkoutIds : []);
+      const deletedIdsSnapshot = new Set(Array.isArray(state.pending.deletedWorkoutIds) ? state.pending.deletedWorkoutIds : []);
+      const fullReplaceSnapshot = Boolean(state.pending.fullReplaceWorkouts);
       let mergedResult = null;
-      await ghWriteJSON(
-        'data/workouts.json',
-        (remote) => {
-          const remoteArr = remote?.workouts || [];
-          mergedResult = dirtyIdsSnapshot.size > 0
-            ? mergeWorkoutsWithRemote(state.workouts, remoteArr, dirtyIdsSnapshot)
-            : (() => {
-                const byId = new Map((state.workouts || []).map((w) => [w.id, w]));
-                for (const rw of remoteArr) {
-                  if (!byId.has(rw.id)) byId.set(rw.id, rw);
-                }
-                return Array.from(byId.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
-              })();
-          return { workouts: mergedResult };
-        },
-        `workout: update workouts.json (${todayStr()})`
-      );
-      if (mergedResult && pendingDirtyRev.workouts === startRev) {
-        state.workouts = mergedResult;
-        saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
-        state.pending.workouts = false;
-        state.pending.dirtyWorkoutIds = [];
-        saveJSON(STORAGE_KEYS.PENDING, state.pending);
+      try {
+        await ghWriteJSON(
+          'data/workouts.json',
+          (remote) => {
+            const remoteArr = remote?.workouts || [];
+            if (fullReplaceSnapshot) {
+              mergedResult = [...(state.workouts || [])].sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+            } else if (dirtyIdsSnapshot.size > 0 || deletedIdsSnapshot.size > 0) {
+              mergedResult = mergeWorkoutsWithRemote(state.workouts, remoteArr, dirtyIdsSnapshot, deletedIdsSnapshot);
+            } else {
+              mergedResult = unionLocalWins(state.workouts, remoteArr);
+            }
+            return { workouts: mergedResult };
+          },
+          `workout: update workouts.json (${todayStr()})`
+        );
+        if (mergedResult && pendingDirtyRev.workouts === startRev) {
+          state.workouts = mergedResult;
+          saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+          state.pending.workouts = false;
+          state.pending.dirtyWorkoutIds = [];
+          state.pending.deletedWorkoutIds = [];
+          state.pending.fullReplaceWorkouts = false;
+          saveJSON(STORAGE_KEYS.PENDING, state.pending);
+        }
+      } catch (err) {
+        console.error('Workouts push failed:', err);
+        errors.push(err);
       }
     }
 
-    if (state.pending.measurements && state.measurements) {
+    if (!authFailed && state.pending.measurements && state.measurements) {
       const startRev = pendingDirtyRev.measurements;
+      const snap = {
+        measurements: true,
+        dirtyMeasurementDates: [...(state.pending.dirtyMeasurementDates || [])],
+        deletedMeasurementDates: [...(state.pending.deletedMeasurementDates || [])],
+        dirtyMeasurementProfile: Boolean(state.pending.dirtyMeasurementProfile),
+        fullReplaceMeasurements: Boolean(state.pending.fullReplaceMeasurements),
+      };
       let mergedMeas = null;
-      await ghWriteJSON(
-        'data/measurements.json',
-        (remote) => {
-          mergedMeas = mergeMeasurementsWithRemote(state.measurements, remote);
-          return mergedMeas;
-        },
-        `measurements: update (${todayStr()})`
-      );
-      if (mergedMeas && pendingDirtyRev.measurements === startRev) {
-        state.measurements = mergedMeas;
-        saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
-        state.pending.measurements = false;
-        saveJSON(STORAGE_KEYS.PENDING, state.pending);
+      try {
+        await ghWriteJSON(
+          'data/measurements.json',
+          (remote) => {
+            mergedMeas = mergeMeasurementsWithRemote(state.measurements, remote, snap);
+            return mergedMeas;
+          },
+          `measurements: update (${todayStr()})`
+        );
+        if (mergedMeas && pendingDirtyRev.measurements === startRev) {
+          state.measurements = mergedMeas;
+          saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+          state.pending.measurements = false;
+          state.pending.dirtyMeasurementDates = [];
+          state.pending.deletedMeasurementDates = [];
+          state.pending.dirtyMeasurementProfile = false;
+          state.pending.fullReplaceMeasurements = false;
+          saveJSON(STORAGE_KEYS.PENDING, state.pending);
+        }
+      } catch (err) {
+        console.error('Measurements push failed:', err);
+        errors.push(err);
       }
     }
 
-    if (state.pending.catalog && state.catalog) {
+    if (!authFailed && state.pending.catalog && state.catalog) {
       const startRev = pendingDirtyRev.catalog;
+      const snap = {
+        catalog: true,
+        catalogNextTemplateId: state.pending.catalogNextTemplateId,
+        catalogDirtyTemplates: Boolean(state.pending.catalogDirtyTemplates),
+        catalogDirtyExercises: [...(state.pending.catalogDirtyExercises || [])],
+        catalogDirtyNotes: [...(state.pending.catalogDirtyNotes || [])],
+        fullReplaceCatalog: Boolean(state.pending.fullReplaceCatalog),
+      };
       let mergedCat = null;
-      await ghWriteJSON(
-        'data/catalog.json',
-        (remote) => {
-          mergedCat = mergeCatalogWithRemote(state.catalog, remote);
-          return mergedCat;
-        },
-        `routines: update catalog.json (${todayStr()})`
-      );
-      if (mergedCat && pendingDirtyRev.catalog === startRev) {
-        state.catalog = mergedCat;
-        saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-        state.pending.catalog = false;
-        saveJSON(STORAGE_KEYS.PENDING, state.pending);
+      try {
+        await ghWriteJSON(
+          'data/catalog.json',
+          (remote) => {
+            mergedCat = mergeCatalogWithRemote(state.catalog, remote, snap);
+            return mergedCat;
+          },
+          `routines: update catalog.json (${todayStr()})`
+        );
+        if (mergedCat && pendingDirtyRev.catalog === startRev) {
+          state.catalog = mergedCat;
+          saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+          if (mergedCat.exerciseNotes && typeof mergedCat.exerciseNotes === 'object') {
+            state.exNotes = { ...mergedCat.exerciseNotes };
+            saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+          }
+          state.pending.catalog = false;
+          state.pending.catalogNextTemplateId = null;
+          state.pending.catalogDirtyTemplates = false;
+          state.pending.catalogDirtyExercises = [];
+          state.pending.catalogDirtyNotes = [];
+          state.pending.fullReplaceCatalog = false;
+          saveJSON(STORAGE_KEYS.PENDING, state.pending);
+        }
+      } catch (err) {
+        console.error('Catalog push failed:', err);
+        errors.push(err);
       }
     }
 
+    if (errors.length > 0) {
+      saveJSON(STORAGE_KEYS.PENDING, state.pending);
+      setSyncStatus('error');
+      notifySyncError(errors[0], silent);
+      scheduleSyncBackoffRetry();
+      return false;
+    }
+
+    syncFailStreak = 0;
+    authErrorToastShown = false;
+    silentErrorToastShown = false;
+    clearTimeout(syncRetryTimer);
     refreshSyncIndicator();
     if (!silent) showToast('Kaydedildi');
     return true;
@@ -815,13 +1258,17 @@ async function pushPendingToGitHub(silent = false) {
     console.error(err);
     saveJSON(STORAGE_KEYS.PENDING, state.pending);
     setSyncStatus('error');
-    if (!silent) showToast(`Kayıt hatası: ${err.message}`, 4000);
+    notifySyncError(err, silent);
+    scheduleSyncBackoffRetry();
     return false;
   } finally {
     syncInFlight = false;
     if (pushQueued) {
       pushQueued = false;
       setTimeout(() => pushPendingToGitHub(true), 250);
+    } else if (pullQueued) {
+      pullQueued = false;
+      setTimeout(() => pullFromGitHub(true), 250);
     }
   }
 }
@@ -919,9 +1366,9 @@ function createCustomExercise(rawName, muscle = 'Göğüs') {
   if (!state.catalog) state.catalog = buildStarterCatalog();
   state.catalog.exercises = [newEx, ...(state.catalog.exercises || [])];
   saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-  markPending('catalog');
+  markPendingCatalog({ exerciseName: newEx.name });
   refreshSyncIndicator();
-  if (hasGitHubConfig()) pushPendingToGitHub(true);
+  if (hasGitHubConfig()) scheduleDebouncedPush();
   return newEx.name;
 }
 
@@ -996,15 +1443,13 @@ function ensureStarterData() {
 }
 
 async function loadBundledFallback() {
-  const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  const forceGuest = new URLSearchParams(location.search).has('guest');
-  if (!isLocal || forceGuest) return;
-  if (state.catalog && state.workouts?.length > 0 && state.measurements) {
-    if (state.workouts.length > 1) {
-      state.workouts.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
-    }
-    return;
+  if (state.workouts?.length > 1) {
+    state.workouts.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
   }
+  const params = new URLSearchParams(location.search);
+  const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (!isLocal || params.has('guest') || !params.has('seed')) return;
+  if (state.catalog && state.workouts?.length > 0 && state.measurements) return;
   try {
     let res = await fetch('./seed.json');
     if (!res.ok) res = await fetch('../seed.json');
@@ -1017,8 +1462,6 @@ async function loadBundledFallback() {
     if ((!state.workouts || state.workouts.length === 0) && seed.workouts) {
       state.workouts = [...seed.workouts].sort((a, b) => (b.id || '').localeCompare(a.id || ''));
       saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
-    } else if (state.workouts?.length > 1) {
-      state.workouts.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
     }
     if (!state.measurements && seed.measurements) {
       state.measurements = seed.measurements;
@@ -1631,7 +2074,7 @@ function playChime() {
 }
 
 function triggerPRBurst() {
-  if (state.config.motion === false) return;
+  if (state.config.motion === false || !getDefaultMotionPref()) return;
   const colors = getActiveThemeMeta().burst || ['#0a84ff', '#30d158', '#f5f5f7'];
   const host = document.createElement('div');
   host.className = 'pr-burst';
@@ -1651,23 +2094,16 @@ function triggerPRBurst() {
   setTimeout(() => host.remove(), 720);
 }
 
-async function fireTimerNotification() {
-  if (document.visibilityState === 'visible') return;
-  if (!state.config.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg?.showNotification) {
-      await reg.showNotification('KADANS · Süre Doldu!', {
-        body: 'Dinlenme bitti, sıradaki sete hazırsın.',
-        icon: './icon-192.png',
-        badge: './icon-192.png',
-        tag: 'kadans-rest',
-        renotify: true,
-      });
-    } else {
-      new Notification('KADANS · Süre Doldu!', { body: 'Dinlenme bitti, sıradaki sete hazırsın.' });
-    }
-  } catch {}
+let pushAuthWarnedOnce = false;
+let restLastAnnouncedKey = '';
+
+function announceRest(msg) {
+  const el = document.getElementById('restAnnouncer');
+  if (!el) return;
+  el.textContent = '';
+  requestAnimationFrame(() => {
+    el.textContent = msg;
+  });
 }
 
 async function acquireWakeLock() {
@@ -1755,6 +2191,28 @@ async function syncWebPushState() {
   } catch {}
 }
 
+async function resubscribeNativeWebPush() {
+  if (!supportsNativeWebPush() || Notification.permission !== 'granted') return null;
+  try {
+    const keyRes = await fetch(`${PUSH_WORKER_URL}/vapid-public-key`, { cache: 'no-store' });
+    const keyData = await keyRes.json();
+    if (!keyRes.ok || !keyData?.publicKey) return null;
+    const reg = await navigator.serviceWorker.ready;
+    const oldSub = await reg.pushManager.getSubscription();
+    if (oldSub) {
+      try { await oldSub.unsubscribe(); } catch {}
+    }
+    const fresh = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(keyData.publicKey),
+    });
+    state.webPushSub = fresh.toJSON();
+    return state.webPushSub;
+  } catch {
+    return null;
+  }
+}
+
 async function enableNativeWebPush() {
   if (isIOSDevice() && !isStandalonePWA()) {
     showToast("iPhone'da önce Paylaş → Ana Ekrana Ekle ile açmalısın", 3800);
@@ -1791,6 +2249,7 @@ async function enableNativeWebPush() {
 
     state.webPushSub = sub.toJSON();
     state.config.nativePush = true;
+    pushAuthWarnedOnce = false;
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
     triggerHaptic('success');
     showToast('KADANS bildirimleri açıldı!', 2800);
@@ -1841,7 +2300,7 @@ async function ensureActivePushSub() {
   }
 }
 
-async function scheduleNativeWebPush(delaySec, exerciseName = '') {
+async function scheduleNativeWebPush(delaySec, exerciseName = '', retriedAfter410 = false) {
   if (!state.config.nativePush) return false;
   const seq = nextWebPushSeq();
   const sub = await ensureActivePushSub();
@@ -1861,6 +2320,27 @@ async function scheduleNativeWebPush(delaySec, exerciseName = '') {
         tag: 'kadans-rest',
       }),
     });
+    if (res.status === 410) {
+      if (!retriedAfter410) {
+        const fresh = await resubscribeNativeWebPush();
+        if (fresh?.endpoint) {
+          const rem = Math.round(getRestRemainingMs() / 1000);
+          if (rem >= 3) return scheduleNativeWebPush(rem, exerciseName, true);
+          return true;
+        }
+      }
+      state.webPushSub = null;
+      state.config.nativePush = false;
+      saveJSON(STORAGE_KEYS.CONFIG, state.config);
+      renderSettingsTab();
+      showToast('Bildirim aboneliğinin süresi doldu — Ayarlardan yeniden aç', 5500);
+      return false;
+    }
+    if (res.status === 401 && !pushAuthWarnedOnce) {
+      pushAuthWarnedOnce = true;
+      showToast('Push Worker anahtarı geçersiz veya eksik — Ayarlardan kontrol et', 5500);
+      return false;
+    }
     return res.ok;
   } catch {
     return false;
@@ -1894,6 +2374,23 @@ async function testNativeWebPush(delaySec = 5) {
       headers: pushWorkerHeaders(),
       body: JSON.stringify({ subscription: sub, delaySec }),
     });
+    if (res.status === 410) {
+      const fresh = await resubscribeNativeWebPush();
+      if (fresh?.endpoint) {
+        const retry = await fetch(`${PUSH_WORKER_URL}/test`, {
+          method: 'POST',
+          headers: pushWorkerHeaders(),
+          body: JSON.stringify({ subscription: fresh, delaySec }),
+        });
+        return retry.ok;
+      }
+      showToast('Bildirim aboneliği yenilenemedi — kapatıp tekrar aç', 4500);
+      return false;
+    }
+    if (res.status === 401) {
+      showToast('Push Worker anahtarı geçersiz veya eksik', 4500);
+      return false;
+    }
     return res.ok;
   } catch {
     return false;
@@ -1924,7 +2421,7 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, 
   await cancelNtfyPush(seqId);
   if (isRest && (myGen !== ntfyOpGen || !state.timer.endAt)) return false;
   try {
-    const iconUrl = new URL('./icon-192.png', location.href).href;
+    const iconUrl = new URL('./icon-192.png?v=40', location.href).href;
     const clickUrl = new URL('./', location.href).href;
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -1965,10 +2462,10 @@ function tickRestTimer() {
     return;
   }
   const remMs = getRestRemainingMs();
-  // App is open and visible right before 00:00 -> quietly cancel remote lock-screen push to avoid duplicate banner
+  // App is open and visible right at 00:00 -> quietly cancel remote lock-screen push to avoid duplicate banner
   if (
     remMs > 0 &&
-    remMs <= 2000 &&
+    remMs <= 350 &&
     document.visibilityState === 'visible' &&
     !state.timer.fgPushCancelled
   ) {
@@ -1985,7 +2482,6 @@ function tickRestTimer() {
     const overdueMs = -remMs;
     const hadRemotePush = isNativeWebPushEnabled() || Boolean(cleanNtfyTopic(state.config.ntfyTopic));
     state.timer.endAt = 0;
-    state.timer.ntfySeqId = '';
     state.timer.fgPushCancelled = false;
     saveJSON(STORAGE_KEYS.TIMER, state.timer);
     clearInterval(state.restInterval);
@@ -1996,8 +2492,8 @@ function tickRestTimer() {
     if (overdueMs <= 60000) {
       if (shouldPlayChime) {
         playChime();
-        fireTimerNotification();
       }
+      announceRest('Dinlenme süresi doldu, sıradaki sete hazırsın.');
       state.restDoneUntil = Date.now() + 4500;
       clearTimeout(state.restDoneTimer);
       state.restDoneTimer = setTimeout(() => {
@@ -2018,6 +2514,7 @@ function startRestTimer(seconds, exerciseName = '') {
   clearTimeout(state.restDoneTimer);
   state.restDoneUntil = 0;
   state.restTipOpen = false;
+  restLastAnnouncedKey = '';
 
   const sec = seconds ?? (Number(state.config.restSec) || 90);
   const exZones = exerciseName ? getExerciseInfo(exerciseName).primary : null;
@@ -2025,13 +2522,13 @@ function startRestTimer(seconds, exerciseName = '') {
   state.timer = {
     endAt: Date.now() + sec * 1000,
     totalSec: sec,
-    ntfySeqId: NTFY_REST_SEQ,
     exerciseName: exerciseName || '',
     fgPushCancelled: false,
   };
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   clearInterval(state.restInterval);
   acquireWakeLock();
+  announceRest(`Dinlenme başladı: ${sec} saniye.`);
   renderRestBanner();
   state.restInterval = setInterval(tickRestTimer, 250);
 
@@ -2087,16 +2584,20 @@ function adjustRestTimer(deltaSec) {
 }
 
 function stopRestTimer() {
+  const hadTimer = Boolean(state.timer?.endAt);
   clearTimeout(ntfyAdjustTimeout);
   clearTimeout(state.restDoneTimer);
   state.restDoneUntil = 0;
   state.restTipOpen = false;
+  restLastAnnouncedKey = '';
   ntfyOpGen++;
-  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, ntfySeqId: '', exerciseName: '', fgPushCancelled: false };
+  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, exerciseName: '', fgPushCancelled: false };
   state.restTip = null;
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
-  cancelNativeWebPush();
-  cancelNtfyPush(NTFY_REST_SEQ);
+  if (hadTimer) {
+    cancelNativeWebPush();
+    cancelNtfyPush(NTFY_REST_SEQ);
+  }
   clearInterval(state.restInterval);
   state.restInterval = null;
   releaseWakeLock();
@@ -2145,6 +2646,11 @@ function renderRestBanner() {
       } else {
         tipEl.classList.add('hidden');
       }
+    }
+
+    if (remSec === 10 && restLastAnnouncedKey !== '10s') {
+      restLastAnnouncedKey = '10s';
+      announceRest('Son 10 saniye.');
     }
 
     const isUrgent = remSec <= 3;
@@ -2201,6 +2707,7 @@ function formatHeaderDate() {
 function renderHeader() {
   if (isAtelierUI()) {
     renderAtelierHeader(getStudioCtx());
+    setSyncStatus(state.syncStatus);
     return;
   }
   const left = document.getElementById('headerLeft');
@@ -2209,12 +2716,12 @@ function renderHeader() {
   const centerBtn = document.getElementById('btnQuickStartEmpty');
   if (centerBtn) {
     centerBtn.classList.toggle('is-live', Boolean(state.active));
-    centerBtn.setAttribute('aria-label', state.active ? 'Aktif antrenmana dön' : 'Boş antrenman başlat');
-    centerBtn.title = state.active ? 'Aktif antrenmana dön' : 'Boş antrenman başlat';
+    centerBtn.setAttribute('aria-label', state.active ? 'Aktif antrenmana dön' : 'Serbest antrenman başlat');
+    centerBtn.title = state.active ? 'Aktif antrenmana dön' : 'Serbest antrenman başlat';
   }
 
   if (state.tab === 'workout' && state.active) {
-    left.innerHTML = `<input id="headerWorkoutName" class="header-inline-input" value="${esc(state.active.name)}" aria-label="Antrenman adı" />`;
+    left.innerHTML = `<input id="headerWorkoutName" class="header-inline-input" value="${esc(state.active.name)}" aria-label="Antrenman adı" title="Antrenman adını düzenle" />`;
     right.innerHTML = `<button id="headerFinishBtn" class="header-finish-btn" type="button">Bitir</button>`;
     document.getElementById('headerWorkoutName').addEventListener('input', (e) => {
       state.active.name = e.target.value;
@@ -2240,15 +2747,16 @@ function renderHeader() {
   }
 
   right.innerHTML = `
-    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Arayüz değiştir" aria-label="Arayüz değiştir">
+    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Arayüz değiştir" aria-label="Klasik arayüz, değiştirmek için dokun">
       <span class="ui-quick-dot" aria-hidden="true"></span>
       <span>Klasik</span>
     </button>
     <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
-      <span id="syncDot" class="status-dot"></span>
+      <span id="syncDot" class="status-dot" aria-hidden="true"></span>
       ${SVG_SYNC}
     </button>
   `;
+  setSyncStatus(state.syncStatus);
 
   document.getElementById('btnQuickUiSwitch')?.addEventListener('click', () => {
     cycleUiMode();
@@ -3027,9 +3535,9 @@ function saveExerciseSetupNote(name, rawNote) {
   if (state.catalog) {
     state.catalog.exerciseNotes = { ...nextNotes };
     saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-    markPending('catalog');
+    markPendingCatalog({ noteKey: name });
     refreshSyncIndicator();
-    if (hasGitHubConfig()) pushPendingToGitHub(true);
+    if (hasGitHubConfig()) scheduleDebouncedPush();
   }
 }
 
@@ -3047,12 +3555,23 @@ function rotateNextRoutineIfMain(finishedTemplateId) {
   }));
   state.catalog.templates = [...rotated, ...opt];
   saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-  markPending('catalog');
+  markPendingCatalog({ nextTemplateId: rotated[0].id });
   return rotated[0];
 }
 
-async function finishActiveWorkout() {
+async function commitFinishActiveWorkout({ markUncheckedDone = false, overrideDurationMin = null } = {}) {
   if (!state.active) return;
+
+  if (markUncheckedDone) {
+    for (const ex of state.active.exercises || []) {
+      for (const s of ex.sets || []) {
+        if (!s.done && toNum(s.reps) > 0 && (toNum(s.weight) > 0 || s.warmup)) {
+          s.done = true;
+          if (!ex.firstDoneAt) ex.firstDoneAt = Date.now();
+        }
+      }
+    }
+  }
 
   const prsByEx = new Map();
   const orderedSource = state.active.exercises
@@ -3071,8 +3590,8 @@ async function finishActiveWorkout() {
       const doneSets = ex.sets
         .filter((s) => s.done && toNum(s.reps) > 0)
         .map((s) => {
-          const wVal = toNum(s.weight);
-          const rVal = Math.round(toNum(s.reps));
+          const wVal = Math.min(500, Math.max(0, toNum(s.weight)));
+          const rVal = Math.min(100, Math.max(1, Math.round(toNum(s.reps))));
           if (!s.warmup && rec.count > 0 && wVal > 0 && rVal > 0) {
             const rm = est1RM(wVal, rVal);
             const vol = wVal * rVal;
@@ -3109,11 +3628,10 @@ async function finishActiveWorkout() {
     return;
   }
 
-  let durationMin = Math.max(1, Math.round((Date.now() - state.active.startedAt) / 60000));
-  if (durationMin > 240) {
-    const keep = confirm(`Antrenman süresi ${durationMin} dk görünüyor (sayaç açık kalmış olabilir). 60 dk olarak kaydedilsin mi?`);
-    if (keep) durationMin = 60;
-  }
+  const rawDuration = Math.max(1, Math.round((Date.now() - state.active.startedAt) / 60000));
+  const durationMin = Number.isFinite(Number(overrideDurationMin)) && Number(overrideDurationMin) >= 1
+    ? Math.min(600, Math.round(Number(overrideDurationMin)))
+    : rawDuration;
 
   const baseId = `${state.active.date}_${state.active.startTime.replace(':', '')}`;
   const existingIds = new Set((state.workouts || []).map((w) => w.id));
@@ -3141,6 +3659,7 @@ async function finishActiveWorkout() {
     date: state.active.date,
     startTime: state.active.startTime,
     durationMin,
+    updatedAt: Date.now(),
     name: state.active.name.trim() || 'Antrenman',
     templateId: state.active.templateId,
     prs: prsHit.length,
@@ -3177,6 +3696,81 @@ async function finishActiveWorkout() {
   if (hasGitHubConfig()) {
     await pushPendingToGitHub(true);
   }
+}
+
+async function finishActiveWorkout() {
+  if (!state.active) return;
+
+  let doneCount = 0;
+  let filledUncheckedCount = 0;
+  let zeroWeightWorkCount = 0;
+  let totalVol = 0;
+  for (const ex of state.active.exercises || []) {
+    const info = getExerciseInfo(ex.name);
+    const isBw = String(info?.equipment || '').toLowerCase() === 'bodyweight';
+    for (const s of ex.sets || []) {
+      const r = toNum(s.reps);
+      const w = toNum(s.weight);
+      if (s.done && r > 0) {
+        doneCount++;
+        if (!s.warmup) {
+          totalVol += w * r;
+          if (!isBw && w <= 0) zeroWeightWorkCount++;
+        }
+      } else if (!s.done && r > 0 && w > 0) {
+        filledUncheckedCount++;
+      }
+    }
+  }
+
+  if (doneCount === 0 && filledUncheckedCount === 0) {
+    showToast('En az 1 seti tamamla');
+    return;
+  }
+
+  const rawDuration = Math.max(1, Math.round((Date.now() - state.active.startedAt) / 60000));
+  const isLongDuration = rawDuration > 240;
+
+  const lines = [];
+  if (doneCount > 0) {
+    lines.push(`${doneCount} tamamlanan set · ${Math.round(totalVol).toLocaleString('tr-TR')} kg hacim kaydedilecek.`);
+  }
+  if (filledUncheckedCount > 0) {
+    lines.push(`${filledUncheckedCount} setin ağırlığı girilmiş ama işaretlenmemiş — işaretlemeden bitirirsen bu setler kaydedilmez.`);
+  }
+  if (zeroWeightWorkCount > 0) {
+    lines.push(`Uyarı: ${zeroWeightWorkCount} çalışma seti 0 kg olarak işaretlenmiş.`);
+  }
+  if (isLongDuration) {
+    lines.push(`Sayaç ${rawDuration} dk görünüyor (açık kalmış olabilir). Kaydedilecek süreyi aşağıdan düzeltebilirsin.`);
+  }
+
+  const actions = [];
+  if (filledUncheckedCount > 0) {
+    actions.push({
+      label: `İşaretleyip Bitir (${doneCount + filledUncheckedCount} set)`,
+      variant: 'primary',
+      onClick: (val) => commitFinishActiveWorkout({ markUncheckedDone: true, overrideDurationMin: isLongDuration ? val : null }),
+    });
+  }
+  if (doneCount > 0) {
+    actions.push({
+      label: filledUncheckedCount > 0 ? `Sadece İşaretlileri Kaydet (${doneCount} set)` : 'Antrenmanı Bitir & Kaydet',
+      variant: filledUncheckedCount > 0 ? 'tinted' : 'primary',
+      onClick: (val) => commitFinishActiveWorkout({ markUncheckedDone: false, overrideDurationMin: isLongDuration ? val : null }),
+    });
+  }
+  actions.push({ label: 'Antrenmana Dön', variant: 'ghost', onClick: () => {} });
+
+  openActionDialog({
+    title: 'Antrenmanı Bitir',
+    subtitle: state.active.name || 'Antrenman',
+    message: lines.join('\n\n'),
+    input: isLongDuration
+      ? { label: 'Süre (dakika)', value: '60', inputmode: 'numeric', placeholder: '60' }
+      : null,
+    actions,
+  });
 }
 
 function cancelActiveWorkout() {
@@ -3359,13 +3953,17 @@ function renderWorkoutTab() {
     if (templates.length === 0) {
       el.innerHTML = `
         <div class="featured-card">
-          <div class="hero-eyebrow-pill">Kurulum</div>
-          <div class="hero-title">GitHub Bağlantısı</div>
-          <div class="hero-ex-line" style="margin-bottom:16px;">Programlarını ve geçmiş kayıtlarını çekmek için Ayarlar'dan bağlan.</div>
-          <button class="btn btn-primary btn-block" id="btnGoSync" type="button">Ayarlara Git</button>
+          <div class="hero-eyebrow-pill">Başlangıç</div>
+          <div class="hero-title">İlk Rutinini Oluştur</div>
+          <div class="hero-ex-line" style="margin-bottom:16px;">Uygulama tamamen çevrimdışı çalışır. Kendi rutinini kurabilir veya serbest antrenmanla hemen başlayabilirsin.</div>
+          <button class="btn btn-primary btn-block" id="btnCreateFirstRoutine" type="button">${ICONS.plus}<span>İlk Rutinini Oluştur</span></button>
         </div>
-        <button class="btn btn-secondary btn-block" id="btnStartEmpty" type="button">Serbest Antrenman</button>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <button class="btn btn-secondary" id="btnStartEmpty" type="button">Serbest Antrenman</button>
+          <button class="btn btn-tinted" id="btnGoSync" type="button">GitHub Bağla</button>
+        </div>
       `;
+      el.querySelector('#btnCreateFirstRoutine')?.addEventListener('click', () => openRoutineModal('__new__'));
       el.querySelector('#btnGoSync')?.addEventListener('click', () => switchTab('settings'));
       el.querySelector('#btnStartEmpty')?.addEventListener('click', () => startWorkoutFromTemplate('__empty__'));
       return;
@@ -3384,12 +3982,10 @@ function renderWorkoutTab() {
             <div class="hero-title">${esc(featured.name)}</div>
             <div class="hero-meta-row">
               <span class="hero-meta-item">${ICONS.clock}<span>${heroMeta.estMin} dk</span></span>
-              <span class="hero-meta-sep">·</span>
-              <span class="hero-meta-item">${ICONS.layers}<span>${featured.exercises.length} hrk</span></span>
-              <span class="hero-meta-sep">·</span>
+              <span class="hero-meta-item">${ICONS.layers}<span>${featured.exercises.length} hareket</span></span>
               <span class="hero-meta-item">${ICONS.bolt}<span>${heroMeta.totalSets} set</span></span>
             </div>
-            <div class="hero-ex-line">${esc(featuredNames)}</div>
+            <div class="hero-ex-line" title="${esc(featuredNames)}">${esc(featuredNames)}</div>
           </div>
           ${renderMiniMusclePreviewSVG(heroMeta.primary, heroMeta.secondary)}
         </div>
@@ -3397,28 +3993,28 @@ function renderWorkoutTab() {
       </div>
 
       <button class="surface week-card is-clickable" id="btnOpenCalendar" type="button" aria-label="Antrenman takvimini aç">
-        <div class="row-between">
+        <span class="row-between">
           <span class="card-head-ico">${ICONS.calendar}<span>Bu Hafta</span></span>
           <span class="week-card-right">
-            ${weeklyStreak >= 1 ? `<span class="streak-pill">${ICONS.flame}<span>${weeklyStreak} hf</span></span>` : ''}
-            <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:var(--fill); color:var(--text-2);'}">${weekCount} / 3 seans</span>
+            ${weeklyStreak >= 1 ? `<span class="streak-pill">${ICONS.flame}<span>${weeklyStreak} hafta</span></span>` : ''}
+            <span class="cal-stat-pill" style="${weekCount >= 3 ? '' : 'background:var(--surface-2); color:var(--text-2);'}">${weekCount} / 3 seans</span>
             ${SVG_CHEV}
           </span>
-        </div>
-        <div class="week-grid">
+        </span>
+        <span class="week-grid">
           ${weekDays.map((d) => `
-            <div class="week-day ${d.trained ? 'trained' : ''} ${d.isToday ? 'today' : ''}">
+            <span class="week-day ${d.trained ? 'trained' : ''} ${d.isToday ? 'today' : ''}">
               <span class="week-day-lbl">${d.label}</span>
               <span class="week-ring">${d.trained ? SVG_CHECK : ''}</span>
-            </div>
+            </span>
           `).join('')}
-        </div>
+        </span>
       </button>
 
       ${tip ? `
         <div class="tip-ticker" id="homeTipStrip">
           <span class="tip-ticker-ico" aria-hidden="true">${ICONS.spark}</span>
-          <button class="tip-ticker-viewport" id="btnOpenTipsModal" type="button" aria-label="Tüm tavsiyeleri gör">
+          <button class="tip-ticker-viewport" id="btnOpenTipsModal" type="button" aria-label="Tüm püf noktalarını gör">
             <span class="tip-ticker-track">
               <span class="tip-ticker-item"><strong>${esc(tip.title)}</strong> — ${esc(tip.text)}</span>
               <span class="tip-ticker-sep" aria-hidden="true">·</span>
@@ -3426,7 +4022,7 @@ function renderWorkoutTab() {
               <span class="tip-ticker-sep" aria-hidden="true">·</span>
             </span>
           </button>
-          <button class="tip-ticker-next" id="btnNextHomeTip" type="button" aria-label="Sonraki tavsiye">${ICONS.refresh}</button>
+          <button class="tip-ticker-next" id="btnNextHomeTip" type="button" aria-label="Sonraki püf noktası">${ICONS.refresh}</button>
         </div>
       ` : ''}
 
@@ -3560,25 +4156,28 @@ function renderWorkoutTab() {
       const livePR = getLivePeakPR(ex.name, info);
       if (livePR) metaBits.push(`PR ${livePR.weight}×${livePR.reps}`);
 
+      const hasWarmup = ex.sets.some((s) => s.warmup);
+      const hasAnyDone = ex.sets.some((s) => s.done);
       const firstUndoneIdx = ex.sets.findIndex((x) => !x.done);
       let workNum = 0;
       const rows = ex.sets.map((s, setIdx) => {
         if (!s.warmup) workNum++;
+        const setLbl = s.warmup ? 'ısınma seti' : `Set ${workNum}`;
         const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
         const prevTxt = s.warmup ? 'Isınma' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
         const isNext = setIdx === firstUndoneIdx;
         return `
           <div class="set-swipe-wrap" data-swipe-set="${exIdx}:${setIdx}">
-            <button class="set-swipe-del" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti sil">Sil</button>
+            <button class="set-swipe-del" type="button" tabindex="-1" aria-hidden="true" data-del-set-row="${exIdx}:${setIdx}">Sil</button>
             <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
-              <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}">${s.warmup ? 'W' : workNum}</button>
-              <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}">
+              <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.warmup)}" aria-label="${esc(setLbl)} — ısınma durumunu değiştir">${s.warmup ? 'W' : workNum}</button>
+              <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}" aria-label="${esc(setLbl)} önceki değer: ${esc(prevTxt)}">
                 ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
               </button>
-              <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
-              <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
-              <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">${SVG_CHECK}</button>
-              <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti kaldır" title="Seti kaldır">${SVG_X}</button>
+              <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
+              <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
+              <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="${esc(setLbl)} ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
+              <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="${esc(setLbl)} kaldır" title="Seti kaldır">${SVG_X}</button>
             </div>
           </div>
         `;
@@ -3598,9 +4197,9 @@ function renderWorkoutTab() {
             <div class="ex-head-actions">
               <button class="icon-quiet-btn" type="button" data-toggle-collapse="${exIdx}" title="Kartı daralt" aria-label="Kartı daralt">${ICONS.arrowUp}</button>
               <button class="icon-quiet-btn" type="button" data-swap-ex="${exIdx}" title="Alternatif hareketle değiştir" aria-label="Alternatif hareketle değiştir">${ICONS.swap}</button>
-              <button class="icon-quiet-btn ${setupNote || isEditingNote ? 'is-note-active' : ''}" type="button" data-edit-ex-note="${exIdx}" title="Makine ayar notu" aria-label="Makine ayar notu">${ICONS.sliders}</button>
+              <button class="icon-quiet-btn ${setupNote || isEditingNote ? 'is-note-active' : ''}" type="button" data-edit-ex-note="${exIdx}" aria-expanded="${Boolean(isEditingNote)}" title="Makine ayar notu" aria-label="Makine ayar notu">${ICONS.sliders}</button>
               ${(nextEx || inSuperset) ? `
-                <button class="icon-quiet-btn ${inSuperset ? 'is-ss-active' : ''}" type="button" data-toggle-superset="${exIdx}" title="${inSuperset ? 'Süper seti ayır' : 'Alttaki hareketle süper set yap'}" aria-label="Süper set">${ICONS.link}</button>
+                <button class="icon-quiet-btn ${inSuperset ? 'is-ss-active' : ''}" type="button" data-toggle-superset="${exIdx}" aria-pressed="${Boolean(inSuperset)}" title="${inSuperset ? 'Süper seti ayır' : 'Alttaki hareketle süper set yap'}" aria-label="${inSuperset ? 'Süper seti ayır' : 'Alttaki hareketle süper set yap'}">${ICONS.link}</button>
               ` : ''}
               <button class="icon-quiet-btn" type="button" data-remove-ex="${exIdx}" aria-label="Hareketi kaldır">${SVG_X}</button>
             </div>
@@ -3635,7 +4234,7 @@ function renderWorkoutTab() {
 
           <div class="ex-add-row">
             <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ Set Ekle</button>
-            <button class="btn btn-tinted btn-sm" type="button" data-add-warmup="${exIdx}" title="Çalışma ağırlığının %50 ve %75'inden ısınma seti ekle">+ Isınma</button>
+            <button class="btn btn-tinted btn-sm" type="button" data-add-warmup="${exIdx}" ${hasWarmup || hasAnyDone ? 'disabled' : ''} title="Çalışma ağırlığının %50 ve %75'inden ısınma seti ekle">+ Isınma</button>
             ${allDone ? `<button class="btn btn-sm btn-close-ex" type="button" data-toggle-collapse="${exIdx}">✓ Kapat</button>` : ''}
           </div>
         </div>
@@ -3645,7 +4244,7 @@ function renderWorkoutTab() {
     <button id="btnOpenExPicker" class="btn btn-primary btn-block" style="margin-bottom:14px;" type="button">+ Hareket Ekle</button>
 
     <div class="inset-list">
-      <button class="inset-row" id="btnToggleCardio" type="button">
+      <button class="inset-row" id="btnToggleCardio" type="button" aria-expanded="${Boolean(state.activeCardioOpen)}">
         <span class="row-title">Kardiyo</span>
         <span class="row-right ${cardioFmt ? 'positive' : ''}">${esc(cardioSummary)} ${SVG_CHEV}</span>
       </button>
@@ -3806,11 +4405,31 @@ function bindActiveWorkoutEvents(el) {
     });
   });
 
+  const getScrollBehavior = () => (state.config.motion === false || !getDefaultMotionPref() ? 'instant' : 'smooth');
+
+  const rerenderWorkoutKeepFocus = (focusAttr, focusVal) => {
+    renderWorkoutTab();
+    if (focusAttr && focusVal != null) {
+      const nextEl = document.querySelector(`#tab-workout [${focusAttr}="${CSS.escape(String(focusVal))}"]`);
+      nextEl?.focus?.({ preventScroll: true });
+    }
+  };
+
   el.querySelectorAll('[data-add-warmup]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const ei = Number(btn.dataset.addWarmup);
       const ex = state.active.exercises[ei];
       if (!ex) return;
+      if (ex.sets.some((s) => s.warmup)) {
+        triggerHaptic('light');
+        showToast('Bu harekette ısınma setleri zaten var');
+        return;
+      }
+      if (ex.sets.some((s) => s.done)) {
+        triggerHaptic('light');
+        showToast('Çalışma seti başladıktan sonra ısınma eklenmez');
+        return;
+      }
       const firstWork = ex.sets.find((s) => !s.warmup && Number(s.weight) > 0);
       const baseW = Number(firstWork?.weight) || 40;
       const round25 = (v) => Math.max(5, Math.round(v / 2.5) * 2.5);
@@ -3828,7 +4447,7 @@ function bindActiveWorkoutEvents(el) {
       playTapPop();
       persistActive();
       renderWorkoutTab();
-      if (moved) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (moved) window.scrollTo({ top: 0, behavior: getScrollBehavior() });
       showToast(`${warmups.length} ısınma seti eklendi`);
     });
   });
@@ -3846,7 +4465,7 @@ function bindActiveWorkoutEvents(el) {
       triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
-      if (shouldScrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (shouldScrollTop) window.scrollTo({ top: 0, behavior: getScrollBehavior() });
     });
   });
 
@@ -3894,12 +4513,15 @@ function bindActiveWorkoutEvents(el) {
       let val = e.target.value;
       if (field === 'reps') {
         val = val.replace(/[^0-9]/g, '').slice(0, 3);
+        if (val && Number(val) > 100) val = '100';
       } else {
         val = val.replace(/[^0-9.,]/g, '');
         const firstSep = val.search(/[.,]/);
         if (firstSep !== -1) {
           val = val.slice(0, firstSep + 1) + val.slice(firstSep + 1).replace(/[.,]/g, '');
         }
+        const parsedW = Number(val.replace(',', '.'));
+        if (Number.isFinite(parsedW) && parsedW > 500) val = '500';
       }
       if (val !== e.target.value) e.target.value = val;
       s[field] = val;
@@ -3921,20 +4543,22 @@ function bindActiveWorkoutEvents(el) {
 
   el.querySelectorAll('[data-toggle-warmup]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const [ei, si] = btn.dataset.toggleWarmup.split(':').map(Number);
+      const key = btn.dataset.toggleWarmup;
+      const [ei, si] = key.split(':').map(Number);
       const ex = state.active.exercises[ei];
       const s = ex.sets[si];
       s.warmup = !s.warmup;
       s.pr = (s.done && !s.warmup) ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps), s) : '';
       persistActive();
-      renderWorkoutTab();
+      rerenderWorkoutKeepFocus('data-toggle-warmup', key);
     });
   });
 
   el.querySelectorAll('[data-toggle-done]').forEach((btn) => {
     btn.addEventListener('click', () => {
       unlockAudio();
-      const [ei, si] = btn.dataset.toggleDone.split(':').map(Number);
+      const key = btn.dataset.toggleDone;
+      const [ei, si] = key.split(':').map(Number);
       const ex = state.active.exercises[ei];
       const s = ex.sets[si];
       if (!s.done && toNum(s.reps) <= 0) {
@@ -3977,8 +4601,8 @@ function bindActiveWorkoutEvents(el) {
         triggerHaptic('light');
       }
       persistActive();
-      renderWorkoutTab();
-      if (shouldScrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+      rerenderWorkoutKeepFocus('data-toggle-done', key);
+      if (shouldScrollTop) window.scrollTo({ top: 0, behavior: getScrollBehavior() });
     });
   });
 
@@ -3986,7 +4610,8 @@ function bindActiveWorkoutEvents(el) {
     btn.addEventListener('click', () => {
       const ei = Number(btn.dataset.addSet);
       const sets = state.active.exercises[ei].sets;
-      const prev = sets[sets.length - 1] || { weight: '', reps: 10 };
+      const lastWork = [...sets].reverse().find((s) => !s.warmup);
+      const prev = lastWork || sets[sets.length - 1] || { weight: '', reps: 10 };
       sets.push({ weight: prev.weight, reps: prev.reps, warmup: false, done: false });
       state.active.exercises[ei].collapsed = false;
       const inFocus = isFocusCockpitUI() && state.atelierActiveView === 'focus';
@@ -3994,7 +4619,7 @@ function bindActiveWorkoutEvents(el) {
       triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
-      if (moved) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (moved) window.scrollTo({ top: 0, behavior: getScrollBehavior() });
     });
   });
 
@@ -4012,7 +4637,7 @@ function bindActiveWorkoutEvents(el) {
     triggerHaptic('light');
     persistActive();
     renderWorkoutTab();
-    showToast('Set kaldırıldı', 4200, {
+    showToast('Set kaldırıldı', 6000, {
       label: 'Geri Al',
       onClick: () => {
         const targetEx = (exUid && state.active?.exercises?.find((e) => e._uid === exUid))
@@ -4046,12 +4671,14 @@ function bindActiveWorkoutEvents(el) {
     }
   };
 
+  if (el._swipeCloseAbort) el._swipeCloseAbort.abort();
+  el._swipeCloseAbort = new AbortController();
   el.addEventListener('click', (e) => {
     if (!openSwipedWrap) return;
     if (!openSwipedWrap.contains(e.target)) {
       closeOpenSwipe();
     }
-  });
+  }, { signal: el._swipeCloseAbort.signal });
 
   el.querySelectorAll('[data-swipe-set]').forEach((wrap) => {
     const row = wrap.querySelector('.set-row');
@@ -4134,18 +4761,50 @@ function bindActiveWorkoutEvents(el) {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.removeEx);
       const ex = state.active.exercises[idx];
-      const hasDone = ex?.sets?.some((s) => s.done);
+      if (!ex) return;
+      const hasDone = ex.sets?.some((s) => s.done);
       if (hasDone && !confirm(`${ex.name} hareketini ve tamamlanan setlerini kaldırmak istiyor musun?`)) {
         return;
       }
-      if (ex?.supersetId) {
+      const removedEx = structuredClone ? structuredClone(ex) : JSON.parse(JSON.stringify(ex));
+      const hadSupersetPartners = [];
+      if (ex.supersetId) {
         const sid = ex.supersetId;
-        state.active.exercises.forEach((item) => { if (item.supersetId === sid) delete item.supersetId; });
+        state.active.exercises.forEach((item) => {
+          if (item !== ex && item.supersetId === sid) {
+            hadSupersetPartners.push(item._uid || item.name);
+            delete item.supersetId;
+          }
+        });
       }
       state.active.exercises.splice(idx, 1);
+      // Focus neighbor exercise instead of jumping to index 0
+      const neighbor = state.active.exercises[Math.min(idx, state.active.exercises.length - 1)] || null;
+      state.atelierFocusExUid = neighbor?._uid || null;
+      state.atelierFocusExName = neighbor?.name || null;
       triggerHaptic('light');
       persistActive();
       renderWorkoutTab();
+      showToast(`${removedEx.name} kaldırıldı`, 6000, {
+        label: 'Geri Al',
+        onClick: () => {
+          if (!state.active) return;
+          const insertAt = Math.min(idx, state.active.exercises.length);
+          state.active.exercises.splice(insertAt, 0, removedEx);
+          if (removedEx.supersetId && hadSupersetPartners.length) {
+            state.active.exercises.forEach((item) => {
+              if (hadSupersetPartners.includes(item._uid || item.name)) {
+                item.supersetId = removedEx.supersetId;
+              }
+            });
+          }
+          state.atelierFocusExUid = removedEx._uid || null;
+          state.atelierFocusExName = removedEx.name;
+          triggerHaptic('light');
+          persistActive();
+          renderWorkoutTab();
+        },
+      });
     });
   });
 }
@@ -4247,6 +4906,7 @@ function renderSessionModalContent(workoutId) {
       <button class="btn btn-primary" id="btnSessionPng" type="button">${ICONS.share}<span>Seans Kartı</span></button>
       <button class="btn btn-tinted" id="btnCopySession" type="button">Özeti Kopyala</button>
     </div>
+    <button class="btn btn-danger-ghost btn-block" id="btnDeleteSession" type="button" style="margin-top:6px;">Seansı Sil</button>
   `;
 
   body.querySelectorAll('[data-open-progress]').forEach((btn) => {
@@ -4260,13 +4920,20 @@ function renderSessionModalContent(workoutId) {
   });
 
   body.querySelector('#btnSaveSessionEdit')?.addEventListener('click', async () => {
+    // Re-lookup fresh object by ID in case a pull replaced state.workouts while modal was open
+    const target = (state.workouts || []).find((x) => x.id === workoutId);
+    if (!target) {
+      showToast('Seans bulunamadı');
+      closeModal('sessionModal');
+      return;
+    }
     const dur = Math.max(0, toNum(body.querySelector('#editCardioDur')?.value));
     const dist = Math.max(0, toNum(body.querySelector('#editCardioDist')?.value));
     const elev = Math.max(0, toNum(body.querySelector('#editCardioElev')?.value));
     const note = (body.querySelector('#editSessionNote')?.value || '').trim();
     const hasC = dur > 0 || dist > 0 || elev > 0;
-    const prevCardio = w.cardio && typeof w.cardio === 'object' ? w.cardio : {};
-    w.cardio = hasC
+    const prevCardio = target.cardio && typeof target.cardio === 'object' ? target.cardio : {};
+    target.cardio = hasC
       ? {
           ...prevCardio,
           type: prevCardio.type || 'Eğimli Yürüyüş',
@@ -4275,9 +4942,10 @@ function renderSessionModalContent(workoutId) {
           elevationM: elev,
         }
       : null;
-    w.notes = note;
+    target.notes = note;
+    target.updatedAt = Date.now();
     saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
-    enqueuePendingSession(w);
+    enqueuePendingSession(target);
     refreshSyncIndicator();
     state.sessionEditOpen = false;
     triggerHaptic('light');
@@ -4285,17 +4953,61 @@ function renderSessionModalContent(workoutId) {
     renderHistoryTab();
     renderSessionModalContent(workoutId);
     showToast(hasC ? 'Kardiyo ve seans güncellendi' : 'Seans güncellendi');
-    if (hasGitHubConfig()) pushPendingToGitHub(true);
+    if (hasGitHubConfig()) scheduleDebouncedPush(1500);
   });
 
-  body.querySelector('#btnSessionPng')?.addEventListener('click', (e) => handleExportSessionCard(w, e.currentTarget));
+  body.querySelector('#btnSessionPng')?.addEventListener('click', (e) => {
+    const fresh = (state.workouts || []).find((x) => x.id === workoutId) || w;
+    handleExportSessionCard(fresh, e.currentTarget);
+  });
   body.querySelector('#btnCopySession')?.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(workoutToText(w));
+      const fresh = (state.workouts || []).find((x) => x.id === workoutId) || w;
+      await navigator.clipboard.writeText(workoutToText(fresh));
       showToast('Kopyalandı');
     } catch {
       showToast('Kopyalanamadı');
     }
+  });
+  body.querySelector('#btnDeleteSession')?.addEventListener('click', () => {
+    const target = (state.workouts || []).find((x) => x.id === workoutId);
+    if (!target) return;
+    openActionDialog({
+      title: 'Seansı Sil',
+      subtitle: `${target.name} · ${fmtShortDate(target.date)}`,
+      message: 'Bu seans geçmişinden kaldırılacak. Fikrini değiştirirsen bildirimdeki Geri Al ile kurtarabilirsin.',
+      actions: [
+        {
+          label: 'Seansı Sil',
+          variant: 'danger',
+          onClick: () => {
+            const snapshot = structuredClone ? structuredClone(target) : JSON.parse(JSON.stringify(target));
+            state.workouts = (state.workouts || []).filter((x) => x.id !== workoutId);
+            saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+            markWorkoutDeleted(workoutId);
+            refreshSyncIndicator();
+            closeModal('sessionModal');
+            renderAll();
+            triggerHaptic('light');
+            showToast(`"${snapshot.name}" silindi`, 7000, {
+              label: 'Geri Al',
+              onClick: () => {
+                state.workouts = [snapshot, ...(state.workouts || []).filter((x) => x.id !== snapshot.id)]
+                  .sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+                saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+                enqueuePendingSession(snapshot);
+                refreshSyncIndicator();
+                renderAll();
+                showToast('Seans geri yüklendi');
+                if (hasGitHubConfig()) scheduleDebouncedPush(1500);
+              },
+            });
+            if (hasGitHubConfig()) scheduleDebouncedPush(7500);
+          },
+        },
+        { label: 'Vazgeç', variant: 'ghost', onClick: () => {} },
+      ],
+    });
   });
 }
 
@@ -4445,13 +5157,26 @@ function renderTipsModal() {
   body.querySelectorAll('[data-del-custom-tip]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.delCustomTip;
-      state.tipsCustom = (state.tipsCustom || []).filter((t) => String(t.id) !== id);
+      const idx = (state.tipsCustom || []).findIndex((t) => String(t.id) === id);
+      if (idx === -1) return;
+      const removed = state.tipsCustom[idx];
+      state.tipsCustom = state.tipsCustom.filter((t) => String(t.id) !== id);
       saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
       if (String(state.activeTipId) === id) state.activeTipId = null;
       triggerHaptic('light');
       renderTipsModal();
       renderWorkoutTab();
-      showToast('Not silindi');
+      showToast('Not silindi', 6000, {
+        label: 'Geri Al',
+        onClick: () => {
+          state.tipsCustom = [...(state.tipsCustom || [])];
+          state.tipsCustom.splice(Math.min(idx, state.tipsCustom.length), 0, removed);
+          saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
+          triggerHaptic('light');
+          renderTipsModal();
+          renderWorkoutTab();
+        },
+      });
     });
   });
 }
@@ -4540,13 +5265,13 @@ function renderRoutineModal() {
           return t;
         });
         saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-        markPending('catalog');
+        markPendingCatalog({ nextTemplateId: item.id });
         refreshSyncIndicator();
         triggerHaptic('light');
         renderRoutineModal();
         renderWorkoutTab();
         showToast(`${item.name} sıradaki yapıldı`);
-        if (hasGitHubConfig()) pushPendingToGitHub(true);
+        if (hasGitHubConfig()) scheduleDebouncedPush(1500);
       });
     });
     return;
@@ -4706,28 +5431,28 @@ function renderRoutineModal() {
     else state.catalog.templates.push(saved);
 
     saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-    markPending('catalog');
+    markPendingCatalog({ templates: true });
     refreshSyncIndicator();
     state.routineDraft = null;
     triggerHaptic('success');
     renderRoutineModal();
     renderWorkoutTab();
     showToast('Rutin kaydedildi');
-    if (hasGitHubConfig()) await pushPendingToGitHub(true);
+    if (hasGitHubConfig()) scheduleDebouncedPush(1500);
   });
 
   body.querySelector('#btnRtDelete')?.addEventListener('click', async () => {
     if (!confirm(`"${draft.name}" rutinini silmek istiyor musun?`)) return;
     state.catalog.templates = (state.catalog.templates || []).filter((t) => t.id !== draft.id);
     saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-    markPending('catalog');
+    markPendingCatalog({ templates: true });
     refreshSyncIndicator();
     state.routineDraft = null;
     triggerHaptic('light');
     renderRoutineModal();
     renderWorkoutTab();
     showToast('Rutin silindi');
-    if (hasGitHubConfig()) await pushPendingToGitHub(true);
+    if (hasGitHubConfig()) scheduleDebouncedPush(1500);
   });
 }
 
@@ -5028,7 +5753,15 @@ function renderHistoryTab() {
     const visible = filtered.slice(0, state.historyLimit);
     return `
       <div class="inset-list">
-        ${visible.length === 0 ? '<div class="inset-row static caption">Kayıt bulunamadı.</div>' : visible.map((w) => `
+        ${visible.length === 0 ? (all.length === 0 ? `
+          <div class="inset-row static empty-guide-row">
+            <div>
+              <div class="row-title">Henüz antrenman yok</div>
+              <div class="row-sub">İlk seansını tamamladığında geçmişin ve PR rekorların burada birikir.</div>
+            </div>
+            <button id="btnHistoryStartFirst" class="btn btn-primary btn-sm" type="button">Başla</button>
+          </div>
+        ` : '<div class="inset-row static caption">Aramayla eşleşen kayıt bulunamadı.</div>') : visible.map((w) => `
           <button class="inset-row" type="button" data-open-session="${esc(w.id)}">
             <div style="min-width:0;">
               <div style="display:flex; align-items:center; gap:5px; min-width:0;">
@@ -5126,6 +5859,10 @@ function renderHistoryTab() {
       state.historyLimit += 25;
       wrap.innerHTML = renderHistoryRows();
       bindHistoryRows();
+    });
+    wrap.querySelector('#btnHistoryStartFirst')?.addEventListener('click', () => {
+      triggerHaptic('light');
+      switchTab('workout');
     });
   };
   bindHistoryRows();
@@ -5274,8 +6011,11 @@ function renderActivityRingCard({ title, displayVal, goalLabel, pct, colorCls, b
   `;
 }
 
-async function saveTodayMeasurement(partial, profilePatch = null) {
+async function saveTodayMeasurement(partial, profilePatch = null, { toastLabel = 'Kaydedildi', allowUndo = true } = {}) {
   const today = todayStr();
+  const prevSnapshot = state.measurements
+    ? (structuredClone ? structuredClone(state.measurements) : JSON.parse(JSON.stringify(state.measurements)))
+    : null;
   const data = state.measurements || {
     profile: { ...DEFAULT_MEASUREMENT_PROFILE },
     entries: [],
@@ -5285,6 +6025,7 @@ async function saveTodayMeasurement(partial, profilePatch = null) {
   }
   const hasAnyValue = partial && Object.values(partial).some((v) => v !== null && v !== undefined && v !== '' && v !== false);
   const existingIdx = (data.entries || []).findIndex((e) => e.date === today);
+  let deletedToday = false;
   if (hasAnyValue) {
     const existing = existingIdx >= 0 ? data.entries[existingIdx] : {
       date: today,
@@ -5300,22 +6041,41 @@ async function saveTodayMeasurement(partial, profilePatch = null) {
     data.entries = [merged, ...(data.entries || []).filter((e) => e.date !== today)]
       .sort((a, b) => b.date.localeCompare(a.date));
   } else if (partial && existingIdx >= 0) {
-    // Allow clearing today's erroneous entry back to empty
+    // Allow clearing today's erroneous entry back to empty (with remote tombstone)
     data.entries = (data.entries || []).filter((e) => e.date !== today);
+    deletedToday = true;
   }
 
   state.measurements = data;
   saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
-  markPending('measurements');
+  markPendingMeasurement(partial ? today : null, {
+    deleted: deletedToday,
+    profile: Boolean(profilePatch),
+  });
   refreshSyncIndicator();
   renderBodyTab();
   if (!state.active) renderWorkoutTab();
 
+  const undoAction = allowUndo && prevSnapshot
+    ? {
+        label: 'Geri Al',
+        onClick: () => {
+          state.measurements = prevSnapshot;
+          saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+          const hadPrevToday = (prevSnapshot.entries || []).some((e) => e.date === today);
+          markPendingMeasurement(today, { deleted: !hadPrevToday, profile: Boolean(profilePatch) });
+          refreshSyncIndicator();
+          renderBodyTab();
+          if (!state.active) renderWorkoutTab();
+          showToast('Geri alındı');
+          if (hasGitHubConfig()) scheduleDebouncedPush(2500);
+        },
+      }
+    : null;
+
+  showToast(toastLabel, undoAction ? 6000 : 2400, undoAction);
   if (hasGitHubConfig()) {
-    const ok = await pushPendingToGitHub(true);
-    showToast(ok ? 'Kaydedildi' : 'Yerel kaydedildi (bulut senkronu beklemede)');
-  } else {
-    showToast('Kaydedildi');
+    scheduleDebouncedPush(3000);
   }
 }
 
@@ -5327,50 +6087,73 @@ function openBodyModal(focusGoals = false) {
   const body = document.getElementById('bodyModalBody');
 
   body.innerHTML = `
+    <div id="bodyModalError" class="field-error hidden" role="alert"></div>
     <div class="grid-2">
-      <div class="field"><label for="mWeight">Kilo (kg)</label><input id="mWeight" class="field-input mono" type="number" min="0" inputmode="decimal" step="0.1" placeholder="98.5" value="${esc(todayEntry.weightKg ?? '')}" /></div>
-      <div class="field"><label for="mWaist">Bel (cm)</label><input id="mWaist" class="field-input mono" type="number" min="0" inputmode="decimal" step="0.5" placeholder="—" value="${esc(todayEntry.waistCm ?? '')}" /></div>
+      <div class="field"><label for="mWeight">Kilo (kg)</label><input id="mWeight" class="field-input mono" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" placeholder="98,5" value="${esc(todayEntry.weightKg ?? '')}" autocomplete="off" /></div>
+      <div class="field"><label for="mWaist">Bel (cm)</label><input id="mWaist" class="field-input mono" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" placeholder="—" value="${esc(todayEntry.waistCm ?? '')}" autocomplete="off" /></div>
     </div>
     <div class="grid-3">
-      <div class="field"><label for="mProtein">Protein (g)</label><input id="mProtein" class="field-input mono" type="number" min="0" inputmode="numeric" placeholder="${esc(prof.proteinGoalG)}" value="${esc(todayEntry.proteinG ?? '')}" /></div>
-      <div class="field"><label for="mWater">Su (L)</label><input id="mWater" class="field-input mono" type="number" min="0" inputmode="decimal" step="0.25" placeholder="${esc(prof.waterGoalL)}" value="${esc(todayEntry.waterL ?? '')}" /></div>
-      <div class="field"><label for="mSteps">Adım</label><input id="mSteps" class="field-input mono" type="number" min="0" inputmode="numeric" placeholder="${esc(prof.stepsGoal)}" value="${esc(todayEntry.steps ?? '')}" /></div>
+      <div class="field"><label for="mProtein">Protein (g)</label><input id="mProtein" class="field-input mono" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="${esc(prof.proteinGoalG)}" value="${esc(todayEntry.proteinG ?? '')}" autocomplete="off" /></div>
+      <div class="field"><label for="mWater">Su (L)</label><input id="mWater" class="field-input mono" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" placeholder="${esc(prof.waterGoalL)}" value="${esc(todayEntry.waterL ?? '')}" autocomplete="off" /></div>
+      <div class="field"><label for="mSteps">Adım</label><input id="mSteps" class="field-input mono" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="${esc(prof.stepsGoal)}" value="${esc(todayEntry.steps ?? '')}" autocomplete="off" /></div>
     </div>
-    <div class="field"><label for="mNote">Not</label><input id="mNote" class="field-input" placeholder="Opsiyonel" value="${esc(todayEntry.note || '')}" /></div>
+    <div class="field"><label for="mNote">Not</label><input id="mNote" class="field-input" maxlength="200" placeholder="Opsiyonel" value="${esc(todayEntry.note || '')}" /></div>
     <details ${focusGoals ? 'open' : ''} style="margin:6px 0 12px;">
-      <summary class="caption" style="cursor:pointer; color:var(--blue); font-weight:600; list-style:none;">Günlük Hedefleri Düzenle</summary>
+      <summary class="caption goals-summary-link">Günlük Hedefleri Düzenle</summary>
       <div class="grid-3" style="margin-top:10px;">
-        <div class="field" style="margin:0;"><label for="gTargetW">Hedef Kilo</label><input id="gTargetW" class="field-input mono" type="number" min="0" inputmode="decimal" step="0.5" placeholder="—" value="${esc(prof.targetWeightKg ?? '')}" /></div>
-        <div class="field" style="margin:0;"><label for="gProtein">Protein (g)</label><input id="gProtein" class="field-input mono" type="number" min="1" inputmode="numeric" placeholder="175" value="${esc(prof.proteinGoalG ?? DEFAULT_MEASUREMENT_PROFILE.proteinGoalG)}" /></div>
-        <div class="field" style="margin:0;"><label for="gWater">Su (L)</label><input id="gWater" class="field-input mono" type="number" min="0.5" inputmode="decimal" step="0.25" placeholder="3" value="${esc(prof.waterGoalL ?? DEFAULT_MEASUREMENT_PROFILE.waterGoalL)}" /></div>
+        <div class="field" style="margin:0;"><label for="gTargetW">Hedef Kilo</label><input id="gTargetW" class="field-input mono" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" placeholder="—" value="${esc(prof.targetWeightKg ?? '')}" autocomplete="off" /></div>
+        <div class="field" style="margin:0;"><label for="gProtein">Protein (g)</label><input id="gProtein" class="field-input mono" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="175" value="${esc(prof.proteinGoalG ?? DEFAULT_MEASUREMENT_PROFILE.proteinGoalG)}" autocomplete="off" /></div>
+        <div class="field" style="margin:0;"><label for="gWater">Su (L)</label><input id="gWater" class="field-input mono" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" placeholder="3" value="${esc(prof.waterGoalL ?? DEFAULT_MEASUREMENT_PROFILE.waterGoalL)}" autocomplete="off" /></div>
       </div>
     </details>
     <button id="btnSaveBodyModal" class="btn btn-primary btn-block" type="button">Kaydet</button>
   `;
 
-  const nonNegOrNull = (val) => {
-    const n = parseOptNum(val);
-    return n !== null && n >= 0 ? n : null;
-  };
-  const posOrDefault = (val, fallback) => {
-    const n = parseOptNum(val);
-    return n !== null && n > 0 ? n : fallback;
+  const parseBounded = (raw, label, min, max) => {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) return { ok: true, value: null };
+    const n = parseOptNum(trimmed);
+    if (n === null || n < min || n > max) {
+      return { ok: false, error: `${label} ${min} ile ${max} arasında olmalı.` };
+    }
+    return { ok: true, value: n };
   };
 
   body.querySelector('#btnSaveBodyModal').addEventListener('click', async () => {
-    const targetRaw = parseOptNum(body.querySelector('#gTargetW').value);
+    const errEl = body.querySelector('#bodyModalError');
+    const checks = [
+      ['weightKg', parseBounded(body.querySelector('#mWeight').value, 'Kilo (kg)', 30, 300)],
+      ['waistCm', parseBounded(body.querySelector('#mWaist').value, 'Bel (cm)', 40, 220)],
+      ['proteinG', parseBounded(body.querySelector('#mProtein').value, 'Protein (g)', 0, 500)],
+      ['waterL', parseBounded(body.querySelector('#mWater').value, 'Su (L)', 0, 15)],
+      ['steps', parseBounded(body.querySelector('#mSteps').value, 'Adım', 0, 100000)],
+      ['targetWeightKg', parseBounded(body.querySelector('#gTargetW').value, 'Hedef Kilo (kg)', 30, 300)],
+      ['proteinGoalG', parseBounded(body.querySelector('#gProtein').value, 'Protein hedefi (g)', 30, 400)],
+      ['waterGoalL', parseBounded(body.querySelector('#gWater').value, 'Su hedefi (L)', 0.5, 10)],
+    ];
+    const bad = checks.find(([, r]) => !r.ok);
+    if (bad) {
+      if (errEl) {
+        errEl.textContent = bad[1].error;
+        errEl.classList.remove('hidden');
+      }
+      triggerHaptic('light');
+      return;
+    }
+    if (errEl) errEl.classList.add('hidden');
+    const map = Object.fromEntries(checks.map(([k, r]) => [k, r.value]));
     const profilePatch = {
-      targetWeightKg: targetRaw !== null && targetRaw > 0 ? targetRaw : null,
-      proteinGoalG: posOrDefault(body.querySelector('#gProtein').value, DEFAULT_MEASUREMENT_PROFILE.proteinGoalG),
-      waterGoalL: posOrDefault(body.querySelector('#gWater').value, DEFAULT_MEASUREMENT_PROFILE.waterGoalL),
+      targetWeightKg: map.targetWeightKg,
+      proteinGoalG: map.proteinGoalG ?? DEFAULT_MEASUREMENT_PROFILE.proteinGoalG,
+      waterGoalL: map.waterGoalL ?? DEFAULT_MEASUREMENT_PROFILE.waterGoalL,
     };
     const entryPatch = {
-      weightKg: nonNegOrNull(body.querySelector('#mWeight').value),
+      weightKg: map.weightKg,
       estimated: false,
-      waistCm: nonNegOrNull(body.querySelector('#mWaist').value),
-      proteinG: nonNegOrNull(body.querySelector('#mProtein').value),
-      waterL: nonNegOrNull(body.querySelector('#mWater').value),
-      steps: nonNegOrNull(body.querySelector('#mSteps').value),
+      waistCm: map.waistCm,
+      proteinG: map.proteinG != null ? Math.round(map.proteinG) : null,
+      waterL: map.waterL != null ? Math.round(map.waterL * 100) / 100 : null,
+      steps: map.steps != null ? Math.round(map.steps) : null,
       note: body.querySelector('#mNote').value.trim(),
     };
     closeModal('bodyModal');
@@ -5446,7 +6229,7 @@ function renderBodyTab() {
 
     <div class="section-title">Geçmiş</div>
     <div class="inset-list">
-      ${entries.length === 0 ? '<div class="inset-row static caption">Henüz kayıt yok.</div>' : entries.slice(0, 15).map((e) => `
+      ${entries.length === 0 ? '<div class="inset-row static caption">Henüz ölçüm kaydı yok — yukarıdaki Ölçüm Gir butonuyla ilk sabah tartımını ekleyebilirsin.</div>' : entries.slice(0, 15).map((e) => `
         <div class="inset-row static">
           <div>
             <div class="row-title">${esc(fmtShortDate(e.date))}</div>
@@ -5568,24 +6351,24 @@ function renderSettingsTab() {
           ${SVG_CHEV}
         </span>
       </button>
-      <div class="inset-row static">
+      <label class="inset-row static switch-row" for="swMotion">
         <div>
           <div class="row-title">Canlı Hareketler</div>
           <div class="row-sub">Tema arka planı, anatomi nefesi, sayaç & PR efektleri</div>
         </div>
-        <label class="switch"><input type="checkbox" id="swMotion" aria-label="Canlı Hareketler" ${motionOn ? 'checked' : ''} /><span class="slider"></span></label>
-      </div>
-      <div class="inset-row static">
+        <span class="switch"><input type="checkbox" id="swMotion" ${motionOn ? 'checked' : ''} /><span class="slider"></span></span>
+      </label>
+      <label class="inset-row static switch-row" for="swShowTips">
         <div>
           <div class="row-title">Ana Sayfada Püf Noktası</div>
           <div class="row-sub">Her açılışta 50 püf noktasından rastgele biri</div>
         </div>
-        <label class="switch"><input type="checkbox" id="swShowTips" aria-label="Ana Sayfada Püf Noktası" ${tipsOn ? 'checked' : ''} /><span class="slider"></span></label>
-      </div>
+        <span class="switch"><input type="checkbox" id="swShowTips" ${tipsOn ? 'checked' : ''} /><span class="slider"></span></span>
+      </label>
       <button class="inset-row" id="btnSettingsTips" type="button">
         <div>
           <div class="row-title">50 Püf Noktası & Favoriler</div>
-          <div class="row-sub">${BUILTIN_TIPS.length + (state.tipsCustom?.length || 0)} not${favTipsCount ? ` · ${favTipsCount} favori` : ''}</div>
+          <div class="row-sub">${BUILTIN_TIPS.length + (state.tipsCustom?.length || 0)} püf noktası${favTipsCount ? ` · ${favTipsCount} favori` : ''}</div>
         </div>
         <span class="row-right">${SVG_CHEV}</span>
       </button>
@@ -5608,40 +6391,40 @@ function renderSettingsTab() {
     </div>
 
     <div class="inset-list">
-      <div class="inset-row static">
+      <label class="inset-row static switch-row" for="swWake">
         <div>
           <div class="row-title">Ekranı Açık Tut</div>
           <div class="row-sub">Dinlenme bitene kadar kilitlenmeyi önler</div>
         </div>
-        <label class="switch"><input type="checkbox" id="swWake" aria-label="Ekranı Açık Tut" ${state.config.wakeLock ? 'checked' : ''} /><span class="slider"></span></label>
-      </div>
-      <div class="inset-row static">
+        <span class="switch"><input type="checkbox" id="swWake" ${state.config.wakeLock ? 'checked' : ''} /><span class="slider"></span></span>
+      </label>
+      <label class="inset-row static switch-row" for="swSound">
         <div>
           <div class="row-title">Ses Efektleri</div>
           <div class="row-sub">Set onayı, PR ve dinlenme uyarıları</div>
         </div>
-        <label class="switch"><input type="checkbox" id="swSound" aria-label="Ses Efektleri" ${state.config.sound ? 'checked' : ''} /><span class="slider"></span></label>
-      </div>
-      <div class="inset-row static">
+        <span class="switch"><input type="checkbox" id="swSound" ${state.config.sound ? 'checked' : ''} /><span class="slider"></span></span>
+      </label>
+      <label class="inset-row static switch-row" for="swHaptic">
         <div>
           <div class="row-title">Dokunsal Geri Bildirim</div>
           <div class="row-sub">Hafif titreşim (iOS & Android)</div>
         </div>
-        <label class="switch"><input type="checkbox" id="swHaptic" aria-label="Dokunsal Geri Bildirim" ${state.config.haptic ? 'checked' : ''} /><span class="slider"></span></label>
-      </div>
+        <span class="switch"><input type="checkbox" id="swHaptic" ${state.config.haptic ? 'checked' : ''} /><span class="slider"></span></span>
+      </label>
       <div class="inset-row static">
         <div>
           <div class="row-title">KADANS Bildirimleri</div>
           <div class="row-sub">${isNativeWebPushActive() ? 'Aktif · Kendi KADANS logosuyla kilit ekranı' : 'Kendi logosuyla kilit ekranı bildirimi (ntfy gerekmez)'}</div>
         </div>
         ${isNativeWebPushActive()
-          ? `<button id="btnDisableWebPush" class="btn btn-tinted btn-sm" style="height:36px; padding:0 12px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>Kapat</button>`
-          : `<button id="btnEnableWebPush" class="btn btn-primary btn-sm" style="height:36px; padding:0 14px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>${state.webPushBusy ? '…' : 'Aç'}</button>`}
+          ? `<button id="btnDisableWebPush" class="btn btn-tinted btn-sm" style="min-height:40px; padding:0 14px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>Kapat</button>`
+          : `<button id="btnEnableWebPush" class="btn btn-primary btn-sm" style="min-height:40px; padding:0 16px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>${state.webPushBusy ? '…' : 'Aç'}</button>`}
       </div>
       ${isNativeWebPushActive() ? `
         <div class="inset-row static" style="padding-top:8px; padding-bottom:10px;">
           <div class="row-sub" style="color:var(--green);">Kilit ekranı hazır — hemen deneyebilirsin</div>
-          <button id="btnTestWebPush" class="btn btn-tinted btn-sm" style="height:36px; padding:0 12px;" type="button">Test Et (5 sn)</button>
+          <button id="btnTestWebPush" class="btn btn-tinted btn-sm" style="min-height:40px; padding:0 12px;" type="button">Test Et (5 sn)</button>
         </div>
       ` : ''}
       <button class="inset-row" id="btnToggleNtfyForm" type="button">
@@ -5655,7 +6438,10 @@ function renderSettingsTab() {
         <div class="inset-expand" style="border-bottom:none;">
           <div class="field">
             <label for="cfgPushApiKey">Push Worker Anahtarı (opsiyonel)</label>
-            <input id="cfgPushApiKey" class="field-input mono" type="password" placeholder="${state.config.pushApiKey ? 'Kayıtlı — değiştirmek için yeni anahtar gir' : 'X-Kadans-Key (Worker secret varsa)'}" value="" autocomplete="off" />
+            <div style="display:flex; gap:8px;">
+              <input id="cfgPushApiKey" class="field-input mono" type="password" placeholder="${state.config.pushApiKey ? 'Kayıtlı — değiştirmek için yeni anahtar gir' : 'X-Kadans-Key (Worker secret varsa)'}" value="" autocomplete="off" />
+              ${state.config.pushApiKey ? `<button id="btnClearPushKey" class="btn btn-danger-ghost btn-sm" style="height:43px; flex-shrink:0;" type="button">Kaldır</button>` : ''}
+            </div>
           </div>
           <div class="field">
             <label for="cfgNtfyTopic">ntfy Kanal Adı</label>
@@ -5703,7 +6489,13 @@ function renderSettingsTab() {
             <div class="field"><label for="cfgRepo">Repo</label><input id="cfgRepo" class="field-input" placeholder="workout" value="${esc(state.config.repo || '')}" /></div>
           </div>
           <div class="field"><label for="cfgBranch">Branch</label><input id="cfgBranch" class="field-input" placeholder="main" value="${esc(state.config.branch || 'main')}" /></div>
-          <div class="field"><label for="cfgToken">Fine-Grained Token</label><input id="cfgToken" class="field-input mono" type="password" placeholder="${state.config.token ? 'Token kayıtlı — değiştirmek için yenisini gir' : 'github_pat_...'}" value="" autocomplete="off" /></div>
+          <div class="field">
+            <label for="cfgToken">Fine-Grained Token</label>
+            <div style="display:flex; gap:8px;">
+              <input id="cfgToken" class="field-input mono" type="password" placeholder="${state.config.token ? 'Token kayıtlı — değiştirmek için yenisini gir' : 'github_pat_...'}" value="" autocomplete="off" />
+              ${state.config.token ? `<button id="btnClearGhToken" class="btn btn-danger-ghost btn-sm" style="height:43px; flex-shrink:0;" type="button">Kaldır</button>` : ''}
+            </div>
+          </div>
           <button id="btnSaveConfig" class="btn btn-primary btn-block" type="button">Kaydet & Bağlan</button>
         </div>
       ` : ''}
@@ -5722,7 +6514,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v39 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v40 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);
@@ -5813,6 +6605,14 @@ function renderSettingsTab() {
     renderSettingsTab();
   });
 
+  el.querySelector('#btnClearPushKey')?.addEventListener('click', () => {
+    state.config.pushApiKey = '';
+    pushAuthWarnedOnce = false;
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    renderSettingsTab();
+    showToast('Push Worker anahtarı kaldırıldı');
+  });
+
   el.querySelector('#btnGenNtfy')?.addEventListener('click', () => {
     const bytes = new Uint8Array(12);
     crypto.getRandomValues(bytes);
@@ -5825,7 +6625,10 @@ function renderSettingsTab() {
     const topic = cleanNtfyTopic(el.querySelector('#cfgNtfyTopic').value);
     const keyInput = el.querySelector('#cfgPushApiKey')?.value.trim() || '';
     state.config.ntfyTopic = topic;
-    if (keyInput) state.config.pushApiKey = keyInput;
+    if (keyInput) {
+      state.config.pushApiKey = keyInput;
+      pushAuthWarnedOnce = false;
+    }
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
     state.ntfyFormOpen = false;
     renderSettingsTab();
@@ -5855,6 +6658,14 @@ function renderSettingsTab() {
   el.querySelector('#btnToggleGhForm')?.addEventListener('click', () => {
     state.ghFormOpen = !state.ghFormOpen;
     renderSettingsTab();
+  });
+
+  el.querySelector('#btnClearGhToken')?.addEventListener('click', () => {
+    state.config.token = '';
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    refreshSyncIndicator();
+    renderSettingsTab();
+    showToast('GitHub tokeni kaldırıldı');
   });
 
   el.querySelector('#btnSaveConfig')?.addEventListener('click', async () => {
@@ -6108,58 +6919,130 @@ function renderSettingsTab() {
         showToast('Geçersiz yedek dosyası');
         return;
       }
-      if (!confirm('Yedek dosyası yüklensin mi? Bu cihazdaki veriler yedekteki verilerle güncellenecek.')) return;
 
-      if (cleanWorkouts) {
-        state.workouts = cleanWorkouts;
-        saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
-        markPending('workouts');
-      }
-      if (cleanMeasurements) {
-        state.measurements = cleanMeasurements;
-        saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
-        markPending('measurements');
-      }
-      if (cleanCatalog) {
-        state.catalog = cleanCatalog;
-        saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-        markPending('catalog');
-      }
-      if (cleanNotes || cleanCatalog?.exerciseNotes) {
-        const mergedNotes = { ...(cleanCatalog?.exerciseNotes || {}), ...(cleanNotes || {}) };
-        state.exNotes = mergedNotes;
-        saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
-        if (state.catalog) {
-          state.catalog.exerciseNotes = { ...mergedNotes };
-          saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-          markPending('catalog');
+      const applyImport = (mode) => {
+        const clone = (v) => (v == null ? v : (structuredClone ? structuredClone(v) : JSON.parse(JSON.stringify(v))));
+        const preSnapshot = {
+          workouts: clone(state.workouts),
+          measurements: clone(state.measurements),
+          catalog: clone(state.catalog),
+          exNotes: clone(state.exNotes),
+          tipsFavs: clone(state.tipsFavs),
+          tipsCustom: clone(state.tipsCustom),
+        };
+        saveJSON('wt_import_backup_v1', preSnapshot);
+
+        if (cleanWorkouts) {
+          if (mode === 'merge') {
+            state.workouts = unionLocalWins(cleanWorkouts, state.workouts);
+            for (const w of cleanWorkouts) {
+              if (w?.id) markPending('workouts', w.id);
+            }
+          } else {
+            state.workouts = cleanWorkouts.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+            state.pending.fullReplaceWorkouts = true;
+            for (const w of cleanWorkouts) {
+              if (w?.id) markPending('workouts', w.id);
+            }
+            if (cleanWorkouts.length === 0) markPending('workouts');
+          }
+          saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
         }
-      }
-      if (Array.isArray(parsed.tipsFavs)) {
-        state.tipsFavs = parsed.tipsFavs.filter((x) => typeof x === 'string' || typeof x === 'number').map(String);
-        saveJSON(STORAGE_KEYS.TIPS_FAVS, state.tipsFavs);
-      }
-      if (Array.isArray(parsed.tipsCustom)) {
-        state.tipsCustom = parsed.tipsCustom
-          .filter((t) => isPlainObj(t) && typeof t.title === 'string' && typeof t.text === 'string')
-          .map((t, i) => ({
-            id: String(t.id || `c_${Date.now()}_${i}`).slice(0, 64),
-            cat: String(t.cat || 'Teknik').slice(0, 30),
-            title: t.title.slice(0, 120),
-            text: t.text.slice(0, 400),
-            custom: true,
-          }));
-        saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
-      }
-      ensureStarterData();
-      refreshSyncIndicator();
-      renderAll();
-      triggerHaptic('light');
-      playTapPop();
-      showToast('Yedek başarıyla yüklendi');
-      if (hasGitHubConfig()) {
-        pushPendingToGitHub(true);
-      }
+        if (cleanMeasurements) {
+          if (mode === 'merge' && state.measurements) {
+            const mergedEntriesMap = new Map((state.measurements.entries || []).map((en) => [en.date, en]));
+            for (const en of cleanMeasurements.entries || []) {
+              mergedEntriesMap.set(en.date, en);
+              markPendingMeasurement(en.date, { profile: true });
+            }
+            state.measurements = {
+              profile: { ...(state.measurements.profile || {}), ...(cleanMeasurements.profile || {}) },
+              entries: Array.from(mergedEntriesMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+            };
+          } else {
+            state.measurements = cleanMeasurements;
+            markPendingMeasurement(null, { fullReplace: true, profile: true });
+          }
+          saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+        }
+        if (cleanCatalog) {
+          state.catalog = cleanCatalog;
+          saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+          markPendingCatalog({ fullReplace: true });
+        }
+        if (cleanNotes || cleanCatalog?.exerciseNotes) {
+          const mergedNotes = { ...(cleanCatalog?.exerciseNotes || {}), ...(cleanNotes || {}) };
+          state.exNotes = mergedNotes;
+          saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+          if (state.catalog) {
+            state.catalog.exerciseNotes = { ...mergedNotes };
+            saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+            for (const nk of Object.keys(mergedNotes)) {
+              markPendingCatalog({ noteKey: nk });
+            }
+          }
+        }
+        if (Array.isArray(parsed.tipsFavs)) {
+          state.tipsFavs = parsed.tipsFavs.filter((x) => typeof x === 'string' || typeof x === 'number').map(String);
+          saveJSON(STORAGE_KEYS.TIPS_FAVS, state.tipsFavs);
+        }
+        if (Array.isArray(parsed.tipsCustom)) {
+          state.tipsCustom = parsed.tipsCustom
+            .filter((t) => isPlainObj(t) && typeof t.title === 'string' && typeof t.text === 'string')
+            .map((t, i) => ({
+              id: String(t.id || `c_${Date.now()}_${i}`).slice(0, 64),
+              cat: String(t.cat || 'Teknik').slice(0, 30),
+              title: t.title.slice(0, 120),
+              text: t.text.slice(0, 400),
+              custom: true,
+            }));
+          saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
+        }
+        ensureStarterData();
+        refreshSyncIndicator();
+        renderAll();
+        triggerHaptic('light');
+        playTapPop();
+        showToast(mode === 'merge' ? 'Yedek mevcut verilerle birleştirildi' : 'Yedek geri yüklendi', 8000, {
+          label: 'Geri Al',
+          onClick: () => {
+            state.workouts = preSnapshot.workouts || [];
+            state.measurements = preSnapshot.measurements;
+            state.catalog = preSnapshot.catalog;
+            state.exNotes = preSnapshot.exNotes || {};
+            state.tipsFavs = preSnapshot.tipsFavs || [];
+            state.tipsCustom = preSnapshot.tipsCustom || [];
+            saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+            saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+            saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+            saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+            saveJSON(STORAGE_KEYS.TIPS_FAVS, state.tipsFavs);
+            saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
+            state.pending.fullReplaceWorkouts = true;
+            markPending('workouts');
+            markPendingMeasurement(null, { fullReplace: true, profile: true });
+            markPendingCatalog({ fullReplace: true });
+            refreshSyncIndicator();
+            renderAll();
+            showToast('İçe aktarma geri alındı');
+            if (hasGitHubConfig()) scheduleDebouncedPush(2000);
+          },
+        });
+        if (hasGitHubConfig()) scheduleDebouncedPush(8500);
+      };
+
+      const curCount = (state.workouts || []).length;
+      const inCount = cleanWorkouts ? cleanWorkouts.length : 0;
+      openActionDialog({
+        title: 'Yedeği Geri Yükle',
+        subtitle: file.name,
+        message: `Bu cihazda ${curCount} seans var, yedekte ${inCount} seans bulunuyor.\n\nBirleştir seçeneği mevcut kayıtlarını koruyup eksikleri ekler. Üzerine Yaz seçeneği bu cihazdaki verileri yedektekiyle değiştirir (Geri Al ile kurtarılabilir).`,
+        actions: [
+          { label: 'Birleştir (Önerilen)', variant: 'primary', onClick: () => applyImport('merge') },
+          { label: 'Üzerine Yaz', variant: 'danger', onClick: () => applyImport('replace') },
+          { label: 'Vazgeç', variant: 'ghost', onClick: () => {} },
+        ],
+      });
     } catch {
       showToast('Dosya okunamadı');
     } finally {
@@ -6173,27 +7056,136 @@ function renderSettingsTab() {
       return;
     }
     showToast('Güncelleniyor...');
+    let reloadedBySw = false;
     try {
-      // Push aboneliğini ve çevrimdışı önbelleği korumak için SW'yi güncelle ve yeni sürümü çek
       if ('serviceWorker' in navigator) {
+        const onCtrl = () => { reloadedBySw = true; };
+        navigator.serviceWorker.addEventListener('controllerchange', onCtrl, { once: true });
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map((r) => r.update().catch(() => {})));
+        await new Promise((r) => setTimeout(r, 900));
+        navigator.serviceWorker.removeEventListener('controllerchange', onCtrl);
       }
+      if (reloadedBySw) return;
       await fetch('./index.html', { cache: 'reload' }).catch(() => {});
     } catch { /* ignore */ }
-    window.location.replace(window.location.pathname);
+    if (!reloadedBySw) {
+      window.location.replace(window.location.pathname);
+    }
   });
 }
 
 // ---------------- Exercise Modal ----------------
 
+const modalStack = [];
+const FOCUSABLE_SEL = 'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]):not([type="hidden"]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), summary, [tabindex]:not([tabindex="-1"])';
+
+function getModalFocusables(modal) {
+  return Array.from(modal.querySelectorAll(FOCUSABLE_SEL)).filter((el) => el.offsetParent !== null && !el.closest('.hidden'));
+}
+
+function updateModalInertStates() {
+  const appEl = document.getElementById('app');
+  const topEntry = modalStack[modalStack.length - 1] || null;
+  if (appEl) {
+    if (topEntry) {
+      appEl.setAttribute('inert', '');
+      appEl.setAttribute('aria-hidden', 'true');
+    } else {
+      appEl.removeAttribute('inert');
+      appEl.removeAttribute('aria-hidden');
+    }
+  }
+  document.querySelectorAll('.modal').forEach((m) => {
+    const isTop = topEntry && m.id === topEntry.id;
+    if (m.classList.contains('hidden') || !isTop) {
+      if (!m.classList.contains('hidden')) m.setAttribute('inert', '');
+    } else {
+      m.removeAttribute('inert');
+    }
+  });
+}
+
 function openModal(id) {
   const modal = document.getElementById(id);
   if (!modal) return;
+  const triggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const existingIdx = modalStack.findIndex((e) => e.id === id);
+  if (existingIdx >= 0) modalStack.splice(existingIdx, 1);
+  modalStack.push({ id, triggerEl });
+
   modal.classList.remove('hidden');
   document.body.classList.add('modal-open');
   const list = modal.querySelector('.modal-list');
   if (list) list.scrollTop = 0;
+  updateModalInertStates();
+
+  requestAnimationFrame(() => {
+    const preferred = modal.querySelector('input:not([type="hidden"]), .btn-primary, .close-btn');
+    const focusables = getModalFocusables(modal);
+    const target = (preferred && focusables.includes(preferred)) ? preferred : (focusables[0] || modal.querySelector('.modal-sheet'));
+    if (target && typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    }
+  });
+}
+
+function openActionDialog({ title = 'Onay', subtitle = '', message = '', input = null, actions = [] }) {
+  const modal = document.getElementById('actionDialogModal');
+  if (!modal) {
+    const primary = actions[0];
+    if (primary && confirm(message || title)) primary.onClick?.(input?.value ?? null);
+    return;
+  }
+  const titleEl = document.getElementById('actionDialogTitle');
+  const subEl = document.getElementById('actionDialogSub');
+  const bodyEl = document.getElementById('actionDialogBody');
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) {
+    subEl.textContent = subtitle || '';
+    subEl.classList.toggle('hidden', !subtitle);
+  }
+  const paras = String(message || '')
+    .split('\n\n')
+    .filter(Boolean)
+    .map((p) => `<p class="dialog-msg">${esc(p)}</p>`)
+    .join('');
+
+  bodyEl.innerHTML = `
+    ${paras}
+    ${input ? `
+      <div class="field" style="margin-top:10px;">
+        <label for="actionDialogInput">${esc(input.label || 'Değer')}</label>
+        <input id="actionDialogInput" class="field-input mono" type="text" inputmode="${esc(input.inputmode || 'text')}" placeholder="${esc(input.placeholder || '')}" value="${esc(input.value ?? '')}" autocomplete="off" />
+      </div>
+    ` : ''}
+    <div class="dialog-actions">
+      ${actions.map((act, i) => {
+        const cls = act.variant === 'primary'
+          ? 'btn btn-primary btn-block'
+          : act.variant === 'danger'
+            ? 'btn btn-danger-solid btn-block'
+            : act.variant === 'tinted'
+              ? 'btn btn-tinted btn-block'
+              : 'btn btn-secondary btn-block';
+        return `<button class="${cls}" type="button" data-dialog-act="${i}">${esc(act.label)}</button>`;
+      }).join('')}
+    </div>
+  `;
+
+  bodyEl.querySelectorAll('[data-dialog-act]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.dialogAct);
+      const act = actions[idx];
+      const inpVal = bodyEl.querySelector('#actionDialogInput')?.value ?? null;
+      closeModal('actionDialogModal');
+      if (act && typeof act.onClick === 'function') {
+        act.onClick(inpVal);
+      }
+    });
+  });
+
+  openModal('actionDialogModal');
 }
 
 function openExerciseModal(swapIdx = null) {
@@ -6227,8 +7219,21 @@ function closeModal(id) {
     sheet.style.transform = '';
   }
   modal?.classList.add('hidden');
-  if (!document.querySelector('.modal:not(.hidden)')) {
+  modal?.removeAttribute('inert');
+
+  let restoreEl = null;
+  const idx = modalStack.findIndex((e) => e.id === id);
+  if (idx >= 0) {
+    restoreEl = modalStack[idx].triggerEl;
+    modalStack.splice(idx, 1);
+  }
+  updateModalInertStates();
+
+  if (modalStack.length === 0 && !document.querySelector('.modal:not(.hidden)')) {
     document.body.classList.remove('modal-open');
+  }
+  if (restoreEl && document.contains(restoreEl) && !restoreEl.closest('[inert]')) {
+    requestAnimationFrame(() => restoreEl.focus({ preventScroll: true }));
   }
 }
 
@@ -6473,7 +7478,7 @@ async function init() {
       showToast('Aktif antrenmana dönüldü');
     } else {
       startWorkoutFromTemplate('__empty__');
-      showToast('Boş antrenman başladı');
+      showToast('Serbest antrenman başladı');
     }
   });
 
@@ -6516,10 +7521,33 @@ async function init() {
     });
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    const openModals = Array.from(document.querySelectorAll('.modal:not(.hidden)'));
-    const top = openModals[openModals.length - 1];
-    if (top) closeModal(top.id);
+    const topEntry = modalStack[modalStack.length - 1];
+    if (e.key === 'Escape') {
+      if (topEntry) {
+        e.preventDefault();
+        closeModal(topEntry.id);
+      } else {
+        const openModals = Array.from(document.querySelectorAll('.modal:not(.hidden)'));
+        const top = openModals[openModals.length - 1];
+        if (top) closeModal(top.id);
+      }
+      return;
+    }
+    if (e.key === 'Tab' && topEntry) {
+      const modal = document.getElementById(topEntry.id);
+      if (!modal || modal.classList.contains('hidden')) return;
+      const focusables = getModalFocusables(modal);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
   });
   initSwipeToDismiss();
   document.getElementById('exerciseSearch').addEventListener('input', renderExerciseModalList);
@@ -6530,9 +7558,17 @@ async function init() {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.timer.endAt) {
+    if (document.visibilityState !== 'visible') return;
+    if (state.timer.endAt) {
       tickRestTimer();
       if (getRestRemainingMs() > 0) acquireWakeLock();
+    }
+    if (hasGitHubConfig() && navigator.onLine) {
+      if (hasAnyPending()) {
+        pushPendingToGitHub(true);
+      } else if (!state.active && Date.now() - lastPullAt > 5 * 60 * 1000) {
+        pullFromGitHub(true);
+      }
     }
   });
 
@@ -6566,6 +7602,7 @@ async function init() {
   if (state.timer.endAt) {
     tickRestTimer();
     if (getRestRemainingMs() > 0) {
+      acquireWakeLock();
       state.restInterval = setInterval(tickRestTimer, 250);
     }
   }

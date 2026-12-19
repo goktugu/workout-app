@@ -3612,10 +3612,6 @@ body[data-motion="on"][data-theme="manifesto"] .featured-card::after {
   background: linear-gradient(90deg, transparent 0%, rgba(255, 38, 0, 0.14) 50%, transparent 100%);
 }
 
-body[data-motion="on"] .featured-card .btn-primary {
-  animation: ctaBreath 3.2s ease-in-out infinite;
-}
-
 /* --- 3. VISIBLE LIVING ANATOMY MUSCLE BREATHING --- */
 body[data-motion="on"] .muscle-zone.is-active {
   animation: muscleBreathe 2.2s ease-in-out infinite;
@@ -5635,11 +5631,11 @@ body[data-theme="manifesto"] .session-edit-card {
 }
 
 .rest-bar.urgent .rest-bar-fill {
-  background: var(--green) !important;
+  background: var(--amber);
 }
 
 .rest-bar.done-alert .rest-bar-fill {
-  background: var(--green) !important;
+  background: var(--green);
 }
 
 body[data-theme="daylight"] .rest-bar-track {
@@ -5663,7 +5659,7 @@ body[data-theme="manifesto"] .rest-bar-track {
 }
 
 .share-preview-sheet {
-  max-height: 94dvh !important;
+  max-height: calc(100dvh - var(--safe-top) - 12px);
 }
 
 .share-preview-body {
@@ -5764,11 +5760,12 @@ body[data-theme="manifesto"] .set-del-btn {
   border: none;
   border-radius: 999px;
   background: var(--blue);
-  color: #ffffff;
+  color: var(--on-accent, #ffffff);
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 700;
-  padding: 5px 12px;
+  min-height: 34px;
+  padding: 6px 13px;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -5790,7 +5787,7 @@ body[data-theme="monolit"] .toast-action {
 body[data-theme="manifesto"] .toast-action {
   border-radius: 0;
   background: #ff2600;
-  color: #ffffff;
+  color: #0a0a0c;
 }
 
 body[data-theme="manifesto"] .set-row.is-next .set-del-btn {
@@ -5829,6 +5826,372 @@ body[data-theme="manifesto"] .btn-close-ex {
     font-size: 16px;
   }
 }
+
+/* ============================================================================
+   KADANS v40 — Accessibility, Contrast, Alignment, Safe-Area & Theme Polish
+   ============================================================================ */
+
+/* 1. Theme-independent semantic sync colors & WCAG AA --on-accent + --text-3 */
+:root {
+  --sync-ok: #22c55e;
+  --sync-warn: #f59e0b;
+  --sync-err: #ef4444;
+  --on-accent: #ffffff;
+  --green-text: var(--green);
+  --amber-text: var(--amber);
+  --text-3: #8e929e;
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+body[data-theme="classic"] {
+  --on-accent: #ffffff;
+  --text-3: #8e929e;
+}
+body[data-theme="obsidiyen"] {
+  --on-accent: #050800;
+  --text-3: #8e929e;
+}
+body[data-theme="monolit"] {
+  --on-accent: #0a0908;
+  --text-3: #9a9488;
+}
+body[data-theme="braun"] {
+  --on-accent: #0a0a0c;
+  --text-3: #92949c;
+}
+body[data-theme="daylight"] {
+  --on-accent: #ffffff;
+  --green-text: #0b7a38;
+  --amber-text: #b45309;
+}
+body[data-theme="kinetic"] {
+  --on-accent: #0a0a0c;
+  --text-3: #9094a2;
+}
+body[data-theme="manifesto"] {
+  --on-accent: #0a0a0c;
+  --green-text: #0a0a0c;
+  --amber-text: #0a0a0c;
+}
+
+/* AA contrast on accent buttons & calendar trained days */
+body[data-theme="classic"] .toast-action,
+body[data-theme="classic"] .mcal-day.has-workout {
+  background: #0066eb;
+  color: #ffffff;
+}
+body[data-theme="braun"] .btn-primary,
+body[data-theme="braun"] .toast-action,
+body[data-theme="braun"] .mcal-day.has-workout,
+body[data-theme="kinetic"] .btn-primary,
+body[data-theme="kinetic"] .toast-action,
+body[data-theme="kinetic"] .mcal-day.has-workout {
+  color: var(--on-accent);
+}
+body[data-theme="manifesto"] .mcal-day.has-workout,
+body[data-theme="manifesto"] .hero-eyebrow-pill {
+  color: #0a0a0c;
+}
+
+/* Daylight positive/warning text & dark hero card exercise preview contrast */
+body[data-theme="daylight"] .row-right.positive {
+  color: var(--green-text);
+}
+body[data-theme="daylight"] .featured-card .hero-ex-line {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* 2. K1: Sync indicator with shape/glyph + theme-independent semantic color */
+.status-dot {
+  top: 2px;
+  right: 2px;
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #09090b;
+  border: 1.5px solid var(--bg);
+}
+.icon-status-btn.local .status-dot {
+  width: 7px;
+  height: 7px;
+  top: 6px;
+  right: 6px;
+  background: var(--text-3);
+}
+.icon-status-btn.synced .status-dot {
+  background: var(--sync-ok);
+  color: #031a0a;
+}
+.icon-status-btn.pending .status-dot {
+  background: var(--sync-warn);
+  color: #1f1200;
+}
+.icon-status-btn.syncing .status-dot {
+  background: var(--blue);
+  color: var(--on-accent);
+}
+.icon-status-btn.error .status-dot {
+  background: var(--sync-err);
+  color: #ffffff;
+}
+.icon-status-btn.error {
+  box-shadow: inset 0 0 0 1.5px var(--sync-err);
+}
+
+/* 3. Focus-visible & Switch contrast (O3, O4) */
+:where(button, [role="button"], a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.header-inline-input {
+  border-bottom: 1.5px dashed transparent;
+  transition: border-color 0.15s ease;
+}
+.header-inline-input:hover {
+  border-bottom-color: var(--hairline-strong);
+}
+.header-inline-input:focus {
+  border-bottom-color: var(--blue);
+}
+.switch-row {
+  cursor: pointer;
+}
+.switch .slider {
+  border: 1px solid var(--text-3);
+}
+body[data-theme="daylight"] .switch .slider {
+  background: #cbd0dc;
+  border-color: #9ba3b5;
+}
+body[data-theme="daylight"] .switch .slider::before {
+  box-shadow: 0 1px 3px rgba(15, 17, 22, 0.28);
+}
+.switch input:checked + .slider {
+  border-color: transparent;
+}
+.switch input:focus-visible + .slider {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* 4. Set table alignment fix (O20) — prevent text inputs from overflowing grid track */
+.set-input {
+  min-width: 0;
+  width: 100%;
+}
+.set-idx {
+  width: 100%;
+  min-width: 0;
+}
+.set-head span:nth-child(3),
+.set-head span:nth-child(4) {
+  text-align: center;
+}
+
+/* 5. Rest timer bar separation from sticky header (O20) */
+.rest-bar {
+  top: calc(var(--header-h) + 8px);
+  box-shadow: 0 -10px 0 var(--bg), 0 12px 28px rgba(0, 0, 0, 0.48);
+}
+
+/* 6. Toast positioned at top so it never obscures bottom Home CTA buttons (O21) */
+.toast {
+  top: calc(var(--header-h) + 10px);
+  bottom: auto;
+  max-width: min(460px, calc(100vw - 24px));
+}
+
+/* 7. Strategy marquee smooth edge fades */
+.tip-ticker-viewport {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+}
+body[data-motion="off"] .tip-ticker-viewport {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
+}
+
+/* 8. Manifesto typography, opaque cards (stops scan line cutting through cards), and link contrast */
+body[data-theme="manifesto"] .featured-card .btn-primary,
+body[data-theme="manifesto"] .btn-primary {
+  font-family: "Space Grotesk", -apple-system, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+body[data-theme="manifesto"] .surface,
+body[data-theme="manifesto"] .ex-block,
+body[data-theme="manifesto"] .inset-list,
+body[data-theme="manifesto"] .featured-card,
+body[data-theme="manifesto"] .routine-card,
+body[data-theme="manifesto"] .session-ex-card,
+body[data-theme="manifesto"] .theme-card {
+  background: #ece9e0;
+}
+body[data-theme="manifesto"] .ambient-bg::before {
+  opacity: 0.35;
+}
+.goals-summary-link {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+  list-style: none;
+  display: inline-block;
+  padding: 6px 0;
+}
+body[data-theme="manifesto"] .goals-summary-link {
+  color: #0a0a0c;
+  border-bottom: 1.5px solid #ff2600;
+}
+.hero-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.hero-meta-item {
+  white-space: nowrap;
+}
+
+/* 9. 1RM calculator preset pills — breathe cleanly on 360px-390px screens */
+.pct-grid {
+  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  gap: 6px;
+}
+.pct-pill {
+  min-height: 44px;
+  padding: 7px 6px;
+}
+.pct-pill span {
+  font-size: 10px;
+}
+
+/* 10. Calendar future days readability */
+.mcal-day.is-future {
+  color: var(--text-3);
+  opacity: 0.78;
+}
+
+/* 11. Universal Action Dialog & Inline Field Validation */
+#actionDialogModal {
+  z-index: 68;
+}
+.action-dialog-sheet {
+  max-height: calc(85dvh - var(--safe-top));
+}
+.dialog-msg {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.btn-danger-solid {
+  background: var(--sync-err);
+  color: #ffffff;
+  border: none;
+}
+.field-error {
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid var(--sync-err);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.empty-guide-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 12. Expanded 44x44px hit areas for compact controls without altering visual silhouette (D1) */
+.icon-status-btn,
+.icon-quiet-btn,
+.set-del-btn,
+.tip-ticker-next,
+.muscle-inspector-close,
+.chart-mode-btn,
+.rest-chip,
+.header-finish-btn,
+.toast-action,
+.cal-stat-pill[id] {
+  position: relative;
+}
+.icon-status-btn::before,
+.icon-quiet-btn::before,
+.set-del-btn::before,
+.tip-ticker-next::before,
+.muscle-inspector-close::before,
+.chart-mode-btn::before,
+.header-finish-btn::before,
+.toast-action::before,
+.cal-stat-pill[id]::before {
+  content: '';
+  position: absolute;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.rest-chip::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: max(100%, 44px);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.segmented .seg-btn {
+  min-height: 40px;
+}
+
+/* 13. Horizontal safe-area support (landscape / iPad) (D8) */
+.app-shell {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+.bottom-nav,
+.modal-sheet {
+  padding-left: max(12px, var(--safe-left));
+  padding-right: max(12px, var(--safe-right));
+}
+
+/* 14. Desktop subtle framing at >= 768px (Live #12) */
+@media (min-width: 768px) {
+  .app-shell {
+    border-left: 1px solid var(--hairline);
+    border-right: 1px solid var(--hairline);
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* 15. Respect OS prefers-reduced-motion across all themes & animations (C6) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 
 
 

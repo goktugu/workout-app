@@ -270,12 +270,12 @@ export function renderAtelierHeader(ctx) {
   const centerBtn = document.getElementById('btnQuickStartEmpty');
   if (centerBtn) {
     centerBtn.classList.toggle('is-live', Boolean(state.active));
-    centerBtn.setAttribute('aria-label', state.active ? 'Aktif antrenmana dön' : 'Boş antrenman başlat');
-    centerBtn.title = state.active ? 'Aktif antrenmana dön' : 'Boş antrenman başlat';
+    centerBtn.setAttribute('aria-label', state.active ? 'Aktif antrenmana dön' : 'Serbest antrenman başlat');
+    centerBtn.title = state.active ? 'Aktif antrenmana dön' : 'Serbest antrenman başlat';
   }
 
   if (state.tab === 'workout' && state.active) {
-    left.innerHTML = `<input id="headerWorkoutName" class="header-inline-input" value="${esc(state.active.name)}" aria-label="Antrenman adı" />`;
+    left.innerHTML = `<input id="headerWorkoutName" class="header-inline-input" value="${esc(state.active.name)}" aria-label="Antrenman adı" title="Antrenman adını düzenle" />`;
     right.innerHTML = `<button id="headerFinishBtn" class="header-finish-btn" type="button">Bitir</button>`;
     document.getElementById('headerWorkoutName')?.addEventListener('input', (e) => {
       state.active.name = e.target.value;
@@ -287,8 +287,8 @@ export function renderAtelierHeader(ctx) {
 
   const tabMeta = {
     workout: { eyebrow: formatHeaderDate(), title: 'KADANS', isBrand: true },
-    history: { eyebrow: 'PERFORMANS & ARŞİV', title: 'Analiz' },
-    body: { eyebrow: 'BESLENME & KİLO', title: 'Vücut' },
+    history: { eyebrow: 'PERFORMANS & ARŞİV', title: 'Geçmiş' },
+    body: { eyebrow: 'BESLENME & KİLO', title: 'Ölçüm' },
     settings: { eyebrow: 'SİSTEM & TEMA', title: 'Ayarlar' },
   }[state.tab] || { eyebrow: formatHeaderDate(), title: 'KADANS', isBrand: true };
 
@@ -303,12 +303,12 @@ export function renderAtelierHeader(ctx) {
   `;
 
   right.innerHTML = `
-    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Arayüz değiştir" aria-label="Arayüz değiştir">
+    <button id="btnQuickUiSwitch" class="ui-quick-pill" type="button" title="Arayüz değiştir" aria-label="Atelier arayüz, değiştirmek için dokun">
       <span class="ui-quick-dot" aria-hidden="true"></span>
       <span>Atelier</span>
     </button>
     <button id="syncBtn" class="icon-status-btn ${state.syncStatus}" type="button" aria-label="Senkronize et">
-      <span id="syncDot" class="status-dot"></span>
+      <span id="syncDot" class="status-dot" aria-hidden="true"></span>
       ${SVG_SYNC}
     </button>
   `;
@@ -321,7 +321,7 @@ export function renderAtelierHeader(ctx) {
     if (!hasGitHubConfig()) {
       switchTab('settings');
       showToast('Veriler bu cihazda saklanıyor · Yedek için Ayarlar');
-    } else if (state.pending.workouts || state.pending.measurements || state.pending.catalog || state.pending.sessions?.length) {
+    } else if (state.pending.workouts || state.pending.measurements || state.pending.catalog || state.pending.sessions?.length || state.pending.deletedWorkoutIds?.length) {
       pushPendingToGitHub(false);
     } else {
       pullFromGitHub(false);
@@ -380,18 +380,19 @@ function renderAtelierHome(el, ctx) {
   const others = templates.slice(1);
   const heroMeta = featured ? getTemplateAnatomy(featured) : null;
   const previewPills = featured ? getRoutinePreviewPills(featured, ctx) : [];
+  const extraExerciseCount = featured ? Math.max(0, (featured.exercises || []).length - previewPills.length) : 0;
   const isLightTheme = state.config.theme === 'daylight' || state.config.theme === 'manifesto';
 
   el.innerHTML = `
     <div class="at-stack">
-      <!-- 1. Readiness & Recovery Pulse Card (NEW) -->
+      <!-- 1. Readiness & Recovery Pulse Card -->
       <div class="at-card at-readiness">
-        <div class="at-readiness-ring" aria-label="Hazırlık skoru yüzde ${readiness.score}">
-          <svg viewBox="0 0 54 54">
+        <div class="at-readiness-ring" role="img" aria-label="Hazırlık skoru yüzde ${readiness.score}">
+          <svg viewBox="0 0 54 54" aria-hidden="true">
             <circle class="at-ring-track" cx="27" cy="27" r="22"></circle>
             <circle class="at-ring-prog" cx="27" cy="27" r="22" stroke-dasharray="${rCirc.toFixed(1)}" stroke-dashoffset="${rOffset.toFixed(1)}"></circle>
           </svg>
-          <span class="at-readiness-pct">%${readiness.score}</span>
+          <span class="at-readiness-pct" aria-hidden="true">%${readiness.score}</span>
         </div>
         <div class="at-readiness-body">
           <div class="at-readiness-title">${esc(getTimeGreeting())} · ${esc(readiness.headline)}</div>
@@ -408,9 +409,9 @@ function renderAtelierHome(el, ctx) {
               <h2 class="at-spot-title">${esc(featured.name)}</h2>
               <div class="at-spot-stats">
                 <span>${heroMeta.estMin} dk</span>
-                <span>·</span>
-                <span>${featured.exercises.length} hrk</span>
-                <span>·</span>
+                <span aria-hidden="true">·</span>
+                <span>${featured.exercises.length} hareket</span>
+                <span aria-hidden="true">·</span>
                 <span>${heroMeta.totalSets} set</span>
               </div>
             </div>
@@ -427,6 +428,7 @@ function renderAtelierHome(el, ctx) {
                   ${p.weight ? `<strong>${esc(p.weight)} kg</strong>` : ''}
                 </span>
               `).join('')}
+              ${extraExerciseCount > 0 ? `<span class="at-weight-pill is-more">+${extraExerciseCount} hareket</span>` : ''}
             </div>
           ` : ''}
 
@@ -437,41 +439,45 @@ function renderAtelierHome(el, ctx) {
         </div>
       ` : `
         <div class="at-card at-spotlight">
-          <div class="at-spot-tag">KURULUM</div>
-          <h2 class="at-spot-title">GitHub Bağlantısı</h2>
-          <p class="at-readiness-sub" style="margin:0 0 14px;">Programlarını ve geçmiş kayıtlarını çekmek için Ayarlar'dan bağlanabilir veya serbest başlayabilirsin.</p>
-          <button class="at-launch-btn" id="btnGoSync" type="button">
-            <span>Ayarlara Git</span>
-            <span class="at-launch-arrow">${SVG_CHEV}</span>
+          <div class="at-spot-tag">BAŞLANGIÇ</div>
+          <h2 class="at-spot-title">İlk Rutinini Oluştur</h2>
+          <p class="at-readiness-sub" style="margin:0 0 14px;">KADANS tamamen çevrimdışı çalışır. İlk rutinini hemen kurabilir, serbest başlayabilir veya GitHub'a bağlanabilirsin.</p>
+          <button class="at-launch-btn" id="btnCreateFirstRoutine" type="button">
+            <span>İlk Rutinini Oluştur</span>
+            <span class="at-launch-arrow">${ICONS.plus}</span>
           </button>
+          <div class="grid-2" style="margin-top:10px;">
+            <button class="btn btn-secondary btn-sm" id="btnStartEmptyHero" type="button">Serbest Antrenman</button>
+            <button class="btn btn-tinted btn-sm" id="btnGoSync" type="button">GitHub Bağla</button>
+          </div>
         </div>
       `}
 
-      <!-- 3. 7-Day Cadence & Volume Bar Card (NEW) -->
+      <!-- 3. 7-Day Cadence Bar Card -->
       <button class="at-card at-cadence-btn" id="btnOpenCalendar" type="button" aria-label="Antrenman takvimini aç">
-        <div class="at-card-head" style="margin-bottom:4px;">
+        <span class="at-card-head" style="margin-bottom:4px;">
           <span class="at-kicker">${ICONS.calendar}<span>Haftalık Ritim</span></span>
           <span style="display:inline-flex; align-items:center; gap:6px;">
-            ${weeklyStreak >= 1 ? `<span class="at-chip is-amber">${ICONS.flame}<span>${weeklyStreak} hf seri</span></span>` : ''}
+            ${weeklyStreak >= 1 ? `<span class="at-chip is-amber">${ICONS.flame}<span>${weeklyStreak} hafta seri</span></span>` : ''}
             <span class="at-chip ${weekCount >= 3 ? 'is-green' : ''}">${weekCount} / 3</span>
           </span>
-        </div>
-        <div class="at-cadence-bars">
+        </span>
+        <span class="at-cadence-bars">
           ${weekDays.map((d) => {
             const pct = d.trained ? 100 : 10;
             return `
-              <div class="at-cad-col ${d.trained ? 'is-trained' : ''} ${d.isToday ? 'is-today' : ''}">
-                <div class="at-cad-track">
-                  <div class="at-cad-fill" style="height:${pct}%;"></div>
-                </div>
+              <span class="at-cad-col ${d.trained ? 'is-trained' : ''} ${d.isToday ? 'is-today' : ''}">
+                <span class="at-cad-track">
+                  <span class="at-cad-fill" style="height:${pct}%;"></span>
+                </span>
                 <span class="at-cad-lbl">${esc(d.label)}</span>
-              </div>
+              </span>
             `;
           }).join('')}
-        </div>
+        </span>
       </button>
 
-      <!-- 4. Live Daily Fuel Strip (NEW — Protein & Water Right on Home) -->
+      <!-- 4. Live Daily Fuel Strip (Protein & Water Right on Home) -->
       <div class="at-fuel-row">
         <div class="at-fuel-tile">
           <div class="at-fuel-top">
@@ -500,7 +506,7 @@ function renderAtelierHome(el, ctx) {
         </div>
       </div>
 
-      <!-- 5. Recent Strength Momentum / Gains Card (NEW) -->
+      <!-- 5. Recent Strength Momentum / Gains Card -->
       ${gains.length ? `
         <div class="at-card">
           <div class="at-card-head">
@@ -510,11 +516,11 @@ function renderAtelierHome(el, ctx) {
           <div class="at-gain-list">
             ${gains.map((g) => `
               <button class="at-gain-row" type="button" data-open-progress="${esc(g.name)}">
-                <div style="min-width:0; flex:1;">
-                  <div class="at-gain-name">${esc(g.name)}</div>
-                  <div class="at-gain-sub">${g.latest.weight} kg × ${g.latest.reps} · 1RM ${Math.round(g.latest.rm)} kg</div>
-                </div>
-                <span class="at-gain-delta">+${g.deltaRm} kg</span>
+                <span style="min-width:0; flex:1; display:block;">
+                  <span class="at-gain-name" style="display:block;">${esc(g.name)}</span>
+                  <span class="at-gain-sub" style="display:block;">${esc(g.latest.weight)} kg × ${esc(g.latest.reps)} · 1RM ${esc(Math.round(g.latest.rm))} kg</span>
+                </span>
+                <span class="at-gain-delta">+${esc(g.deltaRm)} kg</span>
               </button>
             `).join('')}
           </div>
@@ -522,32 +528,34 @@ function renderAtelierHome(el, ctx) {
       ` : ''}
 
       <!-- 6. Horizontal Swipeable Routine Deck -->
-      <div class="at-section-bar">
-        <span class="at-section-title">Diğer Rutinler</span>
-        <button id="btnOpenRoutineManager" class="at-link-btn" type="button">${ICONS.edit}<span>Düzenle</span></button>
-      </div>
-      <div class="at-deck-scroll">
-        ${others.map((t) => {
-          const lastLbl = getTemplateLastDoneLabel(t);
-          const dotsHtml = getTemplateMuscleDots ? getTemplateMuscleDots(t) : '';
-          return `
-            <button class="at-deck-card" type="button" data-start-template="${esc(t.id)}">
-              <div class="at-card-head" style="margin-bottom:0;">
-                <span class="at-chip">${esc(t.tag || 'Plan')}</span>
-                <span class="at-dot-strip">${dotsHtml}</span>
-              </div>
-              <div>
-                <div class="at-deck-name">${esc(t.name)}</div>
-                <div class="at-deck-meta">${t.exercises.length} hareket${lastLbl ? ` · ${esc(lastLbl)}` : ''}</div>
-              </div>
-            </button>
-          `;
-        }).join('')}
-        <button class="at-deck-card is-empty" id="btnStartEmpty" type="button">
-          ${ICONS.plus}
-          <span style="font-size:13px; font-weight:700;">Serbest Seans</span>
-        </button>
-      </div>
+      ${(others.length > 0 || featured) ? `
+        <div class="at-section-bar">
+          <span class="at-section-title">${others.length > 0 ? 'Diğer Rutinler' : 'Hızlı Başlat'}</span>
+          <button id="btnOpenRoutineManager" class="at-link-btn" type="button">${ICONS.edit}<span>Düzenle</span></button>
+        </div>
+        <div class="at-deck-scroll">
+          ${others.map((t) => {
+            const lastLbl = getTemplateLastDoneLabel(t);
+            const dotsHtml = getTemplateMuscleDots ? getTemplateMuscleDots(t) : '';
+            return `
+              <button class="at-deck-card" type="button" data-start-template="${esc(t.id)}">
+                <span class="at-card-head" style="margin-bottom:0; width:100%;">
+                  <span class="at-chip">${esc(t.tag || 'Plan')}</span>
+                  <span class="at-dot-strip">${dotsHtml}</span>
+                </span>
+                <span style="display:block; width:100%;">
+                  <span class="at-deck-name" style="display:block;">${esc(t.name)}</span>
+                  <span class="at-deck-meta" style="display:block;">${t.exercises.length} hareket${lastLbl ? ` · ${esc(lastLbl)}` : ''}</span>
+                </span>
+              </button>
+            `;
+          }).join('')}
+          <button class="at-deck-card is-empty" id="btnStartEmpty" type="button">
+            ${ICONS.plus}
+            <span style="font-size:13px; font-weight:700;">Serbest Antrenman</span>
+          </button>
+        </div>
+      ` : ''}
 
       <!-- 7. Editorial Coach Insight Card -->
       ${tip ? `
@@ -555,19 +563,21 @@ function renderAtelierHome(el, ctx) {
           <div class="at-card-head" style="margin-bottom:8px;">
             <span class="at-kicker">${ICONS.spark}<span>${esc(tip.cat || 'Püf Noktası')}</span></span>
             <div class="at-insight-actions">
-              <button class="at-mini-ico-btn ${tipFav ? 'is-fav' : ''}" id="btnFavHomeTip" type="button" aria-label="Favoriye ekle">${tipFav ? ICONS.starFilled : ICONS.star}</button>
-              <button class="at-mini-ico-btn" id="btnNextHomeTip" type="button" aria-label="Sonraki not">${ICONS.refresh}</button>
+              <button class="at-mini-ico-btn ${tipFav ? 'is-fav' : ''}" id="btnFavHomeTip" type="button" aria-pressed="${tipFav}" aria-label="${tipFav ? 'Favoriden çıkar' : 'Favoriye ekle'}">${tipFav ? ICONS.starFilled : ICONS.star}</button>
+              <button class="at-mini-ico-btn" id="btnNextHomeTip" type="button" aria-label="Sonraki püf noktası">${ICONS.refresh}</button>
             </div>
           </div>
           <button id="btnOpenTipsModal" class="at-insight-trigger" type="button">
-            <div class="at-insight-title">${esc(tip.title)}</div>
-            <p class="at-insight-text">${esc(tip.text)}</p>
+            <span class="at-insight-title" style="display:block;">${esc(tip.title)}</span>
+            <span class="at-insight-text" style="display:block;">${esc(tip.text)}</span>
           </button>
         </div>
       ` : ''}
     </div>
   `;
 
+  el.querySelector('#btnCreateFirstRoutine')?.addEventListener('click', () => openRoutineModal('__new__'));
+  el.querySelector('#btnStartEmptyHero')?.addEventListener('click', () => startWorkoutFromTemplate('__empty__'));
   el.querySelector('#btnGoSync')?.addEventListener('click', () => switchTab('settings'));
   el.querySelector('#btnOpenCalendar')?.addEventListener('click', () => {
     triggerHaptic('light');
@@ -577,12 +587,12 @@ function renderAtelierHome(el, ctx) {
   el.querySelector('#btnHomeQuickProtein')?.addEventListener('click', () => {
     triggerHaptic('light');
     playTapPop();
-    saveTodayMeasurement({ proteinG: curProtein + 30 });
+    saveTodayMeasurement({ proteinG: curProtein + 30 }, null, { toastLabel: '+30 g protein eklendi' });
   });
   el.querySelector('#btnHomeQuickWater')?.addEventListener('click', () => {
     triggerHaptic('light');
     playTapPop();
-    saveTodayMeasurement({ waterL: Math.round((curWater + 0.5) * 100) / 100 });
+    saveTodayMeasurement({ waterL: Math.round((curWater + 0.5) * 100) / 100 }, null, { toastLabel: '+0.5 L su eklendi' });
   });
   el.querySelectorAll('[data-open-progress]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -676,24 +686,27 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
   const targetNudgeIdx = firstUndoneIdx >= 0 ? firstUndoneIdx : ex.sets.length - 1;
   const nudgeStep = info.equipment === 'Dumbbell' ? 1 : 2.5;
 
+  const hasWarmup = ex.sets.some((s) => s.warmup);
+  const hasAnyDone = ex.sets.some((s) => s.done);
   let workNum = 0;
   const rows = ex.sets.map((s, setIdx) => {
     if (!s.warmup) workNum++;
+    const setLbl = s.warmup ? 'ısınma seti' : `Set ${workNum}`;
     const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
     const prevTxt = s.warmup ? 'Isınma' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
     const isNext = setIdx === firstUndoneIdx;
     return `
       <div class="set-swipe-wrap" data-swipe-set="${exIdx}:${setIdx}">
-        <button class="set-swipe-del" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti sil">Sil</button>
+        <button class="set-swipe-del" type="button" tabindex="-1" aria-hidden="true" data-del-set-row="${exIdx}:${setIdx}">Sil</button>
         <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
-          <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}">${s.warmup ? 'W' : workNum}</button>
-          <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}">
+          <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.warmup)}" aria-label="${esc(setLbl)} — ısınma durumunu değiştir">${s.warmup ? 'W' : workNum}</button>
+          <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}" aria-label="${esc(setLbl)} önceki değer: ${esc(prevTxt)}">
             ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
           </button>
-          <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
-          <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
-          <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-label="Seti onayla">${SVG_CHECK}</button>
-          <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti kaldır" title="Seti kaldır">${SVG_X}</button>
+          <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
+          <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
+          <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="${esc(setLbl)} ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
+          <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="${esc(setLbl)} kaldır" title="Seti kaldır">${SVG_X}</button>
         </div>
       </div>
     `;
@@ -703,7 +716,7 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
     <div class="ex-block ${ssCls} ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}" style="margin-bottom:0;">
       ${inSuperset ? `<div class="ss-banner-row"><span class="ss-mini-badge">SÜPER SET</span><span class="caption">${ssLinkedNext ? 'Sonraki hareketle bağlı' : 'Önceki hareketle bağlı'}</span></div>` : ''}
       <div class="ex-block-head">
-        <div style="min-width:0; flex:1;">
+        <div class="ex-head-main">
           <button class="ex-name-btn" type="button" data-open-progress="${esc(ex.name)}">
             <span class="ex-name">${esc(ex.name)}</span>
             <span class="ex-info-badge" aria-hidden="true">i</span>
@@ -713,9 +726,9 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
         <div class="ex-head-actions">
           ${!showStageNav ? `<button class="icon-quiet-btn" type="button" data-toggle-collapse="${exIdx}" title="Kartı daralt" aria-label="Kartı daralt">${ICONS.arrowUp}</button>` : ''}
           <button class="icon-quiet-btn" type="button" data-swap-ex="${exIdx}" title="Alternatif hareketle değiştir" aria-label="Alternatif hareketle değiştir">${ICONS.swap}</button>
-          <button class="icon-quiet-btn ${setupNote || isEditingNote ? 'is-note-active' : ''}" type="button" data-edit-ex-note="${exIdx}" title="Makine ayar notu" aria-label="Makine ayar notu">${ICONS.sliders}</button>
+          <button class="icon-quiet-btn ${setupNote || isEditingNote ? 'is-note-active' : ''}" type="button" data-edit-ex-note="${exIdx}" aria-expanded="${Boolean(isEditingNote)}" title="Makine ayar notu" aria-label="Makine ayar notu">${ICONS.sliders}</button>
           ${(nextEx || inSuperset) ? `
-            <button class="icon-quiet-btn ${inSuperset ? 'is-ss-active' : ''}" type="button" data-toggle-superset="${exIdx}" title="${inSuperset ? 'Süper seti ayır' : 'Alttaki hareketle süper set yap'}" aria-label="Süper set">${ICONS.link}</button>
+            <button class="icon-quiet-btn ${inSuperset ? 'is-ss-active' : ''}" type="button" data-toggle-superset="${exIdx}" aria-pressed="${Boolean(inSuperset)}" title="${inSuperset ? 'Süper seti ayır' : 'Alttaki hareketle süper set yap'}" aria-label="${inSuperset ? 'Süper seti ayır' : 'Alttaki hareketle süper set yap'}">${ICONS.link}</button>
           ` : ''}
           <button class="icon-quiet-btn" type="button" data-remove-ex="${exIdx}" aria-label="Hareketi kaldır">${SVG_X}</button>
         </div>
@@ -776,7 +789,7 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
 
       <div class="ex-add-row">
         <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ Set Ekle</button>
-        <button class="btn btn-tinted btn-sm" type="button" data-add-warmup="${exIdx}" title="Isınma seti ekle">+ Isınma</button>
+        <button class="btn btn-tinted btn-sm" type="button" data-add-warmup="${exIdx}" ${hasWarmup || hasAnyDone ? 'disabled' : ''} title="${hasWarmup ? 'Isınma seti zaten var' : 'Isınma seti ekle'}">+ Isınma</button>
         ${(!showStageNav && allDone) ? `<button class="btn btn-sm btn-close-ex" type="button" data-toggle-collapse="${exIdx}">✓ Kapat</button>` : ''}
       </div>
 
@@ -843,9 +856,9 @@ function renderAtelierActiveCockpit(el, ctx) {
               <span class="at-lm-val">${doneSets}<span style="color:var(--text-3); font-size:12px;">/${totalWorkSets}</span></span>
             </div>
           </div>
-          <div class="at-view-seg" role="tablist" aria-label="Görünüm modu">
-            <button class="at-view-btn ${viewMode === 'focus' ? 'active' : ''}" type="button" role="tab" aria-selected="${viewMode === 'focus'}" data-active-view="focus">Odak</button>
-            <button class="at-view-btn ${viewMode === 'list' ? 'active' : ''}" type="button" role="tab" aria-selected="${viewMode === 'list'}" data-active-view="list">Tümü</button>
+          <div class="at-view-seg" role="group" aria-label="Görünüm modu">
+            <button class="at-view-btn ${viewMode === 'focus' ? 'active' : ''}" type="button" aria-pressed="${viewMode === 'focus'}" data-active-view="focus">Odak</button>
+            <button class="at-view-btn ${viewMode === 'list' ? 'active' : ''}" type="button" aria-pressed="${viewMode === 'list'}" data-active-view="list">Tümü</button>
           </div>
         </div>
         <div class="at-live-bar"><div class="at-live-bar-fill" style="width:${progressPct}%;"></div></div>
@@ -884,7 +897,7 @@ function renderAtelierActiveCockpit(el, ctx) {
 
       <!-- Cardio & Note Expandable Card -->
       <div class="inset-list" style="margin-bottom:0;">
-        <button class="inset-row" id="btnToggleCardio" type="button">
+        <button class="inset-row" id="btnToggleCardio" type="button" aria-expanded="${Boolean(state.activeCardioOpen)}">
           <span class="row-title">Kardiyo</span>
           <span class="row-right ${cardioFmt ? 'positive' : ''}">${esc(cardioSummary)} ${SVG_CHEV}</span>
         </button>
@@ -897,7 +910,7 @@ function renderAtelierActiveCockpit(el, ctx) {
             </div>
           </div>
         ` : ''}
-        <button class="inset-row" id="btnToggleNote" type="button">
+        <button class="inset-row" id="btnToggleNote" type="button" aria-expanded="${Boolean(state.activeNoteOpen)}">
           <span class="row-title">Seans Notu</span>
           <span class="row-right ${state.active.notes?.trim() ? 'accent' : ''}">${esc(noteSummary)} ${SVG_CHEV}</span>
         </button>
@@ -959,18 +972,21 @@ function renderAtelierActiveCockpit(el, ctx) {
 
   el.querySelectorAll('[data-nudge-weight]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const [ei, si, delta] = btn.dataset.nudgeWeight.split(':').map(Number);
+      const key = btn.dataset.nudgeWeight;
+      const [ei, si, delta] = key.split(':').map(Number);
       const ex = state.active?.exercises?.[ei];
       const s = ex?.sets?.[si];
       if (!s) return;
       const cur = toNum(s.weight);
-      const next = Math.max(0, Math.round((cur + delta) * 10) / 10);
+      const next = Math.min(500, Math.max(0, Math.round((cur + delta) * 10) / 10));
       s.weight = next;
       s.pr = (s.done && !s.warmup) ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps), s) : '';
       triggerHaptic('light');
       playTapPop();
       persistActive();
       renderWorkoutTab();
+      const restored = document.querySelector(`#tab-workout [data-nudge-weight="${CSS.escape(key)}"]`);
+      restored?.focus?.({ preventScroll: true });
     });
   });
 
@@ -986,7 +1002,7 @@ export function renderAtelierHistoryTab(ctx) {
     calcSets, calcVolume, buildMonthlyBars, computeMuscleZoneBreakdown, computeMuscleRecoveryHours,
     getUnderworkedMuscles, renderMuscleRecoverySVG, renderRecoveryInspector, renderMuscleHeatmapSVG,
     renderHeatmapInspector, renderActivityCalendar, bindMuscleMapClicks, getSessionMuscleDots,
-    openSessionModal, openCalendarModal, openExerciseProgressModal, triggerHaptic, playTapPop, renderHistoryTab,
+    openSessionModal, openCalendarModal, openExerciseProgressModal, switchTab, triggerHaptic, playTapPop, renderHistoryTab,
   } = ctx;
 
   const el = document.getElementById('tab-history');
@@ -1030,7 +1046,16 @@ export function renderAtelierHistoryTab(ctx) {
       : all;
     const visible = filtered.slice(0, state.historyLimit);
     if (!visible.length) {
-      return '<div class="at-card caption" style="text-align:center;">Kayıt bulunamadı.</div>';
+      if (all.length === 0) {
+        return `
+          <div class="at-card" style="text-align:center; padding:22px 16px;">
+            <div class="at-insight-title" style="margin-bottom:6px;">Henüz antrenman kaydı yok</div>
+            <p class="at-insight-text" style="margin-bottom:14px;">İlk antrenmanını tamamladığında hacim trendi, kas haritası ve PR liderlerin burada oluşur.</p>
+            <button id="btnAtelierHistoryStart" class="btn btn-primary btn-sm" type="button">İlk Antrenmanı Başlat</button>
+          </div>
+        `;
+      }
+      return '<div class="at-card caption" style="text-align:center;">Aramayla eşleşen kayıt bulunamadı.</div>';
     }
     return `
       <div class="at-timeline">
@@ -1172,11 +1197,11 @@ export function renderAtelierHistoryTab(ctx) {
               const wPct = Math.max(18, Math.round((item.rm / topLeaderRm) * 100));
               return `
                 <button class="at-pr-item" type="button" data-open-progress="${esc(item.name)}">
-                  <div class="at-pr-top">
+                  <span class="at-pr-top" style="display:flex;">
                     <span class="at-pr-name">${esc(item.name)}</span>
-                    <span class="at-pr-val">${item.rm} kg<span>${item.weight}×${item.reps}</span></span>
-                  </div>
-                  <div class="at-pr-track"><div class="at-pr-fill" style="width:${wPct}%;"></div></div>
+                    <span class="at-pr-val">${esc(item.rm)} kg<span>${esc(item.weight)}×${esc(item.reps)}</span></span>
+                  </span>
+                  <span class="at-pr-track" style="display:block;"><span class="at-pr-fill" style="display:block; width:${wPct}%;"></span></span>
                 </button>
               `;
             }).join('')}
@@ -1205,6 +1230,10 @@ export function renderAtelierHistoryTab(ctx) {
       state.historyLimit += 25;
       wrap.innerHTML = renderTimelineRows();
       bindRows();
+    });
+    wrap.querySelector('#btnAtelierHistoryStart')?.addEventListener('click', () => {
+      triggerHaptic('light');
+      switchTab('workout');
     });
   };
   bindRows();
@@ -1401,7 +1430,7 @@ export function renderAtelierBodyTab(ctx) {
         <span class="at-section-title">Ölçüm Geçmişi</span>
       </div>
       <div class="inset-list" style="margin-bottom:0;">
-        ${entries.length === 0 ? '<div class="inset-row static caption">Henüz kayıt yok.</div>' : entries.slice(0, 15).map((e) => `
+        ${entries.length === 0 ? '<div class="inset-row static caption">Henüz ölçüm kaydı yok — yukarıdaki butonla ilk sabah tartımını girebilirsin.</div>' : entries.slice(0, 15).map((e) => `
           <div class="inset-row static">
             <div>
               <div class="row-title">${esc(fmtShortDate(e.date))}</div>
@@ -1422,17 +1451,17 @@ export function renderAtelierBodyTab(ctx) {
   el.querySelector('#btnQuickWater')?.addEventListener('click', () => {
     triggerHaptic('light');
     playTapPop();
-    saveTodayMeasurement({ waterL: Math.round((curWater + 0.5) * 100) / 100 });
+    saveTodayMeasurement({ waterL: Math.round((curWater + 0.5) * 100) / 100 }, null, { toastLabel: '+0.5 L su eklendi' });
   });
   el.querySelector('#btnQuickProtein')?.addEventListener('click', () => {
     triggerHaptic('light');
     playTapPop();
-    saveTodayMeasurement({ proteinG: curProtein + 30 });
+    saveTodayMeasurement({ proteinG: curProtein + 30 }, null, { toastLabel: '+30 g protein eklendi' });
   });
   el.querySelector('#btnQuickSteps')?.addEventListener('click', () => {
     triggerHaptic('light');
     playTapPop();
-    saveTodayMeasurement({ steps: curSteps + 1500 });
+    saveTodayMeasurement({ steps: curSteps + 1500 }, null, { toastLabel: '+1.500 adım eklendi' });
   });
   el.querySelector('#btnOpenBodyModal')?.addEventListener('click', () => openBodyModal(false));
   el.querySelector('#btnEditBodyGoals')?.addEventListener('click', () => openBodyModal(true));
