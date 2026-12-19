@@ -347,7 +347,7 @@ function renderAtelierHome(el, ctx) {
     getCurrentWeekDays, computeWeeklyStreak, getActiveHomeTip, isTipFav, toggleTipFav, pickRandomTip,
     getTemplateAnatomy, getTemplateLastDoneLabel, getTemplateMuscleDots, renderMiniMusclePreviewSVG,
     startWorkoutFromTemplate, openCalendarModal, openTipsModal, openRoutineModal, openExerciseProgressModal,
-    switchTab, saveTodayMeasurement, todayStr, calcVolume, triggerHaptic, playTapPop, renderWorkoutTab,
+    switchTab, saveTodayMeasurement, todayStr, triggerHaptic, playTapPop, renderWorkoutTab,
   } = ctx;
 
   const templates = state.catalog?.templates || [];
@@ -372,13 +372,6 @@ function renderAtelierHome(el, ctx) {
   const waterGoal = Number(mData.profile?.waterGoalL) || defProf.waterGoalL;
   const proteinPct = Math.min(100, Math.round((curProtein / proteinGoal) * 100));
   const waterPct = Math.min(100, Math.round((curWater / waterGoal) * 100));
-
-  // Weekday volume scaling
-  const dayVols = weekDays.map((d) => {
-    const v = (state.workouts || []).filter((w) => w.date === d.iso).reduce((s, w) => s + calcVolume(w), 0);
-    return { ...d, vol: v };
-  });
-  const maxDayVol = Math.max(1000, ...dayVols.map((d) => d.vol));
 
   // Recent strength leaps
   const gains = computeRecentStrengthGains(ctx);
@@ -464,8 +457,8 @@ function renderAtelierHome(el, ctx) {
           </span>
         </div>
         <div class="at-cadence-bars">
-          ${dayVols.map((d) => {
-            const pct = d.trained ? Math.max(28, Math.round((d.vol / maxDayVol) * 100)) : 10;
+          ${weekDays.map((d) => {
+            const pct = d.trained ? 100 : 10;
             return `
               <div class="at-cad-col ${d.trained ? 'is-trained' : ''} ${d.isToday ? 'is-today' : ''}">
                 <div class="at-cad-track">

@@ -1,8 +1,8 @@
-// KADANS PWA v38 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=38';
-import { EXERCISE_META } from './exercise-meta.js?v=38';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=38';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=38';
+// KADANS PWA v39 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=39';
+import { EXERCISE_META } from './exercise-meta.js?v=39';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=39';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=39';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,7 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=38';
+} from './studio.js?v=39';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -5722,7 +5722,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v38 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v39 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);
