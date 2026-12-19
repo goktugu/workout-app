@@ -1,21 +1,21 @@
-const CACHE_NAME = 'workout-pwa-v40';
+const CACHE_NAME = 'workout-pwa-v41';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=40',
-  './studio.css?v=40',
-  './app.js?v=40',
-  './studio.js?v=40',
-  './muscles.js?v=40',
-  './exercise-meta.js?v=40',
-  './tips.js?v=40',
-  './share-card.js?v=40',
-  './manifest.json?v=40',
+  './styles.css?v=41',
+  './studio.css?v=41',
+  './app.js?v=41',
+  './studio.js?v=41',
+  './muscles.js?v=41',
+  './exercise-meta.js?v=41',
+  './tips.js?v=41',
+  './share-card.js?v=41',
+  './manifest.json?v=41',
 ];
 const ICON_ASSETS = [
-  './icon-192.png?v=40',
-  './icon-512.png?v=40',
-  './apple-touch-icon.png?v=40',
+  './icon-192.png?v=41',
+  './icon-512.png?v=41',
+  './apple-touch-icon.png?v=41',
 ];
 const NETWORK_TIMEOUT_MS = 3000;
 
@@ -143,8 +143,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: './icon-192.png?v=40',
-      badge: './icon-192.png?v=40',
+      icon: './icon-192.png?v=41',
+      badge: './icon-192.png?v=41',
       tag: data.tag,
       renotify: true,
       vibrate: [140, 80, 140],

@@ -6192,7 +6192,77 @@ body[data-theme="manifesto"] .goals-summary-link {
   }
 }
 
+/* ============================================================================
+   KADANS v41 — No-Zoom Lock & Keyboard-Safe Input Viewport
+   ============================================================================ */
 
+:root {
+  --kb-height: 0px;
+}
 
+/* Disable double-tap zoom globally while keeping pinch disabled via viewport + JS guard */
+html, body {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 
+button,
+a,
+input,
+select,
+textarea,
+label,
+[role="button"],
+.rest-chip,
+.set-check,
+.set-idx,
+.prev-btn,
+.set-del-btn,
+.at-nudge-btn,
+.at-fuel-btn,
+.seg-btn {
+  touch-action: manipulation;
+}
 
+/* Keep ALL touch inputs >= 16px so iOS Safari never auto-zooms on focus */
+@media (hover: none) and (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* Keep focused inputs clearly visible above soft keyboard and below sticky header/rest bar */
+.set-input,
+.field-input,
+.ex-note-input,
+.plate-input {
+  scroll-margin-top: calc(var(--header-h) + 84px);
+  scroll-margin-bottom: 45vh;
+}
+
+body.kb-open .main-content,
+body[data-ui="atelier"].kb-open .main-content {
+  padding-bottom: max(60vh, calc(var(--kb-height, 340px) + 200px));
+}
+
+body.kb-open .bottom-nav,
+body[data-ui="atelier"].kb-open .bottom-nav {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+body.kb-open .modal {
+  padding-bottom: var(--kb-height, 0px);
+}
+
+body.kb-open .modal-sheet {
+  max-height: calc(var(--vv-height, 85dvh) - var(--safe-top) - 8px);
+}
+
+body.kb-open .modal-list {
+  padding-bottom: max(35vh, calc(var(--kb-height, 260px) + 60px));
+}

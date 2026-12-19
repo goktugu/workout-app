@@ -1,8 +1,8 @@
-// KADANS PWA v40 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=40';
-import { EXERCISE_META } from './exercise-meta.js?v=40';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=40';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=40';
+// KADANS PWA v41 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=41';
+import { EXERCISE_META } from './exercise-meta.js?v=41';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=41';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=41';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,7 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=40';
+} from './studio.js?v=41';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -103,7 +103,7 @@ const DEFAULT_CONFIG = {
   repo: '',
   branch: 'main',
   token: '',
-  restSec: 90,
+  restSec: 120,
   wakeLock: true,
   sound: true,
   haptic: true,
@@ -203,16 +203,24 @@ function sanitizeTimer(raw) {
   const t = raw && typeof raw === 'object' ? raw : {};
   return {
     endAt: Number.isFinite(Number(t.endAt)) ? Number(t.endAt) : 0,
-    totalSec: Number.isFinite(Number(t.totalSec)) && Number(t.totalSec) > 0 ? Number(t.totalSec) : 90,
+    totalSec: Number.isFinite(Number(t.totalSec)) && Number(t.totalSec) > 0 ? Number(t.totalSec) : 120,
     exerciseName: typeof t.exerciseName === 'string' ? t.exerciseName : '',
     fgPushCancelled: Boolean(t.fgPushCancelled),
   };
 }
 
 const storedConfigRaw = loadJSON(STORAGE_KEYS.CONFIG, {});
-const mergedConfig = { ...DEFAULT_CONFIG, ...storedConfigRaw };
-if (storedConfigRaw.motion === undefined) {
+const safeStoredConfig = storedConfigRaw && typeof storedConfigRaw === 'object' ? storedConfigRaw : {};
+const mergedConfig = { ...DEFAULT_CONFIG, ...safeStoredConfig };
+if (safeStoredConfig.motion === undefined) {
   mergedConfig.motion = getDefaultMotionPref();
+}
+if (!safeStoredConfig.restDefaultMigratedV41) {
+  mergedConfig.restSec = 120;
+  mergedConfig.restDefaultMigratedV41 = true;
+  try {
+    localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(mergedConfig));
+  } catch {}
 }
 
 const state = {
@@ -1422,7 +1430,7 @@ function buildStarterCatalog() {
 
   return {
     updatedAt: todayStr(),
-    rules: { defaultRestSec: 90 },
+    rules: { defaultRestSec: 120 },
     templates,
     exercises,
   };
@@ -2421,7 +2429,7 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, 
   await cancelNtfyPush(seqId);
   if (isRest && (myGen !== ntfyOpGen || !state.timer.endAt)) return false;
   try {
-    const iconUrl = new URL('./icon-192.png?v=40', location.href).href;
+    const iconUrl = new URL('./icon-192.png?v=41', location.href).href;
     const clickUrl = new URL('./', location.href).href;
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -2516,7 +2524,7 @@ function startRestTimer(seconds, exerciseName = '') {
   state.restTipOpen = false;
   restLastAnnouncedKey = '';
 
-  const sec = seconds ?? (Number(state.config.restSec) || 90);
+  const sec = seconds ?? (Number(state.config.restSec) || 120);
   const exZones = exerciseName ? getExerciseInfo(exerciseName).primary : null;
   state.restTip = pickRandomTip({ excludeId: state.restTip?.id, preferZones: exZones });
   state.timer = {
@@ -2591,7 +2599,7 @@ function stopRestTimer() {
   state.restTipOpen = false;
   restLastAnnouncedKey = '';
   ntfyOpGen++;
-  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 90, exerciseName: '', fgPushCancelled: false };
+  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 120, exerciseName: '', fgPushCancelled: false };
   state.restTip = null;
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   if (hadTimer) {
@@ -2617,7 +2625,7 @@ function renderRestBanner() {
     const remSec = Math.ceil(remMs / 1000);
     if (labelEl) labelEl.textContent = 'DİNLENME';
     document.getElementById('restClock').textContent = fmtDuration(remMs / 1000);
-    const pct = Math.max(0, Math.min(100, (remMs / ((state.timer.totalSec || 90) * 1000)) * 100));
+    const pct = Math.max(0, Math.min(100, (remMs / ((state.timer.totalSec || 120) * 1000)) * 100));
     document.getElementById('restProgress').style.width = `${pct}%`;
 
     const ring = document.getElementById('restRingCircle');
@@ -6385,7 +6393,7 @@ function renderSettingsTab() {
     <div class="surface" style="padding:12px;">
       <div class="segmented">
         ${restChoices.map((s) => `
-          <button class="seg-btn ${Number(state.config.restSec) === s ? 'active' : ''}" type="button" data-rest-sec="${s}">${s}s</button>
+          <button class="seg-btn ${Number(state.config.restSec) === s ? 'active' : ''}" type="button" data-rest-sec="${s}">${s === 120 ? '2 dk' : `${s}s`}</button>
         `).join('')}
       </div>
     </div>
@@ -6514,7 +6522,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v40 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v41 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);
@@ -6896,7 +6904,7 @@ function renderSettingsTab() {
         }
         cleanCatalog = {
           updatedAt: String(parsed.catalog.updatedAt || todayStr()).slice(0, 20),
-          rules: isPlainObj(parsed.catalog.rules) ? parsed.catalog.rules : { defaultRestSec: 90 },
+          rules: isPlainObj(parsed.catalog.rules) ? parsed.catalog.rules : { defaultRestSec: 120 },
           templates: cleanTemplates,
           exercises: cleanCatEx,
           exerciseNotes: catNotes,
@@ -7456,7 +7464,144 @@ function renderAll() {
   requestAnimationFrame(syncHeaderHeightVar);
 }
 
+function isTextInputEl(el) {
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName.toUpperCase();
+  if (tag === 'TEXTAREA') return true;
+  if (tag !== 'INPUT') return false;
+  const type = String(el.type || 'text').toLowerCase();
+  return !['checkbox', 'radio', 'range', 'file', 'button', 'submit', 'reset', 'color'].includes(type);
+}
+
+function initNoZoomGuard() {
+  const preventZoom = (e) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  document.addEventListener('gesturestart', preventZoom, { passive: false });
+  document.addEventListener('gesturechange', preventZoom, { passive: false });
+  document.addEventListener('gestureend', preventZoom, { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1 && e.cancelable) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+  document.addEventListener('dblclick', (e) => {
+    if (!isTextInputEl(e.target) && e.cancelable) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+}
+
+function initKeyboardViewportGuard() {
+  let blurTimer = null;
+  let scrollTimers = [];
+  const vv = window.visualViewport;
+  let lastVvHeight = vv ? vv.height : window.innerHeight;
+
+  const isTouchKeyboardEnv = () => Boolean(
+    window.matchMedia?.('(pointer: coarse)')?.matches
+    || (navigator.maxTouchPoints > 0 && window.innerWidth <= 900)
+  );
+
+  const clearScrollTimers = () => {
+    scrollTimers.forEach((id) => clearTimeout(id));
+    scrollTimers = [];
+  };
+
+  const updateKbCssVars = () => {
+    const root = document.documentElement;
+    if (!vv) {
+      root.style.setProperty('--kb-height', '0px');
+      root.style.removeProperty('--vv-height');
+      return { kbH: 0, vvH: window.innerHeight, vvTop: 0 };
+    }
+    const kbH = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    root.style.setProperty('--kb-height', `${kbH}px`);
+    root.style.setProperty('--vv-height', `${Math.round(vv.height)}px`);
+    return { kbH, vvH: vv.height, vvTop: vv.offsetTop };
+  };
+
+  const scrollFocusedInputIntoView = (inp) => {
+    if (!inp || !inp.isConnected || document.activeElement !== inp) return;
+    const row = inp.closest('.set-row, .field-group, .form-group, .cardio-grid') || inp;
+    const { kbH, vvH, vvTop } = updateKbCssVars();
+    const effectiveVvH = kbH >= 80
+      ? vvH
+      : (isTouchKeyboardEnv() ? Math.min(vvH, Math.round(window.innerHeight * 0.52)) : vvH);
+
+    const modalScroll = inp.closest('.modal-list');
+    if (modalScroll) {
+      const mRect = modalScroll.getBoundingClientRect();
+      const rect = row.getBoundingClientRect();
+      const visibleBottom = Math.min(mRect.bottom, vvTop + effectiveVvH - 12);
+      const desiredTop = mRect.top + Math.max(12, Math.min(48, (visibleBottom - mRect.top - rect.height) * 0.35));
+      if (rect.bottom > visibleBottom || rect.top < mRect.top + 8 || Math.abs(rect.top - desiredTop) > 20) {
+        modalScroll.scrollTop += (rect.top - desiredTop);
+      }
+      return;
+    }
+
+    let topBarBottom = document.getElementById('topBar')?.getBoundingClientRect().bottom || 64;
+    const restEl = document.getElementById('restBanner');
+    if (restEl && !restEl.classList.contains('hidden')) {
+      topBarBottom = Math.max(topBarBottom, restEl.getBoundingClientRect().bottom);
+    }
+    const safeTop = Math.min(Math.max(0, topBarBottom - vvTop) + 14, effectiveVvH * 0.48);
+    const safeBottom = effectiveVvH - 18;
+    const rect = row.getBoundingClientRect();
+    const visualTop = rect.top - vvTop;
+    const visualBottom = rect.bottom - vvTop;
+    const avail = Math.max(40, safeBottom - safeTop);
+    const idealTop = safeTop + Math.min(44, Math.max(10, (avail - rect.height) * 0.32));
+    const delta = visualTop - idealTop;
+    if (visualBottom > safeBottom || visualTop < safeTop || (isTouchKeyboardEnv() && delta > 20)) {
+      window.scrollBy({ top: delta, behavior: 'auto' });
+    }
+  };
+
+  document.addEventListener('focusin', (e) => {
+    if (!isTextInputEl(e.target)) return;
+    clearTimeout(blurTimer);
+    clearScrollTimers();
+    const hasOpenKb = vv && (window.innerHeight - vv.height > 100);
+    if (isTouchKeyboardEnv() || hasOpenKb) {
+      document.body.classList.add('kb-open');
+      updateKbCssVars();
+      requestAnimationFrame(() => scrollFocusedInputIntoView(e.target));
+      scrollTimers.push(setTimeout(() => scrollFocusedInputIntoView(e.target), 140));
+      scrollTimers.push(setTimeout(() => scrollFocusedInputIntoView(e.target), 340));
+    }
+  });
+
+  document.addEventListener('focusout', () => {
+    clearTimeout(blurTimer);
+    blurTimer = setTimeout(() => {
+      if (!isTextInputEl(document.activeElement)) {
+        clearScrollTimers();
+        document.body.classList.remove('kb-open');
+        document.documentElement.style.setProperty('--kb-height', '0px');
+        document.documentElement.style.removeProperty('--vv-height');
+      }
+    }, 180);
+  });
+
+  if (vv) {
+    vv.addEventListener('resize', () => {
+      const { kbH } = updateKbCssVars();
+      if (Math.abs(vv.height - lastVvHeight) > 40) {
+        lastVvHeight = vv.height;
+        if (kbH > 100 && isTextInputEl(document.activeElement)) {
+          document.body.classList.add('kb-open');
+          requestAnimationFrame(() => scrollFocusedInputIntoView(document.activeElement));
+        }
+      }
+    });
+  }
+}
+
 async function init() {
+  initNoZoomGuard();
+  initKeyboardViewportGuard();
   configureAmbientAudioSession();
   const topBarEl = document.getElementById('topBar');
   if (topBarEl && typeof ResizeObserver === 'function') {
