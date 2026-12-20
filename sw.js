@@ -1,21 +1,22 @@
-const CACHE_NAME = 'workout-pwa-v41';
+const ASSET_VERSION = '42';
+const CACHE_NAME = `workout-pwa-v${ASSET_VERSION}`;
 const CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=41',
-  './studio.css?v=41',
-  './app.js?v=41',
-  './studio.js?v=41',
-  './muscles.js?v=41',
-  './exercise-meta.js?v=41',
-  './tips.js?v=41',
-  './share-card.js?v=41',
-  './manifest.json?v=41',
+  `./styles.css?v=${ASSET_VERSION}`,
+  `./studio.css?v=${ASSET_VERSION}`,
+  `./app.js?v=${ASSET_VERSION}`,
+  `./studio.js?v=${ASSET_VERSION}`,
+  `./muscles.js?v=${ASSET_VERSION}`,
+  `./exercise-meta.js?v=${ASSET_VERSION}`,
+  `./tips.js?v=${ASSET_VERSION}`,
+  `./share-card.js?v=${ASSET_VERSION}`,
+  `./manifest.json?v=${ASSET_VERSION}`,
 ];
 const ICON_ASSETS = [
-  './icon-192.png?v=41',
-  './icon-512.png?v=41',
-  './apple-touch-icon.png?v=41',
+  `./icon-192.png?v=${ASSET_VERSION}`,
+  `./icon-512.png?v=${ASSET_VERSION}`,
+  `./apple-touch-icon.png?v=${ASSET_VERSION}`,
 ];
 const NETWORK_TIMEOUT_MS = 3000;
 
@@ -23,6 +24,16 @@ function fetchWithTimeout(request, init = {}, timeoutMs = NETWORK_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(request, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
+function isRootNavPath(url) {
+  try {
+    const scopePath = new URL(self.registration.scope).pathname;
+    const normScope = scopePath.endsWith('/') ? scopePath : `${scopePath}/`;
+    return url.pathname === normScope || url.pathname === `${normScope}index.html` || url.pathname === normScope.slice(0, -1);
+  } catch {
+    return url.pathname === '/' || url.pathname.endsWith('/index.html');
+  }
 }
 
 self.addEventListener('install', (event) => {
@@ -50,11 +61,10 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -70,7 +80,9 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
         try {
           const res = await fetchWithTimeout(event.request, { cache: 'no-cache' }, 5000);
-          if (res.ok) cache.put(event.request, res.clone());
+          if (res.ok) {
+            event.waitUntil(cache.put(event.request, res.clone()).catch(() => {}));
+          }
           return res;
         } catch {
           return new Response('', { status: 504, statusText: 'Offline' });
@@ -80,14 +92,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigations: network-first with 3s timeout, canonical cache key (no query-string cache bloat)
+  // Navigations: network-first with 3s timeout; only cache root HTML matching current asset version
   if (event.request.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         try {
           const res = await fetchWithTimeout(event.request, { cache: 'no-cache' }, NETWORK_TIMEOUT_MS);
           if (res.ok) {
-            cache.put('./index.html', res.clone());
+            const ct = (res.headers.get('Content-Type') || '').toLowerCase();
+            if (isRootNavPath(url) && ct.includes('text/html')) {
+              const copyForCheck = res.clone();
+              const copyForCache = res.clone();
+              event.waitUntil(
+                copyForCheck.text().then((html) => {
+                  if (html.includes(`app.js?v=${ASSET_VERSION}`)) {
+                    return cache.put('./index.html', copyForCache);
+                  }
+                  return null;
+                }).catch(() => {})
+              );
+            }
             return res;
           }
           const fallback = (await cache.match('./index.html')) || (await cache.match('./'));
@@ -143,8 +167,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: './icon-192.png?v=41',
-      badge: './icon-192.png?v=41',
+      icon: `./icon-192.png?v=${ASSET_VERSION}`,
+      badge: `./icon-192.png?v=${ASSET_VERSION}`,
       tag: data.tag,
       renotify: true,
       vibrate: [140, 80, 140],
@@ -155,13 +179,21 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil((async () => {
+    let newSub = event.newSubscription || null;
     try {
       const appKey = event.oldSubscription?.options?.applicationServerKey;
-      if (appKey) {
-        await self.registration.pushManager.subscribe({
+      if (!newSub && appKey) {
+        newSub = await self.registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: appKey,
         });
+      }
+    } catch {}
+    try {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const subJson = newSub && typeof newSub.toJSON === 'function' ? newSub.toJSON() : null;
+      for (const client of clients) {
+        client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED', subscription: subJson });
       }
     } catch {}
   })());

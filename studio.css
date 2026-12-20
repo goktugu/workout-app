@@ -335,8 +335,8 @@ body[data-ui="atelier"][data-theme="manifesto"] .at-top-mark {
 
 body[data-ui="atelier"] .bottom-nav {
   position: fixed;
-  left: 14px;
-  right: 14px;
+  left: max(14px, var(--safe-left));
+  right: max(14px, var(--safe-right));
   width: auto;
   transform: none;
   bottom: calc(12px + var(--safe-bottom));
@@ -361,6 +361,7 @@ body[data-ui="atelier"][data-theme="manifesto"] .bottom-nav {
   border-radius: 0;
   border: 2px solid #0a0a0c;
   box-shadow: 4px 4px 0 #0a0a0c;
+  overflow: hidden;
 }
 
 body[data-ui="atelier"] .bottom-nav .nav-btn {
@@ -433,6 +434,11 @@ body[data-ui="atelier"] .bottom-nav .nav-center-btn.is-live {
   background: var(--green);
   color: #06120a;
   box-shadow: 0 0 0 4px var(--green-soft);
+}
+
+body[data-ui="atelier"][data-theme="manifesto"] .bottom-nav .nav-center-btn.is-live {
+  color: #ece9e0;
+  box-shadow: inset 0 0 0 2px #0a0a0c;
 }
 
 body[data-ui="atelier"] .bottom-nav .nav-center-btn.is-live::after {
@@ -1845,12 +1851,11 @@ body[data-ui="atelier"] .at-cadence-btn > .at-cadence-bars {
   display: grid;
   width: 100%;
 }
-body[data-ui="atelier"] .at-cad-track,
 body[data-ui="atelier"] .at-cad-fill {
   display: block;
 }
 
-/* Expand touch hit areas to 44x44px for compact Atelier buttons (D1) */
+/* Expand touch hit areas without overlapping adjacent Atelier buttons (D1 / v42) */
 body[data-ui="atelier"] .at-link-btn,
 body[data-ui="atelier"] .at-mini-ico-btn,
 body[data-ui="atelier"] .at-view-btn,
@@ -1859,8 +1864,6 @@ body[data-ui="atelier"] #btnEditBodyGoals {
   position: relative;
 }
 body[data-ui="atelier"] .at-link-btn::before,
-body[data-ui="atelier"] .at-mini-ico-btn::before,
-body[data-ui="atelier"] .ui-quick-pill::before,
 body[data-ui="atelier"] #btnEditBodyGoals::before {
   content: '';
   position: absolute;
@@ -1870,7 +1873,9 @@ body[data-ui="atelier"] #btnEditBodyGoals::before {
   top: 50%;
   transform: translate(-50%, -50%);
 }
-body[data-ui="atelier"] .at-view-btn::before {
+body[data-ui="atelier"] .at-mini-ico-btn::before,
+body[data-ui="atelier"] .at-view-btn::before,
+body[data-ui="atelier"] .ui-quick-pill::before {
   content: '';
   position: absolute;
   width: 100%;

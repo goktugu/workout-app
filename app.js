@@ -1,8 +1,8 @@
-// KADANS PWA v41 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=41';
-import { EXERCISE_META } from './exercise-meta.js?v=41';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=41';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=41';
+// KADANS PWA v42 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=42';
+import { EXERCISE_META } from './exercise-meta.js?v=42';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=42';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=42';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,7 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=41';
+} from './studio.js?v=42';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -74,7 +74,7 @@ function getRoutineIcon(tpl) {
   return ICONS.balance;
 }
 
-const MUSCLE_COLORS = {
+const MUSCLE_COLORS = Object.assign(Object.create(null), {
   'Göğüs': '#0a84ff',
   'Sırt': '#30d158',
   'Omuz': '#bf5af2',
@@ -82,7 +82,7 @@ const MUSCLE_COLORS = {
   'Biceps': '#64d2ff',
   'Triceps': '#ff6482',
   'Karın': '#ffd60a',
-};
+});
 
 const STORAGE_KEYS = {
   CONFIG: 'wt_gh_config_v1',
@@ -179,22 +179,25 @@ function sanitizeActive(raw) {
 
 function sanitizePending(raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
+  const strArr = (arr) => (Array.isArray(arr) ? arr.filter((x) => typeof x === 'string' && x.trim()) : []);
   return {
     workouts: Boolean(p.workouts),
     measurements: Boolean(p.measurements),
     catalog: Boolean(p.catalog),
-    sessions: Array.isArray(p.sessions) ? p.sessions : [],
-    dirtyWorkoutIds: Array.isArray(p.dirtyWorkoutIds) ? p.dirtyWorkoutIds : [],
-    deletedWorkoutIds: Array.isArray(p.deletedWorkoutIds) ? p.deletedWorkoutIds : [],
+    sessions: Array.isArray(p.sessions)
+      ? p.sessions.filter((s) => s && typeof s === 'object' && !Array.isArray(s) && typeof s.id === 'string' && s.id.trim())
+      : [],
+    dirtyWorkoutIds: strArr(p.dirtyWorkoutIds),
+    deletedWorkoutIds: strArr(p.deletedWorkoutIds),
     fullReplaceWorkouts: Boolean(p.fullReplaceWorkouts),
-    dirtyMeasurementDates: Array.isArray(p.dirtyMeasurementDates) ? p.dirtyMeasurementDates : [],
-    deletedMeasurementDates: Array.isArray(p.deletedMeasurementDates) ? p.deletedMeasurementDates : [],
+    dirtyMeasurementDates: strArr(p.dirtyMeasurementDates),
+    deletedMeasurementDates: strArr(p.deletedMeasurementDates),
     dirtyMeasurementProfile: Boolean(p.dirtyMeasurementProfile),
     fullReplaceMeasurements: Boolean(p.fullReplaceMeasurements),
-    catalogNextTemplateId: typeof p.catalogNextTemplateId === 'string' ? p.catalogNextTemplateId : null,
+    catalogNextTemplateId: typeof p.catalogNextTemplateId === 'string' && p.catalogNextTemplateId.trim() ? p.catalogNextTemplateId : null,
     catalogDirtyTemplates: Boolean(p.catalogDirtyTemplates),
-    catalogDirtyExercises: Array.isArray(p.catalogDirtyExercises) ? p.catalogDirtyExercises : [],
-    catalogDirtyNotes: Array.isArray(p.catalogDirtyNotes) ? p.catalogDirtyNotes : [],
+    catalogDirtyExercises: strArr(p.catalogDirtyExercises),
+    catalogDirtyNotes: strArr(p.catalogDirtyNotes),
     fullReplaceCatalog: Boolean(p.fullReplaceCatalog),
   };
 }
@@ -216,18 +219,22 @@ if (safeStoredConfig.motion === undefined) {
   mergedConfig.motion = getDefaultMotionPref();
 }
 if (!safeStoredConfig.restDefaultMigratedV41) {
-  mergedConfig.restSec = 120;
+  const prevRest = safeStoredConfig.restSec;
+  if (prevRest === undefined || prevRest === null || Number(prevRest) === 90) {
+    mergedConfig.restSec = 120;
+  }
   mergedConfig.restDefaultMigratedV41 = true;
   try {
     localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(mergedConfig));
   } catch {}
 }
 
+const storedWorkoutsRaw = loadJSON(STORAGE_KEYS.WORKOUTS, []);
 const state = {
   tab: 'workout',
   config: mergedConfig,
   catalog: loadJSON(STORAGE_KEYS.CATALOG, null),
-  workouts: Array.isArray(loadJSON(STORAGE_KEYS.WORKOUTS, [])) ? loadJSON(STORAGE_KEYS.WORKOUTS, []) : [],
+  workouts: Array.isArray(storedWorkoutsRaw) ? storedWorkoutsRaw : [],
   measurements: loadJSON(STORAGE_KEYS.MEASUREMENTS, null),
   active: sanitizeActive(loadJSON(STORAGE_KEYS.ACTIVE, null)),
   pending: sanitizePending(loadJSON(STORAGE_KEYS.PENDING, {})),
@@ -356,6 +363,7 @@ function getStudioCtx() {
     calcSets,
     toNum,
     hasGitHubConfig,
+    hasAnyPending,
     pushPendingToGitHub,
     pullFromGitHub,
     switchTab,
@@ -476,8 +484,8 @@ function fmtShortDate(iso = '') {
 }
 
 function est1RM(w, r) {
-  const weight = Number(w) || 0;
-  const reps = Math.min(30, Number(r) || 0);
+  const weight = toNum(w);
+  const reps = Math.min(30, toNum(r));
   if (weight <= 0 || reps <= 0) return 0;
   if (reps === 1) return Math.round(weight * 10) / 10;
   return Math.round(weight * (1 + reps / 30) * 10) / 10;
@@ -488,7 +496,7 @@ function calcVolume(workout) {
   for (const ex of workout.exercises || []) {
     for (const s of ex.sets || []) {
       if (s.done !== false && !s.warmup) {
-        vol += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+        vol += toNum(s.weight) * toNum(s.reps);
       }
     }
   }
@@ -686,12 +694,10 @@ function markPendingCatalog({ nextTemplateId = null, templates = false, exercise
 
 function enqueuePendingSession(sess) {
   if (!sess?.id) return;
-  if (hasGitHubConfig()) {
-    const nonce = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-    const copy = { ...sess, _syncNonce: nonce };
-    state.pending.sessions = [...(state.pending.sessions || []).filter((s) => s.id !== sess.id), copy];
-    markPending('workouts', sess.id);
-  }
+  const nonce = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const copy = { ...sess, _syncNonce: nonce };
+  state.pending.sessions = [...(state.pending.sessions || []).filter((s) => s.id !== sess.id), copy];
+  markPending('workouts', sess.id);
 }
 
 function scheduleDebouncedPush(delayMs = 2800) {
@@ -713,6 +719,25 @@ function ghBaseHeaders(options = {}) {
   };
 }
 
+const GH_FETCH_TIMEOUT_MS = 20000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = GH_FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      const timeoutErr = new Error('GitHub isteği zaman aşımına uğradı');
+      timeoutErr.code = 'TIMEOUT';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function ghRequest(path, options = {}) {
   const owner = String(state.config.owner || '').trim();
   const repo = String(state.config.repo || '').trim();
@@ -727,7 +752,7 @@ async function ghRequest(path, options = {}) {
   const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}${
     isGet ? `?ref=${encodeURIComponent(state.config.branch || 'main')}&t=${Date.now()}` : ''
   }`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     ...options,
     headers: ghBaseHeaders(options),
   });
@@ -737,6 +762,7 @@ async function ghRequest(path, options = {}) {
     err.status = res.status;
     throw err;
   }
+  if (res.status === 204) return null;
   return res.json();
 }
 
@@ -744,7 +770,7 @@ async function ghReadBlobBase64(sha) {
   const owner = String(state.config.owner || '').trim();
   const repo = String(state.config.repo || '').trim();
   const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${encodeURIComponent(sha)}`;
-  const res = await fetch(url, { headers: ghBaseHeaders() });
+  const res = await fetchWithTimeout(url, { headers: ghBaseHeaders() });
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
     const err = new Error(`GitHub Blob ${res.status}: ${errText.slice(0, 120)}`);
@@ -753,6 +779,39 @@ async function ghReadBlobBase64(sha) {
   }
   const blob = await res.json();
   return blob.content || '';
+}
+
+async function ghDeleteFile(path, message, maxAttempts = 2) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let sha;
+    try {
+      const existing = await ghRequest(path);
+      sha = existing?.sha;
+    } catch (err) {
+      if (err?.status === 404) return false;
+      throw err;
+    }
+    if (!sha) return false;
+    try {
+      await ghRequest(path, {
+        method: 'DELETE',
+        body: JSON.stringify({
+          message,
+          sha,
+          branch: state.config.branch || 'main',
+        }),
+      });
+      return true;
+    } catch (err) {
+      if (err?.status === 404) return false;
+      if ((err?.status === 409 || err?.status === 422) && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 300 * attempt));
+        continue;
+      }
+      throw err;
+    }
+  }
+  return false;
 }
 
 async function ghReadJSON(path) {
@@ -818,21 +877,28 @@ async function ghWriteJSON(path, objOrMergeFn, message, maxAttempts = 3) {
 }
 
 function unionLocalWins(localList, remoteList) {
-  const byId = new Map((localList || []).filter((w) => w?.id).map((w) => [w.id, w]));
-  for (const rw of remoteList || []) {
+  const byId = new Map((Array.isArray(localList) ? localList : []).filter((w) => w?.id).map((w) => [w.id, w]));
+  for (const rw of Array.isArray(remoteList) ? remoteList : []) {
     if (rw?.id && !byId.has(rw.id)) byId.set(rw.id, rw);
   }
   return Array.from(byId.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
 }
 
 function mergeWorkoutsWithRemote(localList, remoteList, dirtyIdsSet, deletedIdsSet = new Set()) {
-  const byId = new Map((remoteList || []).filter((w) => w?.id).map((w) => [w.id, w]));
+  const safeLocal = Array.isArray(localList) ? localList : [];
+  // Never wipe local history if remote list is missing/corrupt (404 / JSON_PARSE)
+  if (!Array.isArray(remoteList)) {
+    return safeLocal
+      .filter((w) => w?.id && !deletedIdsSet?.has(w.id))
+      .sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+  }
+  const byId = new Map(remoteList.filter((w) => w?.id).map((w) => [w.id, w]));
   for (const delId of deletedIdsSet || []) {
     byId.delete(delId);
   }
-  for (const lw of localList || []) {
+  for (const lw of safeLocal) {
     if (!lw?.id || deletedIdsSet?.has(lw.id)) continue;
-    if (dirtyIdsSet.has(lw.id)) {
+    if (dirtyIdsSet?.has(lw.id)) {
       byId.set(lw.id, lw);
     }
   }
@@ -840,23 +906,33 @@ function mergeWorkoutsWithRemote(localList, remoteList, dirtyIdsSet, deletedIdsS
 }
 
 function mergeMeasurementsWithRemote(localMeas, remoteMeas, pendingSnap = state.pending) {
-  if (!remoteMeas) return localMeas;
-  if (!localMeas) return remoteMeas;
+  const validRemote = remoteMeas && typeof remoteMeas === 'object' && !Array.isArray(remoteMeas);
+  const validLocal = localMeas && typeof localMeas === 'object' && !Array.isArray(localMeas);
+  if (!validRemote) return validLocal ? localMeas : null;
+  if (!validLocal) return remoteMeas;
+  const remoteEntries = Array.isArray(remoteMeas.entries) ? remoteMeas.entries : null;
+  if (!remoteEntries) return localMeas;
+  const remoteProfile = remoteMeas.profile && typeof remoteMeas.profile === 'object' && !Array.isArray(remoteMeas.profile)
+    ? remoteMeas.profile
+    : {};
+  const localProfile = localMeas.profile && typeof localMeas.profile === 'object' && !Array.isArray(localMeas.profile)
+    ? localMeas.profile
+    : {};
   if (pendingSnap?.fullReplaceMeasurements) {
     return {
-      profile: { ...(remoteMeas.profile || {}), ...(localMeas.profile || {}) },
-      entries: [...(localMeas.entries || [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+      profile: { ...remoteProfile, ...localProfile },
+      entries: [...(Array.isArray(localMeas.entries) ? localMeas.entries : [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')),
     };
   }
   const dirtyDates = new Set(pendingSnap?.dirtyMeasurementDates || []);
   const deletedDates = new Set(pendingSnap?.deletedMeasurementDates || []);
   const hasGranular = dirtyDates.size > 0 || deletedDates.size > 0 || Boolean(pendingSnap?.dirtyMeasurementProfile);
 
-  const byDate = new Map((remoteMeas.entries || []).filter((e) => e?.date).map((e) => [e.date, e]));
+  const byDate = new Map(remoteEntries.filter((e) => e?.date).map((e) => [e.date, e]));
   for (const d of deletedDates) byDate.delete(d);
 
   if (hasGranular) {
-    for (const le of localMeas.entries || []) {
+    for (const le of Array.isArray(localMeas.entries) ? localMeas.entries : []) {
       if (!le?.date || deletedDates.has(le.date)) continue;
       if (dirtyDates.has(le.date)) {
         byDate.set(le.date, { ...(byDate.get(le.date) || {}), ...le });
@@ -864,14 +940,14 @@ function mergeMeasurementsWithRemote(localMeas, remoteMeas, pendingSnap = state.
     }
   } else if (pendingSnap?.measurements) {
     // Legacy pending flag without granular date list: merge non-destructively
-    for (const le of localMeas.entries || []) {
+    for (const le of Array.isArray(localMeas.entries) ? localMeas.entries : []) {
       if (le?.date) byDate.set(le.date, { ...(byDate.get(le.date) || {}), ...le });
     }
   }
 
   const mergedProfile = pendingSnap?.dirtyMeasurementProfile || (!hasGranular && pendingSnap?.measurements)
-    ? { ...(remoteMeas.profile || {}), ...(localMeas.profile || {}) }
-    : { ...(localMeas.profile || {}), ...(remoteMeas.profile || {}) };
+    ? { ...remoteProfile, ...localProfile }
+    : { ...localProfile, ...remoteProfile };
 
   return {
     profile: mergedProfile,
@@ -883,33 +959,47 @@ function applyTemplateRotationById(templates, nextTemplateId) {
   if (!nextTemplateId || !Array.isArray(templates) || templates.length < 2) return templates || [];
   const main = templates.filter((t) => t.tag !== 'Opsiyonel');
   const opt = templates.filter((t) => t.tag === 'Opsiyonel');
-  const idx = main.findIndex((t) => t.id === nextTemplateId);
-  if (idx === -1) return templates;
-  const rotated = [...main.slice(idx), ...main.slice(0, idx)].map((t, i) => ({
-    ...t,
-    tag: i === 0 ? 'Sıradaki' : 'Ana Plan',
-  }));
-  return [...rotated, ...opt];
+  const mainIdx = main.findIndex((t) => t.id === nextTemplateId);
+  if (mainIdx !== -1) {
+    const rotated = [...main.slice(mainIdx), ...main.slice(0, mainIdx)].map((t, i) => ({
+      ...t,
+      tag: i === 0 ? 'Sıradaki' : 'Ana Plan',
+    }));
+    return [...rotated, ...opt];
+  }
+  const optIdx = opt.findIndex((t) => t.id === nextTemplateId);
+  if (optIdx !== -1) {
+    const promoted = { ...opt[optIdx], tag: 'Sıradaki' };
+    const restOpt = opt.filter((_, i) => i !== optIdx);
+    const demotedMain = main.map((t) => (t.tag === 'Sıradaki' ? { ...t, tag: 'Ana Plan' } : t));
+    return [promoted, ...demotedMain, ...restOpt];
+  }
+  return templates;
 }
 
 function mergeCatalogWithRemote(localCat, remoteCat, pendingSnap = state.pending) {
-  if (!remoteCat) return localCat;
-  if (!localCat) return remoteCat;
+  const validRemote = remoteCat && typeof remoteCat === 'object' && !Array.isArray(remoteCat);
+  const validLocal = localCat && typeof localCat === 'object' && !Array.isArray(localCat);
+  if (!validRemote) return validLocal ? localCat : null;
+  if (!validLocal) return remoteCat;
+  const remoteExercises = Array.isArray(remoteCat.exercises) ? remoteCat.exercises : null;
+  const remoteTemplates = Array.isArray(remoteCat.templates) ? remoteCat.templates : null;
+  if (!remoteExercises && !remoteTemplates) return localCat;
   if (pendingSnap?.fullReplaceCatalog) {
     return {
       ...remoteCat,
       ...localCat,
       rules: { ...(remoteCat.rules || {}), ...(localCat.rules || {}) },
       exerciseNotes: { ...(localCat.exerciseNotes || {}) },
-      templates: localCat.templates?.length ? localCat.templates : (remoteCat.templates || []),
-      exercises: localCat.exercises?.length ? localCat.exercises : (remoteCat.exercises || []),
+      templates: localCat.templates?.length ? localCat.templates : (remoteTemplates || []),
+      exercises: localCat.exercises?.length ? localCat.exercises : (remoteExercises || []),
     };
   }
 
   // Remote wins for agent-calibrated exercise targets/cues; only add user-created dirty exercises
   const dirtyExNames = new Set(pendingSnap?.catalogDirtyExercises || []);
-  const exByName = new Map((remoteCat.exercises || []).filter((e) => e?.name).map((e) => [e.name, e]));
-  for (const le of localCat.exercises || []) {
+  const exByName = new Map((remoteExercises || []).filter((e) => e?.name).map((e) => [e.name, e]));
+  for (const le of Array.isArray(localCat.exercises) ? localCat.exercises : []) {
     if (!le?.name) continue;
     if (dirtyExNames.has(le.name) || (le.custom && !exByName.has(le.name))) {
       exByName.set(le.name, { ...(exByName.get(le.name) || {}), ...le });
@@ -917,9 +1007,9 @@ function mergeCatalogWithRemote(localCat, remoteCat, pendingSnap = state.pending
   }
 
   // Templates: preserve remote calibrations unless user explicitly edited routines; apply rotation delta on top of remote
-  let mergedTemplates = Array.isArray(remoteCat.templates) && remoteCat.templates.length
-    ? remoteCat.templates
-    : (localCat.templates || []);
+  let mergedTemplates = remoteTemplates && remoteTemplates.length
+    ? remoteTemplates
+    : (Array.isArray(localCat.templates) ? localCat.templates : []);
   if (pendingSnap?.catalogDirtyTemplates && Array.isArray(localCat.templates)) {
     mergedTemplates = localCat.templates;
   } else if (pendingSnap?.catalogNextTemplateId) {
@@ -1026,38 +1116,48 @@ async function pullFromGitHub(silent = false) {
     }
 
     if (catSettled.status === 'fulfilled') {
-      const remoteCat = catSettled.value.content;
-      state.catalog = state.pending.catalog
-        ? mergeCatalogWithRemote(state.catalog, remoteCat, state.pending)
-        : remoteCat;
-      saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-      if (state.catalog?.exerciseNotes && typeof state.catalog.exerciseNotes === 'object') {
-        state.exNotes = { ...state.catalog.exerciseNotes };
-        saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+      const remoteCat = catSettled.value?.content;
+      if (remoteCat && typeof remoteCat === 'object' && !Array.isArray(remoteCat)) {
+        state.catalog = state.pending.catalog
+          ? mergeCatalogWithRemote(state.catalog, remoteCat, state.pending)
+          : remoteCat;
+        saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+        if (state.catalog?.exerciseNotes && typeof state.catalog.exerciseNotes === 'object') {
+          state.exNotes = { ...state.catalog.exerciseNotes };
+          saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+        }
       }
     }
 
     if (woSettled.status === 'fulfilled') {
-      const remoteWorkouts = woSettled.value.content.workouts || [];
-      const dirtyIds = new Set(Array.isArray(state.pending.dirtyWorkoutIds) ? state.pending.dirtyWorkoutIds : []);
-      const deletedIds = new Set(Array.isArray(state.pending.deletedWorkoutIds) ? state.pending.deletedWorkoutIds : []);
-      for (const ps of state.pending.sessions || []) {
-        if (ps?.id) dirtyIds.add(ps.id);
+      const remoteObj = woSettled.value?.content;
+      const remoteWorkouts = Array.isArray(remoteObj?.workouts) ? remoteObj.workouts : null;
+      if (remoteWorkouts !== null) {
+        const dirtyIds = new Set(Array.isArray(state.pending.dirtyWorkoutIds) ? state.pending.dirtyWorkoutIds : []);
+        const deletedIds = new Set(Array.isArray(state.pending.deletedWorkoutIds) ? state.pending.deletedWorkoutIds : []);
+        for (const ps of state.pending.sessions || []) {
+          if (ps?.id && !deletedIds.has(ps.id)) dirtyIds.add(ps.id);
+        }
+        if (state.pending.fullReplaceWorkouts) {
+          // Keep pending local full-replace intact until pushed
+          state.workouts = [...(state.workouts || [])].sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+        } else if (state.pending.workouts && dirtyIds.size === 0 && deletedIds.size === 0) {
+          state.workouts = unionLocalWins(state.workouts, remoteWorkouts);
+        } else {
+          state.workouts = mergeWorkoutsWithRemote(state.workouts, remoteWorkouts, dirtyIds, deletedIds);
+        }
+        saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
       }
-      if (state.pending.fullReplaceWorkouts || (state.pending.workouts && dirtyIds.size === 0 && deletedIds.size === 0)) {
-        state.workouts = unionLocalWins(state.workouts, remoteWorkouts);
-      } else {
-        state.workouts = mergeWorkoutsWithRemote(state.workouts, remoteWorkouts, dirtyIds, deletedIds);
-      }
-      saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
     }
 
     if (measSettled.status === 'fulfilled') {
-      const remoteMeas = measSettled.value.content;
-      state.measurements = state.pending.measurements
-        ? mergeMeasurementsWithRemote(state.measurements, remoteMeas, state.pending)
-        : remoteMeas;
-      saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+      const remoteMeas = measSettled.value?.content;
+      if (remoteMeas && typeof remoteMeas === 'object' && !Array.isArray(remoteMeas) && Array.isArray(remoteMeas.entries)) {
+        state.measurements = state.pending.measurements
+          ? mergeMeasurementsWithRemote(state.measurements, remoteMeas, state.pending)
+          : remoteMeas;
+        saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+      }
     }
 
     lastPullAt = Date.now();
@@ -1104,14 +1204,16 @@ async function pushPendingToGitHub(silent = false) {
   setSyncStatus('syncing');
   const errors = [];
   try {
+    const deletedSetAtStart = new Set(Array.isArray(state.pending.deletedWorkoutIds) ? state.pending.deletedWorkoutIds : []);
     const queue = [...(state.pending.sessions || [])];
     const doneNonces = new Set();
     const doneLegacyIds = new Set();
     for (const sess of queue) {
       const rawId = String(sess?.id || '').trim();
       const safeId = SESSION_ID_RE.test(rawId) ? rawId : rawId.replace(/[^\w-]+/g, '_');
-      if (!safeId) {
+      if (!safeId || deletedSetAtStart.has(rawId)) {
         if (sess?._syncNonce) doneNonces.add(sess._syncNonce);
+        else if (sess?.id) doneLegacyIds.add(sess.id);
         continue;
       }
       const { _syncNonce, ...cleanSess } = sess;
@@ -1132,7 +1234,7 @@ async function pushPendingToGitHub(silent = false) {
       saveJSON(STORAGE_KEYS.PENDING, state.pending);
     }
 
-    const authFailed = errors.some((e) => e?.status === 401 || e?.status === 403);
+    let authFailed = errors.some((e) => e?.status === 401 || e?.status === 403);
 
     if (!authFailed && (state.pending.workouts || state.pending.deletedWorkoutIds?.length > 0)) {
       const startRev = pendingDirtyRev.workouts;
@@ -1140,34 +1242,78 @@ async function pushPendingToGitHub(silent = false) {
       const deletedIdsSnapshot = new Set(Array.isArray(state.pending.deletedWorkoutIds) ? state.pending.deletedWorkoutIds : []);
       const fullReplaceSnapshot = Boolean(state.pending.fullReplaceWorkouts);
       let mergedResult = null;
-      try {
-        await ghWriteJSON(
-          'data/workouts.json',
-          (remote) => {
-            const remoteArr = remote?.workouts || [];
-            if (fullReplaceSnapshot) {
-              mergedResult = [...(state.workouts || [])].sort((a, b) => (b.id || '').localeCompare(a.id || ''));
-            } else if (dirtyIdsSnapshot.size > 0 || deletedIdsSnapshot.size > 0) {
-              mergedResult = mergeWorkoutsWithRemote(state.workouts, remoteArr, dirtyIdsSnapshot, deletedIdsSnapshot);
-            } else {
-              mergedResult = unionLocalWins(state.workouts, remoteArr);
-            }
-            return { workouts: mergedResult };
-          },
-          `workout: update workouts.json (${todayStr()})`
-        );
-        if (mergedResult && pendingDirtyRev.workouts === startRev) {
-          state.workouts = mergedResult;
-          saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
-          state.pending.workouts = false;
-          state.pending.dirtyWorkoutIds = [];
-          state.pending.deletedWorkoutIds = [];
-          state.pending.fullReplaceWorkouts = false;
-          saveJSON(STORAGE_KEYS.PENDING, state.pending);
+      let deleteErrors = 0;
+
+      // Remove deleted individual session files on GitHub so build scripts won't resurrect them
+      for (const delId of deletedIdsSnapshot) {
+        if (dirtyIdsSnapshot.has(delId)) continue;
+        const rawId = String(delId || '').trim();
+        const safeId = SESSION_ID_RE.test(rawId) ? rawId : rawId.replace(/[^\w-]+/g, '_');
+        if (!safeId) continue;
+        try {
+          await ghDeleteFile(`data/sessions/${safeId}.json`, `workout: delete session ${safeId}`);
+        } catch (err) {
+          console.error(`Session delete failed (${safeId}):`, err);
+          errors.push(err);
+          deleteErrors++;
+          if (err?.status === 401 || err?.status === 403) {
+            authFailed = true;
+            break;
+          }
         }
-      } catch (err) {
-        console.error('Workouts push failed:', err);
-        errors.push(err);
+      }
+
+      if (!authFailed) {
+        try {
+          await ghWriteJSON(
+            'data/workouts.json',
+            (remote) => {
+              const hasValidRemoteArr = Array.isArray(remote?.workouts);
+              const remoteArr = hasValidRemoteArr ? remote.workouts : null;
+              if (fullReplaceSnapshot) {
+                mergedResult = [...(state.workouts || [])].sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+              } else if (!hasValidRemoteArr) {
+                // Remote missing/corrupt: preserve local history minus tombstones
+                mergedResult = (state.workouts || [])
+                  .filter((w) => w?.id && !deletedIdsSnapshot.has(w.id))
+                  .sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+              } else if (dirtyIdsSnapshot.size > 0 || deletedIdsSnapshot.size > 0) {
+                mergedResult = mergeWorkoutsWithRemote(state.workouts, remoteArr, dirtyIdsSnapshot, deletedIdsSnapshot);
+              } else {
+                mergedResult = unionLocalWins(state.workouts, remoteArr);
+              }
+              const liveIds = new Set(mergedResult.map((w) => w?.id).filter(Boolean));
+              const remoteDeleted = Array.isArray(remote?.deletedIds) ? remote.deletedIds : [];
+              const mergedDeleted = Array.from(new Set([
+                ...(fullReplaceSnapshot ? [] : remoteDeleted),
+                ...deletedIdsSnapshot,
+              ])).filter((id) => typeof id === 'string' && id && !liveIds.has(id)).slice(-200);
+              return mergedDeleted.length
+                ? { workouts: mergedResult, deletedIds: mergedDeleted }
+                : { workouts: mergedResult };
+            },
+            `workout: update workouts.json (${todayStr()})`
+          );
+          if (mergedResult) {
+            if (pendingDirtyRev.workouts === startRev) {
+              state.workouts = mergedResult;
+              saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
+              if (deleteErrors === 0) {
+                state.pending.workouts = false;
+                state.pending.dirtyWorkoutIds = [];
+                state.pending.deletedWorkoutIds = [];
+                state.pending.fullReplaceWorkouts = false;
+                saveJSON(STORAGE_KEYS.PENDING, state.pending);
+              }
+            } else {
+              pushQueued = true;
+            }
+          }
+        } catch (err) {
+          console.error('Workouts push failed:', err);
+          errors.push(err);
+          if (err?.status === 401 || err?.status === 403) authFailed = true;
+        }
       }
     }
 
@@ -1190,19 +1336,24 @@ async function pushPendingToGitHub(silent = false) {
           },
           `measurements: update (${todayStr()})`
         );
-        if (mergedMeas && pendingDirtyRev.measurements === startRev) {
-          state.measurements = mergedMeas;
-          saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
-          state.pending.measurements = false;
-          state.pending.dirtyMeasurementDates = [];
-          state.pending.deletedMeasurementDates = [];
-          state.pending.dirtyMeasurementProfile = false;
-          state.pending.fullReplaceMeasurements = false;
-          saveJSON(STORAGE_KEYS.PENDING, state.pending);
+        if (mergedMeas) {
+          if (pendingDirtyRev.measurements === startRev) {
+            state.measurements = mergedMeas;
+            saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
+            state.pending.measurements = false;
+            state.pending.dirtyMeasurementDates = [];
+            state.pending.deletedMeasurementDates = [];
+            state.pending.dirtyMeasurementProfile = false;
+            state.pending.fullReplaceMeasurements = false;
+            saveJSON(STORAGE_KEYS.PENDING, state.pending);
+          } else {
+            pushQueued = true;
+          }
         }
       } catch (err) {
         console.error('Measurements push failed:', err);
         errors.push(err);
+        if (err?.status === 401 || err?.status === 403) authFailed = true;
       }
     }
 
@@ -1226,24 +1377,29 @@ async function pushPendingToGitHub(silent = false) {
           },
           `routines: update catalog.json (${todayStr()})`
         );
-        if (mergedCat && pendingDirtyRev.catalog === startRev) {
-          state.catalog = mergedCat;
-          saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-          if (mergedCat.exerciseNotes && typeof mergedCat.exerciseNotes === 'object') {
-            state.exNotes = { ...mergedCat.exerciseNotes };
-            saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+        if (mergedCat) {
+          if (pendingDirtyRev.catalog === startRev) {
+            state.catalog = mergedCat;
+            saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+            if (mergedCat.exerciseNotes && typeof mergedCat.exerciseNotes === 'object') {
+              state.exNotes = { ...mergedCat.exerciseNotes };
+              saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+            }
+            state.pending.catalog = false;
+            state.pending.catalogNextTemplateId = null;
+            state.pending.catalogDirtyTemplates = false;
+            state.pending.catalogDirtyExercises = [];
+            state.pending.catalogDirtyNotes = [];
+            state.pending.fullReplaceCatalog = false;
+            saveJSON(STORAGE_KEYS.PENDING, state.pending);
+          } else {
+            pushQueued = true;
           }
-          state.pending.catalog = false;
-          state.pending.catalogNextTemplateId = null;
-          state.pending.catalogDirtyTemplates = false;
-          state.pending.catalogDirtyExercises = [];
-          state.pending.catalogDirtyNotes = [];
-          state.pending.fullReplaceCatalog = false;
-          saveJSON(STORAGE_KEYS.PENDING, state.pending);
         }
       } catch (err) {
         console.error('Catalog push failed:', err);
         errors.push(err);
+        if (err?.status === 401 || err?.status === 403) authFailed = true;
       }
     }
 
@@ -1251,7 +1407,7 @@ async function pushPendingToGitHub(silent = false) {
       saveJSON(STORAGE_KEYS.PENDING, state.pending);
       setSyncStatus('error');
       notifySyncError(errors[0], silent);
-      scheduleSyncBackoffRetry();
+      if (!authFailed) scheduleSyncBackoffRetry();
       return false;
     }
 
@@ -1267,7 +1423,7 @@ async function pushPendingToGitHub(silent = false) {
     saveJSON(STORAGE_KEYS.PENDING, state.pending);
     setSyncStatus('error');
     notifySyncError(err, silent);
-    scheduleSyncBackoffRetry();
+    if (err?.status !== 401 && err?.status !== 403) scheduleSyncBackoffRetry();
     return false;
   } finally {
     syncInFlight = false;
@@ -1305,21 +1461,30 @@ const PRIMARY_ZONE_TO_MUSCLE = {
 
 function inferEquipment(name = '') {
   const n = String(name).toLowerCase();
-  if (n.includes('bodyweight') || /\b(push[ -]?ups?|pull[ -]?ups?|chin[ -]?ups?|dips?|plank|burpee|sit[ -]?ups?|crunch|ab roller|hanging leg raise|hyperextension)\b/.test(n)) return 'Bodyweight';
   if (n.includes('cable') || n.includes('pulldown') || n.includes('pushdown') || n.includes('face pull') || n.includes('crossover') || n.includes('rope') || n.includes('low row') || n.includes('pallof')) return 'Cable';
+  if (n.includes('plate loaded')) return 'Plate Loaded';
+  if (n.includes('machine')) return 'Machine';
   if (n.includes('dumbbell') || n.includes('dumbell')) return 'Dumbbell';
   if (n.includes('barbell') || n.includes('z-bar') || n.includes('ez-bar') || n.includes('deadlift') || n.includes('squat') || n.includes('hip thrust')) return 'Barbell';
   if (n.includes('band')) return 'Band';
-  if (n.includes('plate loaded')) return 'Plate Loaded';
+  if (n.includes('bodyweight') || /\b(push[ -]?ups?|pull[ -]?ups?|chin[ -]?ups?|dips?|plank|burpees?|sit[ -]?ups?|crunch|ab roller|hanging leg raise|hyperextension)\b/.test(n)) return 'Bodyweight';
   return 'Machine';
 }
 
-function isExerciseBlockedByRules(ex) {
-  if (!state.catalog?.rules?.noSquatOrBodyweight) return false;
+function isExerciseBlockedByRules(ex, enforce = null) {
+  const activeRule = enforce !== null ? Boolean(enforce) : Boolean(state.catalog?.rules?.noSquatOrBodyweight ?? true);
+  if (!activeRule) return false;
   const name = String(ex?.name || '');
+  const n = name.toLowerCase();
   const eq = String(ex?.equipment || '').toLowerCase();
   if (eq === 'bodyweight') return true;
-  return /\b(squat|lunges?|bodyweight|push[ -]?ups?|pull[ -]?ups?|chin[ -]?ups?|dips?|plank|burpees?|sit[ -]?ups?|crunch|ab roller|hanging leg raise|hyperextension)\b/i.test(name);
+  if (/\b(squat|lunges?|bodyweight|push[ -]?ups?|pull[ -]?ups?|chin[ -]?ups?|dips?|plank|burpees?|sit[ -]?ups?|ab roller|hanging leg raise|hyperextension)\b/i.test(n)) {
+    return true;
+  }
+  const hasApparatus = eq === 'cable' || eq === 'machine' || eq === 'dumbbell' || eq === 'plate loaded' || eq === 'band'
+    || /\b(cable|machine|dumbbell|dumbell|band|plate loaded)\b/i.test(n);
+  if (/\bcrunch\b/i.test(n) && !hasApparatus) return true;
+  return false;
 }
 
 function buildUniversalExerciseList() {
@@ -1381,7 +1546,7 @@ function createCustomExercise(rawName, muscle = 'Göğüs') {
 }
 
 function buildStarterCatalog() {
-  const exercises = buildUniversalExerciseList();
+  const exercises = buildUniversalExerciseList().filter((e) => !isExerciseBlockedByRules(e, true));
 
   const templates = [
     {
@@ -1430,7 +1595,7 @@ function buildStarterCatalog() {
 
   return {
     updatedAt: todayStr(),
-    rules: { defaultRestSec: 120 },
+    rules: { noSquatOrBodyweight: true, defaultRestSec: 120 },
     templates,
     exercises,
   };
@@ -1810,7 +1975,11 @@ let sharePreviewState = {
   renderToken: 0,
 };
 
-function clearSharePreviewUrl() {
+function clearSharePreviewUrl(invalidate = false) {
+  if (invalidate) {
+    sharePreviewState.renderToken++;
+    sharePreviewState.blob = null;
+  }
   if (sharePreviewState.objectUrl) {
     URL.revokeObjectURL(sharePreviewState.objectUrl);
     sharePreviewState.objectUrl = '';
@@ -1846,9 +2015,10 @@ async function renderSharePreviewCard(themeId) {
     svgPair,
   });
 
-  if (token !== sharePreviewState.renderToken) return;
+  const modalEl = document.getElementById('sharePreviewModal');
+  if (token !== sharePreviewState.renderToken || !modalEl || modalEl.classList.contains('hidden')) return;
 
-  clearSharePreviewUrl();
+  clearSharePreviewUrl(false);
   sharePreviewState.blob = blob;
   sharePreviewState.filename = filename;
   sharePreviewState.objectUrl = URL.createObjectURL(blob);
@@ -2429,7 +2599,7 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, 
   await cancelNtfyPush(seqId);
   if (isRest && (myGen !== ntfyOpGen || !state.timer.endAt)) return false;
   try {
-    const iconUrl = new URL('./icon-192.png?v=41', location.href).href;
+    const iconUrl = new URL('./icon-192.png?v=42', location.href).href;
     const clickUrl = new URL('./', location.href).href;
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -2470,10 +2640,10 @@ function tickRestTimer() {
     return;
   }
   const remMs = getRestRemainingMs();
-  // App is open and visible right at 00:00 -> quietly cancel remote lock-screen push to avoid duplicate banner
+  // App is open and visible right before 00:00 -> quietly cancel remote lock-screen push to avoid duplicate banner
   if (
     remMs > 0 &&
-    remMs <= 350 &&
+    remMs <= 2500 &&
     document.visibilityState === 'visible' &&
     !state.timer.fgPushCancelled
   ) {
@@ -2542,14 +2712,14 @@ function startRestTimer(seconds, exerciseName = '') {
 
   if (isNativeWebPushEnabled()) {
     ntfyAdjustTimeout = setTimeout(() => {
-      const remSec = Math.round(getRestRemainingMs() / 1000);
-      if (remSec >= 3) {
+      const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
+      if (remSec >= 4) {
         scheduleNativeWebPush(remSec, state.timer.exerciseName);
       }
     }, 200);
   } else if (cleanNtfyTopic(state.config.ntfyTopic)) {
     ntfyAdjustTimeout = setTimeout(() => {
-      const remSec = Math.round(getRestRemainingMs() / 1000);
+      const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
       if (remSec >= 10) {
         scheduleNtfyPush(remSec, state.timer.exerciseName, null, NTFY_REST_SEQ);
       }
@@ -2570,8 +2740,8 @@ function adjustRestTimer(deltaSec) {
   if (isNativeWebPushEnabled()) {
     clearTimeout(ntfyAdjustTimeout);
     ntfyAdjustTimeout = setTimeout(async () => {
-      const remSec = Math.round(getRestRemainingMs() / 1000);
-      if (remSec >= 3) {
+      const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
+      if (remSec >= 4) {
         await scheduleNativeWebPush(remSec, state.timer.exerciseName);
       } else {
         await cancelNativeWebPush();
@@ -2580,7 +2750,7 @@ function adjustRestTimer(deltaSec) {
   } else if (cleanNtfyTopic(state.config.ntfyTopic)) {
     clearTimeout(ntfyAdjustTimeout);
     ntfyAdjustTimeout = setTimeout(async () => {
-      const remSec = Math.round(getRestRemainingMs() / 1000);
+      const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
       if (remSec >= 10) {
         await scheduleNtfyPush(remSec, state.timer.exerciseName, null, NTFY_REST_SEQ);
       } else {
@@ -2692,6 +2862,7 @@ function renderRestBanner() {
     }
     state.lastCountdownSec = 0;
   }
+  document.body.classList.toggle('has-rest-bar', !banner.classList.contains('hidden'));
 }
 
 // ---------------- Dynamic Top Header ----------------
@@ -2774,7 +2945,7 @@ function renderHeader() {
     if (!hasGitHubConfig()) {
       switchTab('settings');
       showToast('Veriler bu cihazda saklanıyor · Yedek için Ayarlar');
-    } else if (state.pending.workouts || state.pending.measurements || state.pending.catalog || state.pending.sessions?.length) {
+    } else if (hasAnyPending()) {
       pushPendingToGitHub(false);
     } else {
       pullFromGitHub(false);
@@ -3009,7 +3180,7 @@ function getZoneMatchKeys(zone) {
 
 function getExercisesForZone(zone, excludeName = '') {
   const keys = getZoneMatchKeys(zone);
-  const all = state.catalog?.exercises || [];
+  const all = getAvailableExercises();
   const primary = [];
   const secondary = [];
   for (const ex of all) {
@@ -3287,11 +3458,17 @@ function openExerciseProgressModal(exerciseName, activeTab = 'form', chartMode =
         updateFrame();
       });
 
-      state.motionInterval = setInterval(() => {
-        if (paused) return;
-        frame = frame === 0 ? 1 : 0;
+      const reduceMotion = state.config.motion === 'off' || Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+      if (reduceMotion) {
+        paused = true;
         updateFrame();
-      }, 1400);
+      } else {
+        state.motionInterval = setInterval(() => {
+          if (paused) return;
+          frame = frame === 0 ? 1 : 0;
+          updateFrame();
+        }, 1400);
+      }
     }
   } else {
     const chrono = [...rec.hist].reverse();
@@ -3782,18 +3959,31 @@ async function finishActiveWorkout() {
 }
 
 function cancelActiveWorkout() {
-  if (!confirm('Antrenmanı kaydetmeden iptal etmek istiyor musun?')) return;
-  state.active = null;
-  state.swapExIdx = null;
-  state.editingNoteEx = null;
-  state.atelierFocusExName = null;
-  state.atelierFocusExUid = null;
-  localStorage.removeItem(STORAGE_KEYS.ACTIVE);
-  clearInterval(state.sessionInterval);
-  stopRestTimer();
-  renderHeader();
-  renderWorkoutTab();
-  window.scrollTo(0, 0);
+  openActionDialog({
+    title: 'Antrenmanı İptal Et',
+    subtitle: state.active?.name || '',
+    message: 'Antrenmanı kaydetmeden iptal etmek istiyor musun? Girilen setler silinecek.',
+    actions: [
+      {
+        label: 'Evet, İptal Et',
+        variant: 'danger',
+        onClick: () => {
+          state.active = null;
+          state.swapExIdx = null;
+          state.editingNoteEx = null;
+          state.atelierFocusExName = null;
+          state.atelierFocusExUid = null;
+          localStorage.removeItem(STORAGE_KEYS.ACTIVE);
+          clearInterval(state.sessionInterval);
+          stopRestTimer();
+          renderHeader();
+          renderWorkoutTab();
+          window.scrollTo(0, 0);
+        },
+      },
+      { label: 'Vazgeç', variant: 'ghost', onClick: () => {} },
+    ],
+  });
 }
 
 function addExerciseToActive(exerciseName) {
@@ -3819,51 +4009,65 @@ function addExerciseToActive(exerciseName) {
   persistActive();
   closeModal('exerciseModal');
   renderWorkoutTab();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: getScrollBehavior() });
 }
 
 function replaceExerciseInActive(exIdx, newExerciseName) {
   if (!state.active || !Number.isInteger(exIdx) || !state.active.exercises[exIdx]) return;
   const oldEx = state.active.exercises[exIdx];
-  if (oldEx.sets.some((s) => s.done) && !confirm(`${oldEx.name} için tamamlanan setler var. ${newExerciseName} ile değiştirmek istiyor musun?`)) {
+  const applyReplace = () => {
+    if (!state.active || !state.active.exercises[exIdx]) return;
+    const workCount = Math.max(1, oldEx.sets.filter((s) => !s.warmup).length || 3);
+    const info = getExerciseInfo(newExerciseName);
+    const last = getLastPerformance(newExerciseName);
+    const baseW = last?.top?.weight ?? info.targetW1 ?? '';
+    const baseR = last?.top?.reps ?? 10;
+
+    const sets = Array.from({ length: workCount }, (_, i) => {
+      const prev = last?.sets?.[i];
+      return {
+        weight: prev?.weight ?? baseW,
+        reps: prev?.reps ?? baseR,
+        warmup: false,
+        done: false,
+      };
+    });
+
+    const uid = oldEx._uid || makeExerciseUid();
+    state.active.exercises[exIdx] = {
+      _uid: uid,
+      name: newExerciseName,
+      targetReps: oldEx.targetReps || '10-12',
+      collapsed: false,
+      ...(oldEx.supersetId ? { supersetId: oldEx.supersetId } : {}),
+      sets,
+    };
+    if (state.atelierFocusExUid === uid || state.atelierFocusExName === oldEx.name) {
+      state.atelierFocusExName = newExerciseName;
+      state.atelierFocusExUid = uid;
+    }
+    if (state.atelierFocusExName === oldEx.name) state.atelierFocusExName = newExerciseName;
+    if (state.editingNoteEx === oldEx.name) state.editingNoteEx = null;
+    state.swapExIdx = null;
+    persistActive();
+    closeModal('exerciseModal');
+    renderWorkoutTab();
+    showToast(`Değiştirildi → ${newExerciseName}`);
+  };
+
+  if (oldEx.sets.some((s) => s.done)) {
+    openActionDialog({
+      title: 'Hareketi Değiştir',
+      subtitle: `${oldEx.name} → ${newExerciseName}`,
+      message: `${oldEx.name} için tamamlanan setler var. ${newExerciseName} ile değiştirmek istiyor musun?`,
+      actions: [
+        { label: 'Değiştir', variant: 'danger', onClick: applyReplace },
+        { label: 'Vazgeç', variant: 'ghost', onClick: () => {} },
+      ],
+    });
     return;
   }
-  const workCount = Math.max(1, oldEx.sets.filter((s) => !s.warmup).length || 3);
-  const info = getExerciseInfo(newExerciseName);
-  const last = getLastPerformance(newExerciseName);
-  const baseW = last?.top?.weight ?? info.targetW1 ?? '';
-  const baseR = last?.top?.reps ?? 10;
-
-  const sets = Array.from({ length: workCount }, (_, i) => {
-    const prev = last?.sets?.[i];
-    return {
-      weight: prev?.weight ?? baseW,
-      reps: prev?.reps ?? baseR,
-      warmup: false,
-      done: false,
-    };
-  });
-
-  const uid = oldEx._uid || makeExerciseUid();
-  state.active.exercises[exIdx] = {
-    _uid: uid,
-    name: newExerciseName,
-    targetReps: oldEx.targetReps || '10-12',
-    collapsed: false,
-    ...(oldEx.supersetId ? { supersetId: oldEx.supersetId } : {}),
-    sets,
-  };
-  if (state.atelierFocusExUid === uid || state.atelierFocusExName === oldEx.name) {
-    state.atelierFocusExName = newExerciseName;
-    state.atelierFocusExUid = uid;
-  }
-  if (state.atelierFocusExName === oldEx.name) state.atelierFocusExName = newExerciseName;
-  if (state.editingNoteEx === oldEx.name) state.editingNoteEx = null;
-  state.swapExIdx = null;
-  persistActive();
-  closeModal('exerciseModal');
-  renderWorkoutTab();
-  showToast(`Değiştirildi → ${newExerciseName}`);
+  applyReplace();
 }
 
 function promoteExerciseToTop(exIdx) {
@@ -4097,8 +4301,8 @@ function renderWorkoutTab() {
   const progressPct = totalWorkSets > 0 ? Math.min(100, Math.round((doneSets / totalWorkSets) * 100)) : 0;
   const doneVol = calcVolume(state.active);
   const cardioFmt = formatCardioSummary(state.active.cardio);
-  const cardioSummary = cardioFmt || 'Ekle';
-  const noteSummary = state.active.notes?.trim() ? 'Düzenle' : 'Ekle';
+  const cardioSummary = state.activeCardioOpen ? (cardioFmt ? `${cardioFmt} · Kapat` : 'Kapat') : (cardioFmt || 'Ekle');
+  const noteSummary = state.activeNoteOpen ? 'Kapat' : (state.active.notes?.trim() ? 'Düzenle' : 'Ekle');
 
   el.innerHTML = `
     <div class="live-strip-sticky">
@@ -4133,7 +4337,7 @@ function renderWorkoutTab() {
       const ssCls = `${inSuperset ? 'is-superset' : ''}${ssLinkedNext ? ' ss-top' : ''}${ssLinkedPrev ? ' ss-bottom' : ''}`;
 
       if (ex.collapsed) {
-        const topW = workDone.reduce((m, s) => Math.max(m, Number(s.weight) || 0), 0);
+        const topW = workDone.reduce((m, s) => Math.max(m, toNum(s.weight)), 0);
         const dotCls = allDone ? '' : (workDone.length > 0 ? 'is-partial' : 'is-pending');
         const setLabel = allDone
           ? `${workDone.length} set${topW ? ` · ${topW} kg` : ''}`
@@ -4165,7 +4369,7 @@ function renderWorkoutTab() {
       if (livePR) metaBits.push(`PR ${livePR.weight}×${livePR.reps}`);
 
       const hasWarmup = ex.sets.some((s) => s.warmup);
-      const hasAnyDone = ex.sets.some((s) => s.done);
+      const hasAnyDone = ex.sets.some((s) => !s.warmup && s.done);
       const firstUndoneIdx = ex.sets.findIndex((x) => !x.done);
       let workNum = 0;
       const rows = ex.sets.map((s, setIdx) => {
@@ -4265,13 +4469,13 @@ function renderWorkoutTab() {
           </div>
         </div>
       ` : ''}
-      <button class="inset-row" id="btnToggleNote" type="button">
+      <button class="inset-row" id="btnToggleNote" type="button" aria-expanded="${Boolean(state.activeNoteOpen)}">
         <span class="row-title">Seans Notu</span>
         <span class="row-right ${state.active.notes?.trim() ? 'accent' : ''}">${esc(noteSummary)} ${SVG_CHEV}</span>
       </button>
       ${state.activeNoteOpen ? `
         <div class="inset-expand" style="border-bottom:none;">
-          <textarea id="activeNotes" class="field-input" rows="2" placeholder="Kısa not...">${esc(state.active.notes || '')}</textarea>
+          <textarea id="activeNotes" class="field-input" rows="2" placeholder="Kısa not..." aria-label="Seans notu">${esc(state.active.notes || '')}</textarea>
         </div>
       ` : ''}
     </div>
@@ -4377,7 +4581,7 @@ function bindActiveWorkoutEvents(el) {
       playTapPop();
       persistActive();
       renderWorkoutTab();
-      if (moved) window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (moved) window.scrollTo({ top: 0, behavior: getScrollBehavior() });
       showToast(`${w} kg tüm setlere uygulandı`);
     });
   });
@@ -4433,13 +4637,13 @@ function bindActiveWorkoutEvents(el) {
         showToast('Bu harekette ısınma setleri zaten var');
         return;
       }
-      if (ex.sets.some((s) => s.done)) {
+      if (ex.sets.some((s) => !s.warmup && s.done)) {
         triggerHaptic('light');
         showToast('Çalışma seti başladıktan sonra ısınma eklenmez');
         return;
       }
-      const firstWork = ex.sets.find((s) => !s.warmup && Number(s.weight) > 0);
-      const baseW = Number(firstWork?.weight) || 40;
+      const firstWork = ex.sets.find((s) => !s.warmup && toNum(s.weight) > 0);
+      const baseW = toNum(firstWork?.weight) || 40;
       const round25 = (v) => Math.max(5, Math.round(v / 2.5) * 2.5);
       const warmups = baseW >= 25
         ? [
@@ -4576,12 +4780,13 @@ function bindActiveWorkoutEvents(el) {
       }
       s.done = !s.done;
       let shouldScrollTop = false;
+      let focusKey = key;
+      let prTriggered = false;
       if (s.done) {
         if (!ex.firstDoneAt) ex.firstDoneAt = Date.now();
         s.pr = !s.warmup ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps), s) : '';
         if (s.pr) {
-          state.lastPRShimmEx = ei;
-          setTimeout(() => { if (state.lastPRShimmEx === ei) state.lastPRShimmEx = -1; }, 1300);
+          prTriggered = true;
           playPRChime();
           triggerHaptic('success');
           triggerPRBurst();
@@ -4608,8 +4813,16 @@ function bindActiveWorkoutEvents(el) {
         if (!inFocus && promoteExerciseToTop(ei)) shouldScrollTop = true;
         triggerHaptic('light');
       }
+      const newEi = state.active.exercises.indexOf(ex);
+      if (newEi >= 0) {
+        focusKey = `${newEi}:${si}`;
+        if (prTriggered) {
+          state.lastPRShimmEx = newEi;
+          setTimeout(() => { if (state.lastPRShimmEx === newEi) state.lastPRShimmEx = -1; }, 1300);
+        }
+      }
       persistActive();
-      rerenderWorkoutKeepFocus('data-toggle-done', key);
+      rerenderWorkoutKeepFocus('data-toggle-done', focusKey);
       if (shouldScrollTop) window.scrollTo({ top: 0, behavior: getScrollBehavior() });
     });
   });
@@ -4770,49 +4983,62 @@ function bindActiveWorkoutEvents(el) {
       const idx = Number(btn.dataset.removeEx);
       const ex = state.active.exercises[idx];
       if (!ex) return;
-      const hasDone = ex.sets?.some((s) => s.done);
-      if (hasDone && !confirm(`${ex.name} hareketini ve tamamlanan setlerini kaldırmak istiyor musun?`)) {
+      const doRemove = () => {
+        const curIdx = state.active?.exercises?.indexOf(ex);
+        if (curIdx == null || curIdx < 0) return;
+        const removedEx = structuredClone ? structuredClone(ex) : JSON.parse(JSON.stringify(ex));
+        const hadSupersetPartners = [];
+        if (ex.supersetId) {
+          const sid = ex.supersetId;
+          state.active.exercises.forEach((item) => {
+            if (item !== ex && item.supersetId === sid) {
+              hadSupersetPartners.push(item._uid || item.name);
+              delete item.supersetId;
+            }
+          });
+        }
+        state.active.exercises.splice(curIdx, 1);
+        // Focus neighbor exercise instead of jumping to index 0
+        const neighbor = state.active.exercises[Math.min(curIdx, state.active.exercises.length - 1)] || null;
+        state.atelierFocusExUid = neighbor?._uid || null;
+        state.atelierFocusExName = neighbor?.name || null;
+        triggerHaptic('light');
+        persistActive();
+        renderWorkoutTab();
+        showToast(`${removedEx.name} kaldırıldı`, 6000, {
+          label: 'Geri Al',
+          onClick: () => {
+            if (!state.active) return;
+            const insertAt = Math.min(curIdx, state.active.exercises.length);
+            state.active.exercises.splice(insertAt, 0, removedEx);
+            if (removedEx.supersetId && hadSupersetPartners.length) {
+              state.active.exercises.forEach((item) => {
+                if (hadSupersetPartners.includes(item._uid || item.name)) {
+                  item.supersetId = removedEx.supersetId;
+                }
+              });
+            }
+            state.atelierFocusExUid = removedEx._uid || null;
+            state.atelierFocusExName = removedEx.name;
+            triggerHaptic('light');
+            persistActive();
+            renderWorkoutTab();
+          },
+        });
+      };
+      if (ex.sets?.some((s) => s.done)) {
+        openActionDialog({
+          title: 'Hareketi Kaldır',
+          subtitle: ex.name,
+          message: `${ex.name} hareketini ve tamamlanan setlerini kaldırmak istiyor musun?`,
+          actions: [
+            { label: 'Kaldır', variant: 'danger', onClick: doRemove },
+            { label: 'Vazgeç', variant: 'ghost', onClick: () => {} },
+          ],
+        });
         return;
       }
-      const removedEx = structuredClone ? structuredClone(ex) : JSON.parse(JSON.stringify(ex));
-      const hadSupersetPartners = [];
-      if (ex.supersetId) {
-        const sid = ex.supersetId;
-        state.active.exercises.forEach((item) => {
-          if (item !== ex && item.supersetId === sid) {
-            hadSupersetPartners.push(item._uid || item.name);
-            delete item.supersetId;
-          }
-        });
-      }
-      state.active.exercises.splice(idx, 1);
-      // Focus neighbor exercise instead of jumping to index 0
-      const neighbor = state.active.exercises[Math.min(idx, state.active.exercises.length - 1)] || null;
-      state.atelierFocusExUid = neighbor?._uid || null;
-      state.atelierFocusExName = neighbor?.name || null;
-      triggerHaptic('light');
-      persistActive();
-      renderWorkoutTab();
-      showToast(`${removedEx.name} kaldırıldı`, 6000, {
-        label: 'Geri Al',
-        onClick: () => {
-          if (!state.active) return;
-          const insertAt = Math.min(idx, state.active.exercises.length);
-          state.active.exercises.splice(insertAt, 0, removedEx);
-          if (removedEx.supersetId && hadSupersetPartners.length) {
-            state.active.exercises.forEach((item) => {
-              if (hadSupersetPartners.includes(item._uid || item.name)) {
-                item.supersetId = removedEx.supersetId;
-              }
-            });
-          }
-          state.atelierFocusExUid = removedEx._uid || null;
-          state.atelierFocusExName = removedEx.name;
-          triggerHaptic('light');
-          persistActive();
-          renderWorkoutTab();
-        },
-      });
+      doRemove();
     });
   });
 }
@@ -4892,7 +5118,7 @@ function renderSessionModalContent(workoutId) {
       <div class="session-ex-top" style="margin:0; align-items:center;">
         <div style="min-width:0;">
           <div class="session-ex-name">Kardiyo</div>
-          <div class="caption mono" style="margin-top:2px; color:${cardioTxt ? 'var(--green)' : 'var(--text-3)'};">${esc(cardioTxt || 'Eklenmedi')}</div>
+          <div class="caption mono" style="margin-top:2px; color:${cardioTxt ? 'var(--green-text)' : 'var(--text-3)'};">${esc(cardioTxt || 'Eklenmedi')}</div>
         </div>
         <button class="btn btn-tinted btn-sm" id="btnToggleSessionEdit" type="button">${state.sessionEditOpen ? 'Kapat' : (cardioTxt ? 'Düzenle' : '+ Kardiyo Ekle')}</button>
       </div>
@@ -5038,7 +5264,7 @@ function openTipsModal(initialFilter = null, focusTipId = null) {
     requestAnimationFrame(() => {
       const target = document.querySelector(`#tipsModalBody [data-tip-id="${CSS.escape(state.tipsFocusId)}"]`);
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.scrollIntoView({ behavior: getScrollBehavior(), block: 'center' });
       }
     });
   }
@@ -5263,15 +5489,11 @@ function renderRoutineModal() {
     body.querySelectorAll('[data-promote-routine]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.promoteRoutine;
-        const idx = (state.catalog?.templates || []).findIndex((t) => t.id === id);
+        const templates = state.catalog?.templates || [];
+        const idx = templates.findIndex((t) => t.id === id);
         if (idx <= 0) return;
-        const [item] = state.catalog.templates.splice(idx, 1);
-        state.catalog.templates.unshift(item);
-        state.catalog.templates = state.catalog.templates.map((t, i) => {
-          if (i === 0) return { ...t, tag: 'Sıradaki' };
-          if (t.tag === 'Sıradaki') return { ...t, tag: 'Ana Plan' };
-          return t;
-        });
+        const item = templates[idx];
+        state.catalog.templates = applyTemplateRotationById(templates, id);
         saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
         markPendingCatalog({ nextTemplateId: item.id });
         refreshSyncIndicator();
@@ -5449,18 +5671,31 @@ function renderRoutineModal() {
     if (hasGitHubConfig()) scheduleDebouncedPush(1500);
   });
 
-  body.querySelector('#btnRtDelete')?.addEventListener('click', async () => {
-    if (!confirm(`"${draft.name}" rutinini silmek istiyor musun?`)) return;
-    state.catalog.templates = (state.catalog.templates || []).filter((t) => t.id !== draft.id);
-    saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-    markPendingCatalog({ templates: true });
-    refreshSyncIndicator();
-    state.routineDraft = null;
-    triggerHaptic('light');
-    renderRoutineModal();
-    renderWorkoutTab();
-    showToast('Rutin silindi');
-    if (hasGitHubConfig()) scheduleDebouncedPush(1500);
+  body.querySelector('#btnRtDelete')?.addEventListener('click', () => {
+    openActionDialog({
+      title: 'Rutini Sil',
+      subtitle: draft.name,
+      message: `"${draft.name}" rutinini silmek istiyor musun?`,
+      actions: [
+        {
+          label: 'Rutini Sil',
+          variant: 'danger',
+          onClick: () => {
+            state.catalog.templates = (state.catalog.templates || []).filter((t) => t.id !== draft.id);
+            saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+            markPendingCatalog({ templates: true });
+            refreshSyncIndicator();
+            state.routineDraft = null;
+            triggerHaptic('light');
+            renderRoutineModal();
+            renderWorkoutTab();
+            showToast('Rutin silindi');
+            if (hasGitHubConfig()) scheduleDebouncedPush(1500);
+          },
+        },
+        { label: 'Vazgeç', variant: 'ghost', onClick: () => {} },
+      ],
+    });
   });
 }
 
@@ -5991,7 +6226,7 @@ function buildWeightSparkline(entries, targetKg = null) {
     </svg>
     <div class="row-between caption mono" style="margin-top:2px; font-size:10.5px; color:var(--text-3);">
       <span>${esc(fmtShortDate(pts[0].date))} · ${vals[0].toFixed(1)} kg</span>
-      ${hasTarget ? `<span style="color:var(--green);">Hedef ${esc(targetKg)} kg</span>` : `<span>Son ${vals[vals.length - 1].toFixed(1)} kg</span>`}
+      ${hasTarget ? `<span style="color:var(--green-text);">Hedef ${esc(targetKg)} kg</span>` : `<span>Son ${vals[vals.length - 1].toFixed(1)} kg</span>`}
     </div>
   `;
 }
@@ -6150,11 +6385,21 @@ function openBodyModal(focusGoals = false) {
     }
     if (errEl) errEl.classList.add('hidden');
     const map = Object.fromEntries(checks.map(([k, r]) => [k, r.value]));
-    const profilePatch = {
-      targetWeightKg: map.targetWeightKg,
-      proteinGoalG: map.proteinGoalG ?? DEFAULT_MEASUREMENT_PROFILE.proteinGoalG,
-      waterGoalL: map.waterGoalL ?? DEFAULT_MEASUREMENT_PROFILE.waterGoalL,
-    };
+    const nextTarget = map.targetWeightKg;
+    const nextProteinGoal = map.proteinGoalG ?? DEFAULT_MEASUREMENT_PROFILE.proteinGoalG;
+    const nextWaterGoal = map.waterGoalL ?? DEFAULT_MEASUREMENT_PROFILE.waterGoalL;
+    const curTarget = prof.targetWeightKg ?? null;
+    const profileChanged =
+      (nextTarget ?? null) !== (curTarget ?? null) ||
+      nextProteinGoal !== prof.proteinGoalG ||
+      nextWaterGoal !== prof.waterGoalL;
+    const profilePatch = profileChanged
+      ? {
+          targetWeightKg: nextTarget,
+          proteinGoalG: nextProteinGoal,
+          waterGoalL: nextWaterGoal,
+        }
+      : null;
     const entryPatch = {
       weightKg: map.weightKg,
       estimated: false,
@@ -6207,7 +6452,7 @@ function renderBodyTab() {
       <div class="weight-figure">
         <span class="weight-num">${curW != null ? curW.toFixed(1) : '—'}</span>
         <span class="caption" style="font-size:15px; font-weight:700;">kg</span>
-        ${diff != null ? `<span class="caption mono" style="margin-left:auto; color:${Number(diff) > 0 ? 'var(--text-2)' : 'var(--green)'};">${Number(diff) > 0 ? `${diff} kg kaldı` : 'Hedefte'}</span>` : ''}
+        ${diff != null ? `<span class="caption mono" style="margin-left:auto; color:${Number(diff) > 0 ? 'var(--text-2)' : 'var(--green-text)'};">${Number(diff) > 0 ? `${diff} kg kaldı` : 'Hedefte'}</span>` : ''}
       </div>
       ${buildWeightSparkline(entries, target)}
     </div>
@@ -6431,7 +6676,7 @@ function renderSettingsTab() {
       </div>
       ${isNativeWebPushActive() ? `
         <div class="inset-row static" style="padding-top:8px; padding-bottom:10px;">
-          <div class="row-sub" style="color:var(--green);">Kilit ekranı hazır — hemen deneyebilirsin</div>
+          <div class="row-sub" style="color:var(--green-text);">Kilit ekranı hazır — hemen deneyebilirsin</div>
           <button id="btnTestWebPush" class="btn btn-tinted btn-sm" style="min-height:40px; padding:0 12px;" type="button">Test Et (5 sn)</button>
         </div>
       ` : ''}
@@ -6522,7 +6767,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v41 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v42 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);
@@ -6721,8 +6966,11 @@ function renderSettingsTab() {
     const a = document.createElement('a');
     a.href = url;
     a.download = `kadans_yedek_${todayStr()}.json`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
     showToast('Yedek dosyası indirildi');
   });
 
@@ -6803,6 +7051,7 @@ function renderSettingsTab() {
             name: String(w.name || 'Antrenman').slice(0, 100),
             templateId: String(w.templateId || 'custom').slice(0, 64),
             ...(typeof w.source === 'string' && w.source ? { source: w.source.slice(0, 32) } : {}),
+            ...(Number.isFinite(Number(w.updatedAt)) && Number(w.updatedAt) > 0 ? { updatedAt: Number(w.updatedAt) } : {}),
             prs: Number.isFinite(Number(w.prs)) ? Math.max(0, Math.round(Number(w.prs))) : 0,
             notes: String(w.notes || '').slice(0, 500),
             cardio: cleanCardio,
@@ -6862,8 +7111,15 @@ function renderSettingsTab() {
             return;
           }
           const rawImg = String(ex.imgId || '');
+          const cleanPeak = isPlainObj(ex.peakPR)
+            ? {
+                ...(safeNumOrNull(ex.peakPR.weight) != null ? { weight: safeNumOrNull(ex.peakPR.weight) } : {}),
+                ...(safeNumOrNull(ex.peakPR.reps) != null ? { reps: Math.round(safeNumOrNull(ex.peakPR.reps)) } : {}),
+                ...(safeNumOrNull(ex.peakPR.est1RM) != null ? { est1RM: safeNumOrNull(ex.peakPR.est1RM) } : {}),
+                ...(typeof ex.peakPR.date === 'string' ? { date: ex.peakPR.date.slice(0, 16) } : {}),
+              }
+            : null;
           cleanCatEx.push({
-            ...ex,
             name: ex.name.slice(0, 120),
             muscle: String(ex.muscle || 'Diğer').slice(0, 40),
             equipment: String(ex.equipment || inferEquipment(ex.name)).slice(0, 40),
@@ -6871,6 +7127,12 @@ function renderSettingsTab() {
             primary: validZones(ex.primary),
             secondary: validZones(ex.secondary),
             cues: Array.isArray(ex.cues) ? ex.cues.filter((c) => typeof c === 'string').map((c) => c.slice(0, 200)) : [],
+            ...(ex.custom ? { custom: true } : {}),
+            ...(safeNumOrNull(ex.historySets) != null ? { historySets: Math.max(0, Math.round(safeNumOrNull(ex.historySets))) } : {}),
+            ...(cleanPeak && Object.keys(cleanPeak).length ? { peakPR: cleanPeak } : {}),
+            ...(safeNumOrNull(ex.targetW1) != null ? { targetW1: safeNumOrNull(ex.targetW1) } : {}),
+            ...(safeNumOrNull(ex.targetW4) != null ? { targetW4: safeNumOrNull(ex.targetW4) } : {}),
+            ...(safeNumOrNull(ex.targetWeight) != null ? { targetWeight: safeNumOrNull(ex.targetWeight) } : {}),
           });
         }
         const cleanTemplates = [];
@@ -6902,9 +7164,13 @@ function renderSettingsTab() {
             if (typeof v === 'string' && v.trim()) catNotes[String(k).slice(0, 120)] = v.trim().slice(0, 90);
           }
         }
+        const rawRules = isPlainObj(parsed.catalog.rules) ? parsed.catalog.rules : {};
         cleanCatalog = {
           updatedAt: String(parsed.catalog.updatedAt || todayStr()).slice(0, 20),
-          rules: isPlainObj(parsed.catalog.rules) ? parsed.catalog.rules : { defaultRestSec: 120 },
+          rules: {
+            noSquatOrBodyweight: true,
+            defaultRestSec: safeNumOrNull(rawRules.defaultRestSec) || 120,
+          },
           templates: cleanTemplates,
           exercises: cleanCatEx,
           exerciseNotes: catNotes,
@@ -6937,17 +7203,36 @@ function renderSettingsTab() {
           exNotes: clone(state.exNotes),
           tipsFavs: clone(state.tipsFavs),
           tipsCustom: clone(state.tipsCustom),
+          pending: clone(state.pending),
         };
         saveJSON('wt_import_backup_v1', preSnapshot);
 
         if (cleanWorkouts) {
           if (mode === 'merge') {
-            state.workouts = unionLocalWins(cleanWorkouts, state.workouts);
-            for (const w of cleanWorkouts) {
-              if (w?.id) markPending('workouts', w.id);
+            const byId = new Map((state.workouts || []).filter((w) => w?.id).map((w) => [w.id, w]));
+            const changedIds = [];
+            for (const iw of cleanWorkouts) {
+              if (!iw?.id) continue;
+              const existing = byId.get(iw.id);
+              if (!existing) {
+                byId.set(iw.id, iw);
+                changedIds.push(iw.id);
+              } else {
+                const inTs = Number(iw.updatedAt) || 0;
+                const exTs = Number(existing.updatedAt) || 0;
+                if (inTs > exTs) {
+                  byId.set(iw.id, iw);
+                  changedIds.push(iw.id);
+                }
+              }
             }
+            state.workouts = Array.from(byId.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+            for (const id of changedIds) markPending('workouts', id);
           } else {
             state.workouts = cleanWorkouts.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+            state.pending.sessions = [];
+            state.pending.deletedWorkoutIds = [];
+            state.pending.dirtyWorkoutIds = [];
             state.pending.fullReplaceWorkouts = true;
             for (const w of cleanWorkouts) {
               if (w?.id) markPending('workouts', w.id);
@@ -6960,11 +7245,13 @@ function renderSettingsTab() {
           if (mode === 'merge' && state.measurements) {
             const mergedEntriesMap = new Map((state.measurements.entries || []).map((en) => [en.date, en]));
             for (const en of cleanMeasurements.entries || []) {
-              mergedEntriesMap.set(en.date, en);
-              markPendingMeasurement(en.date, { profile: true });
+              if (!mergedEntriesMap.has(en.date)) {
+                mergedEntriesMap.set(en.date, en);
+                markPendingMeasurement(en.date);
+              }
             }
             state.measurements = {
-              profile: { ...(state.measurements.profile || {}), ...(cleanMeasurements.profile || {}) },
+              profile: { ...(cleanMeasurements.profile || {}), ...(state.measurements.profile || {}) },
               entries: Array.from(mergedEntriesMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
             };
           } else {
@@ -6974,28 +7261,72 @@ function renderSettingsTab() {
           saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
         }
         if (cleanCatalog) {
-          state.catalog = cleanCatalog;
-          saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-          markPendingCatalog({ fullReplace: true });
+          if (mode === 'merge' && state.catalog) {
+            const exByName = new Map((state.catalog.exercises || []).filter((e) => e?.name).map((e) => [e.name, e]));
+            for (const ie of cleanCatalog.exercises || []) {
+              if (ie?.name && !exByName.has(ie.name)) {
+                exByName.set(ie.name, ie);
+                markPendingCatalog({ exerciseName: ie.name });
+              }
+            }
+            const tplById = new Map((state.catalog.templates || []).filter((t) => t?.id).map((t) => [t.id, t]));
+            let addedTpl = false;
+            for (const it of cleanCatalog.templates || []) {
+              if (it?.id && !tplById.has(it.id)) {
+                tplById.set(it.id, it);
+                addedTpl = true;
+              }
+            }
+            state.catalog = {
+              ...state.catalog,
+              exercises: Array.from(exByName.values()),
+              templates: Array.from(tplById.values()),
+            };
+            saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+            if (addedTpl) markPendingCatalog({ templates: true });
+          } else {
+            state.catalog = cleanCatalog;
+            saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+            markPendingCatalog({ fullReplace: true });
+          }
         }
         if (cleanNotes || cleanCatalog?.exerciseNotes) {
-          const mergedNotes = { ...(cleanCatalog?.exerciseNotes || {}), ...(cleanNotes || {}) };
-          state.exNotes = mergedNotes;
-          saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
-          if (state.catalog) {
-            state.catalog.exerciseNotes = { ...mergedNotes };
-            saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
-            for (const nk of Object.keys(mergedNotes)) {
-              markPendingCatalog({ noteKey: nk });
+          const incomingNotes = { ...(cleanCatalog?.exerciseNotes || {}), ...(cleanNotes || {}) };
+          if (mode === 'merge') {
+            const curNotes = { ...(state.exNotes || {}) };
+            const addedKeys = [];
+            for (const [nk, nv] of Object.entries(incomingNotes)) {
+              if (!curNotes[nk]) {
+                curNotes[nk] = nv;
+                addedKeys.push(nk);
+              }
+            }
+            state.exNotes = curNotes;
+            saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+            if (state.catalog && addedKeys.length) {
+              state.catalog.exerciseNotes = { ...(state.catalog.exerciseNotes || {}), ...curNotes };
+              saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+              for (const nk of addedKeys) markPendingCatalog({ noteKey: nk });
+            }
+          } else {
+            state.exNotes = incomingNotes;
+            saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
+            if (state.catalog) {
+              state.catalog.exerciseNotes = { ...incomingNotes };
+              saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
+              for (const nk of Object.keys(incomingNotes)) markPendingCatalog({ noteKey: nk });
             }
           }
         }
         if (Array.isArray(parsed.tipsFavs)) {
-          state.tipsFavs = parsed.tipsFavs.filter((x) => typeof x === 'string' || typeof x === 'number').map(String);
+          const incomingFavs = parsed.tipsFavs.filter((x) => typeof x === 'string' || typeof x === 'number').map(String);
+          state.tipsFavs = mode === 'merge'
+            ? Array.from(new Set([...(state.tipsFavs || []), ...incomingFavs]))
+            : incomingFavs;
           saveJSON(STORAGE_KEYS.TIPS_FAVS, state.tipsFavs);
         }
         if (Array.isArray(parsed.tipsCustom)) {
-          state.tipsCustom = parsed.tipsCustom
+          const incomingCustom = parsed.tipsCustom
             .filter((t) => isPlainObj(t) && typeof t.title === 'string' && typeof t.text === 'string')
             .map((t, i) => ({
               id: String(t.id || `c_${Date.now()}_${i}`).slice(0, 64),
@@ -7004,6 +7335,12 @@ function renderSettingsTab() {
               text: t.text.slice(0, 400),
               custom: true,
             }));
+          if (mode === 'merge') {
+            const existingIds = new Set((state.tipsCustom || []).map((t) => t.id));
+            state.tipsCustom = [...(state.tipsCustom || []), ...incomingCustom.filter((t) => !existingIds.has(t.id))];
+          } else {
+            state.tipsCustom = incomingCustom;
+          }
           saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
         }
         ensureStarterData();
@@ -7020,16 +7357,24 @@ function renderSettingsTab() {
             state.exNotes = preSnapshot.exNotes || {};
             state.tipsFavs = preSnapshot.tipsFavs || [];
             state.tipsCustom = preSnapshot.tipsCustom || [];
+            state.pending = sanitizePending(preSnapshot.pending);
             saveJSON(STORAGE_KEYS.WORKOUTS, state.workouts);
             saveJSON(STORAGE_KEYS.MEASUREMENTS, state.measurements);
             saveJSON(STORAGE_KEYS.CATALOG, state.catalog);
             saveJSON(STORAGE_KEYS.EX_NOTES, state.exNotes);
             saveJSON(STORAGE_KEYS.TIPS_FAVS, state.tipsFavs);
             saveJSON(STORAGE_KEYS.TIPS_CUSTOM, state.tipsCustom);
-            state.pending.fullReplaceWorkouts = true;
-            markPending('workouts');
-            markPendingMeasurement(null, { fullReplace: true, profile: true });
-            markPendingCatalog({ fullReplace: true });
+            if (cleanWorkouts) {
+              state.pending.fullReplaceWorkouts = true;
+              markPending('workouts');
+            }
+            if (cleanMeasurements) {
+              markPendingMeasurement(null, { fullReplace: true, profile: true });
+            }
+            if (cleanCatalog || cleanNotes) {
+              markPendingCatalog({ fullReplace: true });
+            }
+            saveJSON(STORAGE_KEYS.PENDING, state.pending);
             refreshSyncIndicator();
             renderAll();
             showToast('İçe aktarma geri alındı');
@@ -7117,9 +7462,12 @@ function updateModalInertStates() {
 function openModal(id) {
   const modal = document.getElementById(id);
   if (!modal) return;
-  const triggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const existingIdx = modalStack.findIndex((e) => e.id === id);
-  if (existingIdx >= 0) modalStack.splice(existingIdx, 1);
+  let triggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  if (existingIdx >= 0) {
+    const prev = modalStack.splice(existingIdx, 1)[0];
+    if (prev?.triggerEl) triggerEl = prev.triggerEl;
+  }
   modalStack.push({ id, triggerEl });
 
   modal.classList.remove('hidden');
@@ -7129,10 +7477,19 @@ function openModal(id) {
   updateModalInertStates();
 
   requestAnimationFrame(() => {
-    const preferred = modal.querySelector('input:not([type="hidden"]), .btn-primary, .close-btn');
+    const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches || (navigator.maxTouchPoints > 0 && window.innerWidth <= 900));
+    const preferred = isCoarse
+      ? modal.querySelector('.close-btn, .btn-primary')
+      : modal.querySelector('.close-btn, .btn-primary, input:not([type="hidden"])');
     const focusables = getModalFocusables(modal);
-    const target = (preferred && focusables.includes(preferred)) ? preferred : (focusables[0] || modal.querySelector('.modal-sheet'));
+    const nonInputFocusable = focusables.find((el) => !isTextInputEl(el));
+    const target = (preferred && focusables.includes(preferred))
+      ? preferred
+      : ((isCoarse ? nonInputFocusable : focusables[0]) || modal.querySelector('.modal-sheet'));
     if (target && typeof target.focus === 'function') {
+      if (target.classList?.contains('modal-sheet') && !target.hasAttribute('tabindex')) {
+        target.setAttribute('tabindex', '-1');
+      }
       target.focus({ preventScroll: true });
     }
   });
@@ -7219,7 +7576,7 @@ function openExerciseModal(swapIdx = null) {
 function closeModal(id) {
   if (id === 'progressModal') stopMotionLoop();
   if (id === 'exerciseModal') state.swapExIdx = null;
-  if (id === 'sharePreviewModal') clearSharePreviewUrl();
+  if (id === 'sharePreviewModal') clearSharePreviewUrl(true);
   const modal = document.getElementById(id);
   const sheet = modal?.querySelector('.modal-sheet');
   if (sheet) {
@@ -7480,11 +7837,29 @@ function initNoZoomGuard() {
   document.addEventListener('gesturestart', preventZoom, { passive: false });
   document.addEventListener('gesturechange', preventZoom, { passive: false });
   document.addEventListener('gestureend', preventZoom, { passive: false });
-  document.addEventListener('touchmove', (e) => {
+
+  let multiTouchActive = false;
+  const onMultiTouchMove = (e) => {
     if (e.touches && e.touches.length > 1 && e.cancelable) {
       e.preventDefault();
     }
-  }, { passive: false });
+  };
+  const detachMultiTouch = () => {
+    if (!multiTouchActive) return;
+    multiTouchActive = false;
+    document.removeEventListener('touchmove', onMultiTouchMove);
+  };
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length > 1 && !multiTouchActive) {
+      multiTouchActive = true;
+      document.addEventListener('touchmove', onMultiTouchMove, { passive: false });
+    }
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!e.touches || e.touches.length <= 1) detachMultiTouch();
+  }, { passive: true });
+  document.addEventListener('touchcancel', detachMultiTouch, { passive: true });
+
   document.addEventListener('dblclick', (e) => {
     if (!isTextInputEl(e.target) && e.cancelable) {
       e.preventDefault();
@@ -7496,11 +7871,17 @@ function initKeyboardViewportGuard() {
   let blurTimer = null;
   let scrollTimers = [];
   const vv = window.visualViewport;
+  let baselineHeight = Math.max(window.innerHeight, vv ? vv.height : window.innerHeight);
   let lastVvHeight = vv ? vv.height : window.innerHeight;
+  let kbWasOpenByViewport = false;
 
   const isTouchKeyboardEnv = () => Boolean(
     window.matchMedia?.('(pointer: coarse)')?.matches
     || (navigator.maxTouchPoints > 0 && window.innerWidth <= 900)
+  );
+
+  const shouldSkipKbGuard = (el) => Boolean(
+    !el || el.closest('#topBar, .modal-controls')
   );
 
   const clearScrollTimers = () => {
@@ -7508,22 +7889,36 @@ function initKeyboardViewportGuard() {
     scrollTimers = [];
   };
 
+  const closeKbState = () => {
+    clearScrollTimers();
+    kbWasOpenByViewport = false;
+    document.body.classList.remove('kb-open');
+    document.documentElement.style.setProperty('--kb-height', '0px');
+    document.documentElement.style.removeProperty('--vv-height');
+  };
+
   const updateKbCssVars = () => {
     const root = document.documentElement;
     if (!vv) {
       root.style.setProperty('--kb-height', '0px');
       root.style.removeProperty('--vv-height');
-      return { kbH: 0, vvH: window.innerHeight, vvTop: 0 };
+      return { kbH: 0, overlayKbH: 0, vvH: window.innerHeight, vvTop: 0 };
     }
-    const kbH = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
-    root.style.setProperty('--kb-height', `${kbH}px`);
+    if (!document.body.classList.contains('kb-open')) {
+      baselineHeight = Math.max(baselineHeight, window.innerHeight, vv.height);
+    }
+    // iOS Safari: innerHeight stays full while vv.height shrinks; Android resizes-content: both shrink together
+    const overlayKbH = Math.max(0, Math.round(window.innerHeight - vv.height));
+    const totalKbH = Math.max(overlayKbH, Math.round(baselineHeight - vv.height));
+    // Expose only overlay keyboard height so Android resizes-content does not double-shrink modals
+    root.style.setProperty('--kb-height', `${overlayKbH}px`);
     root.style.setProperty('--vv-height', `${Math.round(vv.height)}px`);
-    return { kbH, vvH: vv.height, vvTop: vv.offsetTop };
+    return { kbH: totalKbH, overlayKbH, vvH: vv.height, vvTop: vv.offsetTop };
   };
 
   const scrollFocusedInputIntoView = (inp) => {
-    if (!inp || !inp.isConnected || document.activeElement !== inp) return;
-    const row = inp.closest('.set-row, .field-group, .form-group, .cardio-grid') || inp;
+    if (!inp || !inp.isConnected || document.activeElement !== inp || shouldSkipKbGuard(inp)) return;
+    const row = inp.closest('.set-row, .field, .ex-note-editor, .plate-calc-row, .routine-ex-row, .cardio-grid') || inp;
     const { kbH, vvH, vvTop } = updateKbCssVars();
     const effectiveVvH = kbH >= 80
       ? vvH
@@ -7560,12 +7955,13 @@ function initKeyboardViewportGuard() {
   };
 
   document.addEventListener('focusin', (e) => {
-    if (!isTextInputEl(e.target)) return;
+    if (!isTextInputEl(e.target) || shouldSkipKbGuard(e.target)) return;
     clearTimeout(blurTimer);
     clearScrollTimers();
-    const hasOpenKb = vv && (window.innerHeight - vv.height > 100);
-    if (isTouchKeyboardEnv() || hasOpenKb) {
+    const { kbH } = updateKbCssVars();
+    if (isTouchKeyboardEnv() || kbH > 100) {
       document.body.classList.add('kb-open');
+      if (kbH > 100) kbWasOpenByViewport = true;
       updateKbCssVars();
       requestAnimationFrame(() => scrollFocusedInputIntoView(e.target));
       scrollTimers.push(setTimeout(() => scrollFocusedInputIntoView(e.target), 140));
@@ -7576,23 +7972,34 @@ function initKeyboardViewportGuard() {
   document.addEventListener('focusout', () => {
     clearTimeout(blurTimer);
     blurTimer = setTimeout(() => {
-      if (!isTextInputEl(document.activeElement)) {
-        clearScrollTimers();
-        document.body.classList.remove('kb-open');
-        document.documentElement.style.setProperty('--kb-height', '0px');
-        document.documentElement.style.removeProperty('--vv-height');
+      if (!isTextInputEl(document.activeElement) || shouldSkipKbGuard(document.activeElement)) {
+        closeKbState();
       }
     }, 180);
   });
 
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => {
+      baselineHeight = Math.max(window.innerHeight, vv ? vv.height : window.innerHeight);
+      if (document.body.classList.contains('kb-open') && (!isTextInputEl(document.activeElement) || shouldSkipKbGuard(document.activeElement))) {
+        closeKbState();
+      }
+    }, 300);
+  });
+
   if (vv) {
     vv.addEventListener('resize', () => {
+      const prevH = lastVvHeight;
       const { kbH } = updateKbCssVars();
-      if (Math.abs(vv.height - lastVvHeight) > 40) {
+      if (Math.abs(vv.height - prevH) > 40) {
         lastVvHeight = vv.height;
-        if (kbH > 100 && isTextInputEl(document.activeElement)) {
+        if (kbH > 100 && isTextInputEl(document.activeElement) && !shouldSkipKbGuard(document.activeElement)) {
+          kbWasOpenByViewport = true;
           document.body.classList.add('kb-open');
           requestAnimationFrame(() => scrollFocusedInputIntoView(document.activeElement));
+        } else if (kbWasOpenByViewport && kbH < 80 && vv.height > prevH + 60) {
+          // Hardware/OS keyboard dismissed without blurring the active input
+          closeKbState();
         }
       }
     });
@@ -7728,6 +8135,11 @@ async function init() {
       if (!hadController || state.active || swReloading) return;
       swReloading = true;
       window.location.reload();
+    });
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type === 'PUSH_SUBSCRIPTION_CHANGED') {
+        syncWebPushState().catch(() => {});
+      }
     });
     navigator.serviceWorker
       .register('./sw.js', { updateViaCache: 'none' })

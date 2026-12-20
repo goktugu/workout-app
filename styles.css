@@ -1488,8 +1488,8 @@ body.modal-open .toast {
 }
 
 .modal:not(.hidden) .modal-sheet {
-  animation: sheetSpringUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform;
+  animation: sheetSpringUp 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 .modal-sheet.dragging {
@@ -1503,8 +1503,8 @@ body.modal-open .toast {
 }
 
 @keyframes sheetSpringUp {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* Checkmark Draw & Row Pulse */
@@ -2831,7 +2831,7 @@ body[data-theme="braun"] {
   --text-2: #9b9da6;
   --text-3: #6c6e77;
   --primary: #ff4d00;
-  --primary-ink: #ffffff;
+  --primary-ink: #0a0a0c;
   --blue: #ff4d00;
   --blue-soft: rgba(255, 77, 0, 0.16);
   --green: #ff4d00;
@@ -3064,7 +3064,7 @@ body[data-theme="kinetic"] {
   --text-2: #a4a8b6;
   --text-3: #686c7a;
   --primary: #ff375f;
-  --primary-ink: #ffffff;
+  --primary-ink: #0a0a0c;
   --blue: #ff375f;
   --blue-soft: rgba(255, 55, 95, 0.16);
   --green: #ff375f;
@@ -3110,7 +3110,7 @@ body[data-theme="kinetic"] .ex-info-badge {
 body[data-theme="kinetic"] .featured-card .btn-primary,
 body[data-theme="kinetic"] .btn-primary {
   background: #ff375f;
-  color: #ffffff;
+  color: #0a0a0c;
   box-shadow: 0 10px 26px rgba(255, 55, 95, 0.3);
 }
 
@@ -3126,7 +3126,7 @@ body[data-theme="kinetic"] .cal-cell.lvl-3 { background: #ff375f; box-shadow: 0 
 body[data-theme="kinetic"] .legend-dot.primary { background: #ff375f; }
 body[data-theme="kinetic"] .legend-dot.secondary { background: #7a1c31; }
 body[data-theme="kinetic"] .week-day.trained .week-ring,
-body[data-theme="kinetic"] .set-check.checked { color: #ffffff; }
+body[data-theme="kinetic"] .set-check.checked { color: #0a0a0c; }
 
 /* ============================================================================
    THEME 7: MANİFESTO (Swiss Brutalist Poster — Chalk Paper + Ink + Vermilion)
@@ -3291,7 +3291,7 @@ body[data-theme="manifesto"] .bottom-nav {
   width: 100%;
   max-width: 500px;
   border-radius: 0;
-  padding: 0 0 var(--safe-bottom);
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   gap: 0;
   background: #ece9e0;
   border: none;
@@ -5046,10 +5046,11 @@ body[data-theme="manifesto"] .ex-collapsed.is-superset {
 }
 
 .routine-mini-inp {
-  width: 52px;
-  height: 30px;
+  width: 56px;
+  height: 36px;
+  min-height: 36px;
   padding: 0 6px;
-  font-size: 12px;
+  font-size: 14px;
   text-align: center;
 }
 
@@ -5253,8 +5254,8 @@ body[data-motion="off"] .tip-ticker-item {
 }
 
 .tip-ticker-next {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 7px;
   border: none;
   background: transparent;
@@ -5516,13 +5517,13 @@ body[data-theme="manifesto"] .custom-ex-select {
 .rest-bar-actions {
   display: grid;
   grid-template-columns: repeat(2, auto);
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .rest-chip {
-  min-height: 34px;
-  height: 34px;
+  min-height: 38px;
+  height: 38px;
   padding: 0 9px;
   font-size: 11.5px;
   font-weight: 700;
@@ -5895,11 +5896,31 @@ body[data-theme="manifesto"] .hero-eyebrow-pill {
 }
 
 /* Daylight positive/warning text & dark hero card exercise preview contrast */
-body[data-theme="daylight"] .row-right.positive {
+body[data-theme="daylight"] .row-right.positive,
+body[data-theme="daylight"] .cal-stat-pill,
+body[data-theme="daylight"] .at-cardio-tag,
+body[data-theme="daylight"] .at-ex-chip.is-done,
+body[data-theme="daylight"] .btn-close-ex,
+body[data-theme="daylight"] .muscle-role-pill.hot {
   color: var(--green-text);
 }
 body[data-theme="daylight"] .featured-card .hero-ex-line {
   color: rgba(255, 255, 255, 0.78);
+}
+
+/* Disabled button clarity (e.g. + Isınma) & semantic #restTipLine button reset */
+.btn:disabled,
+.btn[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: saturate(0.55);
+}
+button.rest-tip-line {
+  width: 100%;
+  border: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 /* 2. K1: Sync indicator with shape/glyph + theme-independent semantic color */
@@ -6001,11 +6022,15 @@ body[data-theme="daylight"] .switch .slider::before {
   box-shadow: 0 -10px 0 var(--bg), 0 12px 28px rgba(0, 0, 0, 0.48);
 }
 
-/* 6. Toast positioned at top so it never obscures bottom Home CTA buttons (O21) */
+/* 6. Toast positioned at top; drops below restBanner when active so timer buttons stay clickable */
 .toast {
   top: calc(var(--header-h) + 10px);
   bottom: auto;
   max-width: min(460px, calc(100vw - 24px));
+}
+body.has-rest-bar .toast,
+body:has(#restBanner:not(.hidden)) .toast {
+  top: calc(var(--header-h) + 124px);
 }
 
 /* 7. Strategy marquee smooth edge fades */
@@ -6018,7 +6043,7 @@ body[data-motion="off"] .tip-ticker-viewport {
   mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent 100%);
 }
 
-/* 8. Manifesto typography, opaque cards (stops scan line cutting through cards), and link contrast */
+/* 8. Manifesto typography, opaque cards, subtle scan stripe, and AA red text contrast (#b81d00 on #ece9e0 = 5.6:1) */
 body[data-theme="manifesto"] .featured-card .btn-primary,
 body[data-theme="manifesto"] .btn-primary {
   font-family: "Space Grotesk", -apple-system, sans-serif;
@@ -6034,8 +6059,24 @@ body[data-theme="manifesto"] .session-ex-card,
 body[data-theme="manifesto"] .theme-card {
   background: #ece9e0;
 }
+body[data-theme="manifesto"] .ambient-bg {
+  z-index: 0;
+}
 body[data-theme="manifesto"] .ambient-bg::before {
-  opacity: 0.35;
+  opacity: 0.18;
+}
+body[data-theme="manifesto"] .set-del-btn {
+  color: #3a3a40;
+  opacity: 0.92;
+}
+body[data-theme="manifesto"] .accent,
+body[data-theme="manifesto"] .row-right.accent,
+body[data-theme="manifesto"] .btn-danger-ghost,
+body[data-theme="manifesto"] .at-link-btn,
+body[data-theme="manifesto"] .at-hero-kicker,
+body[data-theme="manifesto"] .ex-info-badge,
+body[data-theme="manifesto"] .btn-tinted {
+  color: #b81d00;
 }
 .goals-summary-link {
   cursor: pointer;
@@ -6047,7 +6088,7 @@ body[data-theme="manifesto"] .ambient-bg::before {
 }
 body[data-theme="manifesto"] .goals-summary-link {
   color: #0a0a0c;
-  border-bottom: 1.5px solid #ff2600;
+  border-bottom: 1.5px solid #b81d00;
 }
 .hero-meta-row {
   display: flex;
@@ -6119,7 +6160,7 @@ body[data-theme="manifesto"] .goals-summary-link {
   gap: 12px;
 }
 
-/* 12. Expanded 44x44px hit areas for compact controls without altering visual silhouette (D1) */
+/* 12. Expanded hit areas for compact controls without overlapping adjacent targets (D1 / v42) */
 .icon-status-btn,
 .icon-quiet-btn,
 .set-del-btn,
@@ -6129,15 +6170,12 @@ body[data-theme="manifesto"] .goals-summary-link {
 .rest-chip,
 .header-finish-btn,
 .toast-action,
+.ui-quick-pill,
 .cal-stat-pill[id] {
   position: relative;
 }
 .icon-status-btn::before,
-.icon-quiet-btn::before,
-.set-del-btn::before,
-.tip-ticker-next::before,
 .muscle-inspector-close::before,
-.chart-mode-btn::before,
 .header-finish-btn::before,
 .toast-action::before,
 .cal-stat-pill[id]::before {
@@ -6149,7 +6187,10 @@ body[data-theme="manifesto"] .goals-summary-link {
   top: 50%;
   transform: translate(-50%, -50%);
 }
-.rest-chip::before {
+/* Tightly spaced row buttons: expand vertically without horizontally overlapping neighbors */
+.icon-quiet-btn::before,
+.chart-mode-btn::before,
+.ui-quick-pill::before {
   content: '';
   position: absolute;
   width: 100%;
@@ -6158,19 +6199,44 @@ body[data-theme="manifesto"] .goals-summary-link {
   top: 50%;
   transform: translate(-50%, -50%);
 }
+/* Set delete sits next to .set-check: extend only into the right gutter, never left into .set-check */
+.set-del-btn::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -8px;
+  top: 50%;
+  height: max(100%, 40px);
+  transform: translateY(-50%);
+}
+/* Tip ticker button stays inside ticker bounds to avoid overflow clipping */
+.tip-ticker-next::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+/* Rest chips sit in a 2x2 grid (6px gap, 38px tall): +2px vertical bleed avoids +15s / Atla overlap */
+.rest-chip::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
 .segmented .seg-btn {
   min-height: 40px;
 }
 
-/* 13. Horizontal safe-area support (landscape / iPad) (D8) */
+/* 13. Horizontal safe-area support (landscape / iPad) (D8 / v42) */
 .app-shell {
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
 }
-.bottom-nav,
-.modal-sheet {
+.bottom-nav {
   padding-left: max(12px, var(--safe-left));
   padding-right: max(12px, var(--safe-right));
+}
+.modal-sheet {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
 }
 
 /* 14. Desktop subtle framing at >= 768px (Live #12) */
@@ -6193,7 +6259,7 @@ body[data-theme="manifesto"] .goals-summary-link {
 }
 
 /* ============================================================================
-   KADANS v41 — No-Zoom Lock & Keyboard-Safe Input Viewport
+   KADANS v41/v42 — No-Zoom Lock & Keyboard-Safe Input Viewport
    ============================================================================ */
 
 :root {
@@ -6225,11 +6291,14 @@ label,
   touch-action: manipulation;
 }
 
-/* Keep ALL touch inputs >= 16px so iOS Safari never auto-zooms on focus */
+/* Keep ALL touch inputs >= 16px so iOS Safari never auto-zooms on focus (beat textarea.field-input 0,1,1) */
 @media (hover: none) and (pointer: coarse) {
   input,
   textarea,
-  select {
+  select,
+  .field-input,
+  textarea.field-input,
+  .routine-mini-inp {
     font-size: 16px;
   }
 }
@@ -6238,14 +6307,15 @@ label,
 .set-input,
 .field-input,
 .ex-note-input,
-.plate-input {
+.plate-input,
+.routine-mini-inp {
   scroll-margin-top: calc(var(--header-h) + 84px);
   scroll-margin-bottom: 45vh;
 }
 
 body.kb-open .main-content,
 body[data-ui="atelier"].kb-open .main-content {
-  padding-bottom: max(60vh, calc(var(--kb-height, 340px) + 200px));
+  padding-bottom: max(55vh, calc(var(--kb-height, 0px) + 220px));
 }
 
 body.kb-open .bottom-nav,
@@ -6264,5 +6334,5 @@ body.kb-open .modal-sheet {
 }
 
 body.kb-open .modal-list {
-  padding-bottom: max(35vh, calc(var(--kb-height, 260px) + 60px));
+  padding-bottom: max(32vh, calc(var(--kb-height, 0px) + 80px));
 }

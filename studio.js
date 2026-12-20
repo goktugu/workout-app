@@ -23,54 +23,54 @@ export function renderUiModeSwitcherHTML(currentUi = 'atelier') {
         <span class="ui-switch-badge">Anında Geçiş</span>
       </div>
       <div class="ui-switch-grid">
-        <button class="ui-mode-card ${isAtelier ? 'active' : ''}" type="button" data-pick-ui="atelier">
-          <div class="ui-mode-preview" aria-hidden="true">
-            <div class="ui-prev-row">
+        <button class="ui-mode-card ${isAtelier ? 'active' : ''}" type="button" aria-pressed="${isAtelier}" data-pick-ui="atelier">
+          <span class="ui-mode-preview" aria-hidden="true">
+            <span class="ui-prev-row">
               <span class="ui-prev-pill accent" style="width:36%;"></span>
               <span class="ui-prev-pill" style="width:22%; margin-left:auto;"></span>
-            </div>
-            <div class="ui-prev-card">
+            </span>
+            <span class="ui-prev-card">
               <span class="ui-prev-pill" style="width:52%;"></span>
               <span class="ui-prev-pill accent" style="width:24%; height:10px;"></span>
-            </div>
-            <div class="ui-prev-dock">
+            </span>
+            <span class="ui-prev-dock">
               <span class="ui-prev-dock-dot accent"></span>
               <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
-            </div>
-          </div>
-          <div class="ui-mode-meta">
-            <div class="ui-mode-name-row">
+            </span>
+          </span>
+          <span class="ui-mode-meta">
+            <span class="ui-mode-name-row">
               <span class="ui-mode-name">Atelier</span>
               ${isAtelier ? '<span class="ui-mode-check">✓</span>' : ''}
-            </div>
+            </span>
             <span class="ui-mode-sub">Yeni · Odak kokpiti, kapsül dock & yeni kartlar</span>
-          </div>
+          </span>
         </button>
 
-        <button class="ui-mode-card ${!isAtelier ? 'active' : ''}" type="button" data-pick-ui="classic">
-          <div class="ui-mode-preview" aria-hidden="true">
-            <div class="ui-prev-row">
+        <button class="ui-mode-card ${!isAtelier ? 'active' : ''}" type="button" aria-pressed="${!isAtelier}" data-pick-ui="classic">
+          <span class="ui-mode-preview" aria-hidden="true">
+            <span class="ui-prev-row">
               <span class="ui-prev-pill" style="width:48%;"></span>
-            </div>
-            <div class="ui-prev-card" style="height:26px;">
+            </span>
+            <span class="ui-prev-card" style="height:26px;">
               <span class="ui-prev-pill" style="width:65%;"></span>
-            </div>
-            <div class="ui-prev-classic-bar">
+            </span>
+            <span class="ui-prev-classic-bar">
               <span class="ui-prev-dock-dot accent"></span>
               <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
               <span class="ui-prev-dock-dot"></span>
-            </div>
-          </div>
-          <div class="ui-mode-meta">
-            <div class="ui-mode-name-row">
+            </span>
+          </span>
+          <span class="ui-mode-meta">
+            <span class="ui-mode-name-row">
               <span class="ui-mode-name">Klasik</span>
               ${!isAtelier ? '<span class="ui-mode-check">✓</span>' : ''}
-            </div>
+            </span>
             <span class="ui-mode-sub">v1 · Alıştığın kompakt KADANS tasarımı</span>
-          </div>
+          </span>
         </button>
       </div>
     </div>
@@ -262,7 +262,7 @@ function getRoutinePreviewPills(tpl, ctx) {
 // ---------------- Atelier Top Header ----------------
 
 export function renderAtelierHeader(ctx) {
-  const { state, esc, formatHeaderDate, SVG_SYNC, hasGitHubConfig, switchTab, showToast, pushPendingToGitHub, pullFromGitHub, finishActiveWorkout, persistActive, cycleUiMode } = ctx;
+  const { state, esc, formatHeaderDate, SVG_SYNC, hasGitHubConfig, hasAnyPending, switchTab, showToast, pushPendingToGitHub, pullFromGitHub, finishActiveWorkout, persistActive, cycleUiMode } = ctx;
   const left = document.getElementById('headerLeft');
   const right = document.getElementById('headerRight');
   if (!left || !right) return;
@@ -321,7 +321,7 @@ export function renderAtelierHeader(ctx) {
     if (!hasGitHubConfig()) {
       switchTab('settings');
       showToast('Veriler bu cihazda saklanıyor · Yedek için Ayarlar');
-    } else if (state.pending.workouts || state.pending.measurements || state.pending.catalog || state.pending.sessions?.length || state.pending.deletedWorkoutIds?.length) {
+    } else if (hasAnyPending()) {
       pushPendingToGitHub(false);
     } else {
       pullFromGitHub(false);
@@ -632,7 +632,7 @@ function renderAtelierHome(el, ctx) {
 
 function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStageNav = false } = {}) {
   const {
-    state, esc, ICONS, SVG_CHECK, SVG_X, SVG_CHEV,
+    state, esc, ICONS, SVG_CHECK, SVG_X, SVG_CHEV, toNum,
     getExerciseInfo, getLastPerformance, getProgressiveOverloadCoach, getExerciseSetupNote, getLivePeakPR,
   } = ctx;
 
@@ -650,19 +650,19 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
   const ssCls = `${inSuperset ? 'is-superset' : ''}${ssLinkedNext ? ' ss-top' : ''}${ssLinkedPrev ? ' ss-bottom' : ''}`;
 
   if (!showStageNav && ex.collapsed) {
-    const topW = workDone.reduce((m, s) => Math.max(m, Number(s.weight) || 0), 0);
+    const topW = workDone.reduce((m, s) => Math.max(m, toNum(s.weight)), 0);
     const dotCls = allDone ? '' : (workDone.length > 0 ? 'is-partial' : 'is-pending');
     const setLabel = allDone
       ? `${workDone.length} set${topW ? ` · ${topW} kg` : ''}`
       : `${workDone.length}/${workTotal} set${topW ? ` · ${topW} kg` : ''}`;
     return `
       <button class="ex-collapsed ${ssCls} ${state.lastPRShimmEx === exIdx ? 'pr-shimmer-host' : ''}" type="button" data-toggle-collapse="${exIdx}">
-        <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+        <span style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
           <span class="ex-done-dot ${dotCls}">${allDone ? SVG_CHECK : ''}</span>
           ${inSuperset ? '<span class="ss-mini-badge">SS</span>' : ''}
           <span style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(ex.name)}</span>
           ${hasPR ? '<span class="pr-pill" style="margin-left:0; flex-shrink:0;">PR</span>' : ''}
-        </div>
+        </span>
         <span class="row-right mono" style="font-size:12.5px;">${setLabel} ${SVG_CHEV}</span>
       </button>
     `;
@@ -687,7 +687,7 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
   const nudgeStep = info.equipment === 'Dumbbell' ? 1 : 2.5;
 
   const hasWarmup = ex.sets.some((s) => s.warmup);
-  const hasAnyDone = ex.sets.some((s) => s.done);
+  const hasAnyDone = ex.sets.some((s) => !s.warmup && s.done);
   let workNum = 0;
   const rows = ex.sets.map((s, setIdx) => {
     if (!s.warmup) workNum++;
@@ -817,8 +817,8 @@ function renderAtelierActiveCockpit(el, ctx) {
   const progressPct = totalWorkSets > 0 ? Math.min(100, Math.round((doneSets / totalWorkSets) * 100)) : 0;
   const doneVol = calcVolume(state.active);
   const cardioFmt = formatCardioSummary(state.active.cardio);
-  const cardioSummary = cardioFmt || 'Ekle';
-  const noteSummary = state.active.notes?.trim() ? 'Düzenle' : 'Ekle';
+  const cardioSummary = state.activeCardioOpen ? (cardioFmt ? `${cardioFmt} · Kapat` : 'Kapat') : (cardioFmt || 'Ekle');
+  const noteSummary = state.activeNoteOpen ? 'Kapat' : (state.active.notes?.trim() ? 'Düzenle' : 'Ekle');
 
   const viewMode = state.atelierActiveView || 'focus';
 
@@ -1067,26 +1067,26 @@ export function renderAtelierHistoryTab(ctx) {
           const cardioMin = Number(w.cardio?.durationMin) || 0;
           return `
             <button class="at-session-card" type="button" data-open-session="${esc(w.id)}">
-              <div class="at-date-badge">
+              <span class="at-date-badge">
                 <span class="at-date-day">${dayNum}</span>
                 <span class="at-date-mon">${esc(monLbl)}</span>
-              </div>
-              <div class="at-sess-body">
-                <div class="at-sess-title-row">
+              </span>
+              <span class="at-sess-body">
+                <span class="at-sess-title-row">
                   <span class="at-sess-name">${esc(w.name)}</span>
                   ${w.prs > 0 ? '<span class="pr-pill" style="margin-left:0; flex-shrink:0;">PR</span>' : ''}
-                </div>
-                <div class="at-sess-meta">
+                </span>
+                <span class="at-sess-meta">
                   <span>${Number(w.durationMin) || 0} dk</span>
                   <span>·</span>
                   <span>${calcSets(w)} set</span>
                   ${cardioMin ? `<span class="at-cardio-tag">+${cardioMin}dk kardiyo</span>` : ''}
-                </div>
-              </div>
-              <div class="at-sess-right">
+                </span>
+              </span>
+              <span class="at-sess-right">
                 <span class="at-sess-vol">${calcVolume(w).toLocaleString('tr-TR')} kg</span>
                 <span class="at-dot-strip">${dotsHtml}</span>
-              </div>
+              </span>
             </button>
           `;
         }).join('')}
