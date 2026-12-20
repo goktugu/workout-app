@@ -1,4 +1,4 @@
-const ASSET_VERSION = '42';
+const ASSET_VERSION = '43';
 const CACHE_NAME = `workout-pwa-v${ASSET_VERSION}`;
 const CORE_ASSETS = [
   './',
@@ -171,6 +171,7 @@ self.addEventListener('push', (event) => {
       badge: `./icon-192.png?v=${ASSET_VERSION}`,
       tag: data.tag,
       renotify: true,
+      silent: false,
       vibrate: [140, 80, 140],
       data: { url: './' },
     })

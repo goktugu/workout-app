@@ -3632,9 +3632,7 @@ body[data-motion="on"] .rest-bar:not(.hidden) .rest-bar-fill::after {
   animation: restSheen 1.6s ease-in-out infinite;
 }
 
-body[data-motion="on"] .rest-bar.urgent:not(.hidden) {
-  animation: urgentPulse 0.75s ease-in-out infinite;
-}
+/* Final-5s full-bar urgent flash is defined in the KADANS v43 section at the bottom of styles.css */
 
 /* --- 5. PR METALLIC SHIMMER SWEEP --- */
 .pr-shimmer-host,
@@ -6336,3 +6334,225 @@ body.kb-open .modal-sheet {
 body.kb-open .modal-list {
   padding-bottom: max(32vh, calc(var(--kb-height, 0px) + 80px));
 }
+
+/* ============================================================================
+   KADANS v43 — Full-Bar Last-5s Urgent Flash & Sound Mode Settings Row
+   ============================================================================ */
+
+/* Keep rest bar content above the ::before flash overlay */
+#restBanner.rest-bar .rest-bar-inner,
+#restBanner.rest-bar .rest-tip-line {
+  position: relative;
+  z-index: 1;
+}
+
+/* Default palette (5 dark themes: classic, obsidiyen, monolit, braun, kinetic) */
+#restBanner.rest-bar.urgent:not(.hidden) {
+  --rest-urgent-flash-bg: linear-gradient(135deg, rgba(255, 159, 10, 0.78) 0%, rgba(255, 82, 0, 0.70) 100%);
+  --rest-urgent-border-dim: rgba(255, 159, 10, 0.55);
+  --rest-urgent-border-hi: #ffc247;
+  --rest-urgent-ring-dim: rgba(255, 159, 10, 0.22);
+  --rest-urgent-ring-hi: rgba(255, 159, 10, 0.78);
+  --rest-urgent-glow: rgba(255, 140, 0, 0.65);
+  animation: restBarFlashFrame 0.6s ease-in-out infinite;
+}
+
+#restBanner.rest-bar.urgent:not(.hidden)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--rest-urgent-flash-bg);
+  pointer-events: none;
+  z-index: 0;
+  animation: restBarFlashOverlay 0.6s ease-in-out infinite;
+}
+
+#restBanner.rest-bar.urgent:not(.hidden) .rest-clock {
+  color: #ffffff;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+  animation: none;
+}
+
+#restBanner.rest-bar.urgent:not(.hidden) .rest-label {
+  color: #fff4d6;
+}
+
+#restBanner.rest-bar.urgent:not(.hidden) .rest-ring-bg {
+  stroke: rgba(255, 255, 255, 0.24);
+}
+
+#restBanner.rest-bar.urgent:not(.hidden) .rest-ring-fg {
+  stroke: #ffffff;
+}
+
+#restBanner.rest-bar.urgent:not(.hidden) .rest-bar-track {
+  background: rgba(0, 0, 0, 0.28);
+}
+
+#restBanner.rest-bar.urgent:not(.hidden) .rest-bar-fill {
+  background: #ffffff;
+}
+
+#restBanner.rest-bar.urgent:not(.hidden) .rest-chip {
+  background: rgba(10, 12, 18, 0.62);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+#restBanner.rest-bar.urgent:not(.hidden) .rest-skip {
+  background: #ffffff;
+  color: #111318;
+  border-color: #ffffff;
+}
+
+/* Daylight theme override — high contrast on light frosted surface */
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) {
+  --rest-urgent-flash-bg: linear-gradient(135deg, rgba(255, 168, 0, 0.80) 0%, rgba(245, 158, 11, 0.72) 100%);
+  --rest-urgent-border-dim: rgba(217, 119, 6, 0.58);
+  --rest-urgent-border-hi: #c2410c;
+  --rest-urgent-ring-dim: rgba(245, 158, 11, 0.24);
+  --rest-urgent-ring-hi: rgba(234, 88, 12, 0.65);
+  --rest-urgent-glow: rgba(245, 158, 11, 0.56);
+}
+
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-clock {
+  color: #0f1116;
+  text-shadow: none;
+}
+
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-label {
+  color: #7c2d12;
+}
+
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-ring-bg {
+  stroke: rgba(15, 17, 22, 0.16);
+}
+
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-ring-fg {
+  stroke: #c2410c;
+}
+
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-bar-track {
+  background: rgba(15, 17, 22, 0.16);
+}
+
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-bar-fill {
+  background: #c2410c;
+}
+
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-chip {
+  background: rgba(255, 255, 255, 0.90);
+  color: #0f1116;
+  border: 1px solid rgba(15, 17, 22, 0.18);
+}
+
+body[data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-skip {
+  background: #0f1116;
+  color: #ffffff;
+  border-color: #0f1116;
+}
+
+/* Manifesto theme override — Swiss brutalist vermilion flash */
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) {
+  --rest-urgent-flash-bg: #ff2600;
+  --rest-urgent-border-dim: #ff2600;
+  --rest-urgent-border-hi: #0a0a0c;
+  --rest-urgent-ring-dim: rgba(255, 38, 0, 0.25);
+  --rest-urgent-ring-hi: #0a0a0c;
+  --rest-urgent-glow: rgba(255, 38, 0, 0.58);
+}
+
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) .rest-clock,
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) .rest-label {
+  color: #ffffff;
+  text-shadow: none;
+}
+
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) .rest-ring-bg {
+  stroke: rgba(255, 255, 255, 0.28);
+}
+
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) .rest-ring-fg,
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) .rest-bar-fill {
+  stroke: #ffffff;
+  background: #ffffff;
+}
+
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) .rest-bar-track {
+  background: rgba(0, 0, 0, 0.30);
+}
+
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) .rest-chip {
+  background: #0a0a0c;
+  color: #ece9e0;
+  border: 1px solid rgba(236, 233, 224, 0.45);
+}
+
+body[data-theme="manifesto"] #restBanner.rest-bar.urgent:not(.hidden) .rest-skip {
+  background: #ece9e0;
+  color: #0a0a0c;
+  border-color: #ece9e0;
+}
+
+/* 0.6s (~1.67 Hz) stays safely below WCAG 2.3.1 3 Hz threshold while remaining unmistakable across the gym */
+@keyframes restBarFlashOverlay {
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 1; }
+}
+
+@keyframes restBarFlashFrame {
+  0%, 100% {
+    border-color: var(--rest-urgent-border-dim);
+    box-shadow: 0 -10px 0 var(--bg), 0 0 0 1px var(--rest-urgent-ring-dim), 0 12px 28px rgba(0, 0, 0, 0.48);
+  }
+  50% {
+    border-color: var(--rest-urgent-border-hi);
+    box-shadow: 0 -10px 0 var(--bg), 0 0 0 3px var(--rest-urgent-ring-hi), 0 0 28px var(--rest-urgent-glow), 0 14px 32px rgba(0, 0, 0, 0.52);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #restBanner.rest-bar.urgent:not(.hidden)::before {
+    opacity: 0.6;
+    animation: none !important;
+  }
+  #restBanner.rest-bar.urgent:not(.hidden) {
+    animation: none !important;
+    border-color: var(--rest-urgent-border-hi);
+    box-shadow: 0 -10px 0 var(--bg), 0 0 0 2px var(--rest-urgent-ring-hi), 0 12px 28px rgba(0, 0, 0, 0.48);
+  }
+}
+
+/* Compact Settings sub-row for Sound Mode + Test button */
+.sound-sub-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+body[data-theme="daylight"] .sound-sub-row,
+body[data-theme="manifesto"] .sound-sub-row {
+  background: rgba(10, 10, 12, 0.025);
+}
+
+.sound-sub-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sound-sub-controls .segmented {
+  flex: 1;
+  min-width: 0;
+}
+
+.sound-sub-controls .seg-btn {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 0 8px;
+}
+

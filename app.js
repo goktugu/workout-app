@@ -1,8 +1,8 @@
-// KADANS PWA v42 — Dual UI (Atelier + Classic) with Instant Theme-Like Switching
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=42';
-import { EXERCISE_META } from './exercise-meta.js?v=42';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=42';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=42';
+// KADANS PWA v43 — Full-Bar Last-5s Flash & Robust iOS/Web Audio Engine
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=43';
+import { EXERCISE_META } from './exercise-meta.js?v=43';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=43';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=43';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,7 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=42';
+} from './studio.js?v=43';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -106,6 +106,7 @@ const DEFAULT_CONFIG = {
   restSec: 120,
   wakeLock: true,
   sound: true,
+  soundMode: 'ambient',
   haptic: true,
   notify: false,
   pushApiKey: '',
@@ -209,6 +210,7 @@ function sanitizeTimer(raw) {
     totalSec: Number.isFinite(Number(t.totalSec)) && Number(t.totalSec) > 0 ? Number(t.totalSec) : 120,
     exerciseName: typeof t.exerciseName === 'string' ? t.exerciseName : '',
     fgPushCancelled: Boolean(t.fgPushCancelled),
+    remotePushScheduled: Boolean(t.remotePushScheduled),
   };
 }
 
@@ -2169,84 +2171,256 @@ function formatCardioSummary(c) {
   return parts.join(' · ');
 }
 
-function configureAmbientAudioSession() {
+let silentUnlockBuf = null;
+let cachedChimeWavUri = null;
+let htmlChimeAudio = null;
+
+function getSoundMode() {
+  return state.config.soundMode === 'playback' ? 'playback' : 'ambient';
+}
+
+function applyAudioSessionMode() {
   try {
-    if (navigator.audioSession && navigator.audioSession.type !== 'ambient') {
-      navigator.audioSession.type = 'ambient';
+    const desired = getSoundMode();
+    if (navigator.audioSession && navigator.audioSession.type !== desired) {
+      navigator.audioSession.type = desired;
     }
   } catch {}
+}
+
+function configureAmbientAudioSession() {
+  applyAudioSessionMode();
 }
 
 function getAudioCtx() {
   if (!state.config.sound) return null;
   try {
-    configureAmbientAudioSession();
+    applyAudioSessionMode();
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
-    if (!state.audioCtx) state.audioCtx = new AudioCtx();
-    if (state.audioCtx.state === 'suspended') state.audioCtx.resume().catch(() => {});
+    if (state.audioCtx && state.audioCtx.state === 'closed') {
+      state.audioCtx = null;
+      silentUnlockBuf = null;
+    }
+    if (!state.audioCtx) {
+      const ctx = new AudioCtx();
+      ctx.onstatechange = () => {
+        if (state.audioCtx === ctx && ctx.state === 'closed') {
+          state.audioCtx = null;
+          silentUnlockBuf = null;
+        }
+      };
+      state.audioCtx = ctx;
+    }
+    if (state.audioCtx.state !== 'running') {
+      state.audioCtx.resume().catch(() => {});
+    }
     return state.audioCtx;
   } catch {
     return null;
   }
 }
 
-function unlockAudio() {
-  configureAmbientAudioSession();
-  getAudioCtx();
+function buildChimeWavDataUri() {
+  if (cachedChimeWavUri) return cachedChimeWavUri;
+  const sampleRate = 22050;
+  const durationSec = 0.95;
+  const numSamples = Math.floor(sampleRate * durationSec);
+  const dataSize = numSamples * 2;
+  const buf = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buf);
+  const writeAscii = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeAscii(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeAscii(8, 'WAVE');
+  writeAscii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  const notes = [
+    { start: 0.0, dur: 0.42, f: 880.0, amp: 0.85 },
+    { start: 0.16, dur: 0.44, f: 1108.73, amp: 0.9 },
+    { start: 0.32, dur: 0.62, f: 1318.51, amp: 1.0 },
+  ];
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    let sample = 0;
+    for (const n of notes) {
+      if (t < n.start || t > n.start + n.dur) continue;
+      const lt = t - n.start;
+      const attack = Math.min(1, lt / 0.01);
+      const decay = Math.exp(-lt * 6.2);
+      const env = attack * decay * n.amp;
+      sample += env * (0.76 * Math.sin(2 * Math.PI * n.f * lt) + 0.24 * Math.sin(2 * Math.PI * n.f * 2 * lt));
+    }
+    const clamped = Math.max(-1, Math.min(1, sample * 0.72));
+    view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+  }
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  cachedChimeWavUri = `data:audio/wav;base64,${btoa(bin)}`;
+  return cachedChimeWavUri;
 }
 
-function playTone(freqStart, freqEnd, duration, gainPeak = 0.08, delay = 0, type = 'sine') {
+function getHtmlChimeAudio() {
+  if (getSoundMode() !== 'playback') return null;
+  if (!htmlChimeAudio) {
+    htmlChimeAudio = new Audio();
+    htmlChimeAudio.playsInline = true;
+    htmlChimeAudio.preload = 'auto';
+  }
+  if (!htmlChimeAudio.src) {
+    htmlChimeAudio.src = buildChimeWavDataUri();
+  }
+  return htmlChimeAudio;
+}
+
+function playHtmlChimeFallback() {
+  if (!state.config.sound || getSoundMode() !== 'playback') return;
+  try {
+    const audio = getHtmlChimeAudio();
+    if (!audio) return;
+    audio.muted = false;
+    audio.volume = 1;
+    audio.currentTime = 0;
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
+}
+
+function unlockAudio() {
+  if (!state.config.sound) return;
+  applyAudioSessionMode();
   const ctx = getAudioCtx();
-  if (!ctx) return;
+  if (ctx) {
+    try {
+      if (ctx.state !== 'running') {
+        ctx.resume().catch(() => {});
+      }
+      if (!silentUnlockBuf) {
+        silentUnlockBuf = ctx.createBuffer(1, 1, 22050);
+      }
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.buffer = silentUnlockBuf;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(0);
+    } catch {}
+  }
+  // Only prime HTML <audio> in 'playback' mode so 'ambient' mode never pauses YouTube/Spotify
+  if (getSoundMode() === 'playback' && !state.chimeUnlocked) {
+    try {
+      const audio = getHtmlChimeAudio();
+      if (audio) {
+        audio.muted = true;
+        audio.volume = 0;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            audio.pause();
+            audio.currentTime = 0;
+            audio.muted = false;
+            audio.volume = 1;
+            state.chimeUnlocked = true;
+          }).catch(() => {
+            audio.muted = false;
+            audio.volume = 1;
+          });
+        }
+      }
+    } catch {}
+  }
+}
+
+function scheduleToneOnCtx(ctx, freqStart, freqEnd, duration, gainPeak = 0.16, delay = 0, type = 'sine') {
   try {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const t0 = ctx.currentTime + delay;
+    const peak = Math.max(0.001, Math.min(0.85, gainPeak));
     osc.type = type;
     osc.frequency.setValueAtTime(freqStart, t0);
     if (freqEnd && freqEnd !== freqStart) {
       osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + duration);
     }
     gain.gain.setValueAtTime(0.0008, t0);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(t0);
-    osc.stop(t0 + duration + 0.02);
+    osc.stop(t0 + duration + 0.025);
   } catch {}
 }
 
-function playTapPop() {
-  playTone(420, 660, 0.065, 0.06, 0, 'sine');
+function playTone(freqStart, freqEnd, duration, gainPeak = 0.16, delay = 0, type = 'sine') {
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  if (ctx.state === 'running') {
+    scheduleToneOnCtx(ctx, freqStart, freqEnd, duration, gainPeak, delay, type);
+  } else {
+    ctx.resume()
+      .then(() => {
+        if (ctx.state === 'running') {
+          scheduleToneOnCtx(ctx, freqStart, freqEnd, duration, gainPeak, delay, type);
+        }
+      })
+      .catch(() => {});
+  }
 }
 
-function playCountdownTick() {
-  playTone(760, 620, 0.06, 0.08, 0, 'triangle');
+function playTapPop() {
+  playTone(460, 720, 0.07, 0.16, 0, 'sine');
+}
+
+function playCountdownTick(sec = 3) {
+  if (sec === 1) {
+    playTone(1046.5, 988, 0.13, 0.42, 0, 'triangle');
+    playTone(2093, 1976, 0.08, 0.15, 0, 'sine');
+  } else {
+    playTone(880, 820, 0.10, 0.34, 0, 'triangle');
+    playTone(1760, 1640, 0.06, 0.11, 0, 'sine');
+  }
 }
 
 function playPRChime() {
-  playTone(1046.5, 1046.5, 0.16, 0.09, 0.0, 'sine');
-  playTone(1318.5, 1318.5, 0.18, 0.09, 0.1, 'sine');
-  playTone(1568.0, 1568.0, 0.28, 0.11, 0.2, 'sine');
+  playTone(1046.5, 1046.5, 0.16, 0.36, 0.0, 'sine');
+  playTone(1318.5, 1318.5, 0.18, 0.38, 0.1, 'sine');
+  playTone(1568.0, 1568.0, 0.30, 0.44, 0.2, 'sine');
 }
 
 function playFinishFanfare() {
-  playTone(523.25, 523.25, 0.16, 0.08, 0.0, 'sine');
-  playTone(659.25, 659.25, 0.18, 0.08, 0.11, 'sine');
-  playTone(783.99, 783.99, 0.32, 0.10, 0.22, 'sine');
+  playTone(523.25, 523.25, 0.16, 0.34, 0.0, 'sine');
+  playTone(659.25, 659.25, 0.18, 0.36, 0.11, 'sine');
+  playTone(783.99, 783.99, 0.34, 0.42, 0.22, 'sine');
 }
 
 function playChime() {
   if (state.config.sound) {
-    // Pure ambient Web Audio gym bell (mixes over YouTube/Spotify without pausing background media)
-    playTone(880, 880, 0.22, 0.22, 0, 'sine');
-    playTone(1760, 1760, 0.16, 0.06, 0, 'sine');
-    playTone(1108.73, 1108.73, 0.24, 0.24, 0.16, 'sine');
-    playTone(2217.46, 2217.46, 0.18, 0.06, 0.16, 'sine');
-    playTone(1318.51, 1318.51, 0.38, 0.28, 0.32, 'sine');
-    playTone(2637.02, 2637.02, 0.28, 0.07, 0.32, 'sine');
+    // Bright gym bell (ambient Web Audio mixes over YouTube/Spotify; playback adds WAV <audio> fallback)
+    playTone(880, 880, 0.26, 0.48, 0, 'sine');
+    playTone(1760, 1760, 0.18, 0.14, 0, 'sine');
+    playTone(1108.73, 1108.73, 0.28, 0.52, 0.16, 'sine');
+    playTone(2217.46, 2217.46, 0.20, 0.15, 0.16, 'sine');
+    playTone(1318.51, 1318.51, 0.46, 0.56, 0.32, 'sine');
+    playTone(2637.02, 2637.02, 0.32, 0.16, 0.32, 'sine');
+    if (getSoundMode() === 'playback') {
+      playHtmlChimeFallback();
+    }
   }
   triggerHaptic('done');
 }
@@ -2526,6 +2700,7 @@ async function scheduleNativeWebPush(delaySec, exerciseName = '', retriedAfter41
 }
 
 async function cancelNativeWebPush() {
+  if (state.timer) state.timer.remotePushScheduled = false;
   const seq = nextWebPushSeq();
   const sub = state.webPushSub?.endpoint ? state.webPushSub : (state.config.nativePush ? await ensureActivePushSub() : null);
   const endpoint = sub?.endpoint;
@@ -2580,6 +2755,7 @@ function cleanNtfyTopic(raw = '') {
 }
 
 async function cancelNtfyPush(seqId = NTFY_REST_SEQ) {
+  if (seqId === NTFY_REST_SEQ && state.timer) state.timer.remotePushScheduled = false;
   const topic = cleanNtfyTopic(state.config.ntfyTopic);
   if (!topic || !seqId) return;
   try {
@@ -2599,7 +2775,7 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, 
   await cancelNtfyPush(seqId);
   if (isRest && (myGen !== ntfyOpGen || !state.timer.endAt)) return false;
   try {
-    const iconUrl = new URL('./icon-192.png?v=42', location.href).href;
+    const iconUrl = new URL('./icon-192.png?v=43', location.href).href;
     const clickUrl = new URL('./', location.href).href;
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -2658,15 +2834,16 @@ function tickRestTimer() {
   }
   if (remMs <= 0) {
     const overdueMs = -remMs;
-    const hadRemotePush = isNativeWebPushEnabled() || Boolean(cleanNtfyTopic(state.config.ntfyTopic));
+    const hadScheduledRemotePush = Boolean(state.timer.remotePushScheduled);
     state.timer.endAt = 0;
     state.timer.fgPushCancelled = false;
+    state.timer.remotePushScheduled = false;
     saveJSON(STORAGE_KEYS.TIMER, state.timer);
     clearInterval(state.restInterval);
     state.restInterval = null;
     releaseWakeLock();
-    // Skip replaying loud chime if phone unlocked >3s after remote lock-screen push already delivered
-    const shouldPlayChime = overdueMs <= 3000 || !hadRemotePush;
+    // Skip replaying loud chime only if a remote lock-screen push was actually scheduled and phone unlocked >4.5s late
+    const shouldPlayChime = overdueMs <= 4500 || !hadScheduledRemotePush;
     if (overdueMs <= 60000) {
       if (shouldPlayChime) {
         playChime();
@@ -2702,6 +2879,7 @@ function startRestTimer(seconds, exerciseName = '') {
     totalSec: sec,
     exerciseName: exerciseName || '',
     fgPushCancelled: false,
+    remotePushScheduled: false,
   };
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   clearInterval(state.restInterval);
@@ -2713,15 +2891,27 @@ function startRestTimer(seconds, exerciseName = '') {
   if (isNativeWebPushEnabled()) {
     ntfyAdjustTimeout = setTimeout(() => {
       const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
+      const timerEnd = state.timer.endAt;
       if (remSec >= 4) {
-        scheduleNativeWebPush(remSec, state.timer.exerciseName);
+        scheduleNativeWebPush(remSec, state.timer.exerciseName).then((ok) => {
+          if (ok && state.timer.endAt === timerEnd && !state.timer.fgPushCancelled) {
+            state.timer.remotePushScheduled = true;
+            saveJSON(STORAGE_KEYS.TIMER, state.timer);
+          }
+        });
       }
     }, 200);
   } else if (cleanNtfyTopic(state.config.ntfyTopic)) {
     ntfyAdjustTimeout = setTimeout(() => {
       const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
+      const timerEnd = state.timer.endAt;
       if (remSec >= 10) {
-        scheduleNtfyPush(remSec, state.timer.exerciseName, null, NTFY_REST_SEQ);
+        scheduleNtfyPush(remSec, state.timer.exerciseName, null, NTFY_REST_SEQ).then((ok) => {
+          if (ok && state.timer.endAt === timerEnd && !state.timer.fgPushCancelled) {
+            state.timer.remotePushScheduled = true;
+            saveJSON(STORAGE_KEYS.TIMER, state.timer);
+          }
+        });
       }
     }, 250);
   }
@@ -2734,6 +2924,7 @@ function adjustRestTimer(deltaSec) {
   state.timer.endAt = newEnd;
   state.timer.totalSec = Math.max(state.timer.totalSec, Math.ceil((newEnd - Date.now()) / 1000));
   state.timer.fgPushCancelled = false;
+  state.timer.remotePushScheduled = false;
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   renderRestBanner();
 
@@ -2741,8 +2932,13 @@ function adjustRestTimer(deltaSec) {
     clearTimeout(ntfyAdjustTimeout);
     ntfyAdjustTimeout = setTimeout(async () => {
       const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
+      const timerEnd = state.timer.endAt;
       if (remSec >= 4) {
-        await scheduleNativeWebPush(remSec, state.timer.exerciseName);
+        const ok = await scheduleNativeWebPush(remSec, state.timer.exerciseName);
+        if (ok && state.timer.endAt === timerEnd && !state.timer.fgPushCancelled) {
+          state.timer.remotePushScheduled = true;
+          saveJSON(STORAGE_KEYS.TIMER, state.timer);
+        }
       } else {
         await cancelNativeWebPush();
       }
@@ -2751,8 +2947,13 @@ function adjustRestTimer(deltaSec) {
     clearTimeout(ntfyAdjustTimeout);
     ntfyAdjustTimeout = setTimeout(async () => {
       const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
+      const timerEnd = state.timer.endAt;
       if (remSec >= 10) {
-        await scheduleNtfyPush(remSec, state.timer.exerciseName, null, NTFY_REST_SEQ);
+        const ok = await scheduleNtfyPush(remSec, state.timer.exerciseName, null, NTFY_REST_SEQ);
+        if (ok && state.timer.endAt === timerEnd && !state.timer.fgPushCancelled) {
+          state.timer.remotePushScheduled = true;
+          saveJSON(STORAGE_KEYS.TIMER, state.timer);
+        }
       } else {
         ntfyOpGen++;
         await cancelNtfyPush(NTFY_REST_SEQ);
@@ -2769,7 +2970,7 @@ function stopRestTimer() {
   state.restTipOpen = false;
   restLastAnnouncedKey = '';
   ntfyOpGen++;
-  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 120, exerciseName: '', fgPushCancelled: false };
+  state.timer = { endAt: 0, totalSec: Number(state.config.restSec) || 120, exerciseName: '', fgPushCancelled: false, remotePushScheduled: false };
   state.restTip = null;
   saveJSON(STORAGE_KEYS.TIMER, state.timer);
   if (hadTimer) {
@@ -2793,7 +2994,8 @@ function renderRestBanner() {
   if (remMs > 0) {
     banner.classList.remove('hidden', 'done-alert');
     const remSec = Math.ceil(remMs / 1000);
-    if (labelEl) labelEl.textContent = 'DİNLENME';
+    const isUrgent = remSec <= 5;
+    if (labelEl) labelEl.textContent = isUrgent ? 'HAZIRLAN' : 'DİNLENME';
     document.getElementById('restClock').textContent = fmtDuration(remMs / 1000);
     const pct = Math.max(0, Math.min(100, (remMs / ((state.timer.totalSec || 120) * 1000)) * 100));
     document.getElementById('restProgress').style.width = `${pct}%`;
@@ -2831,11 +3033,10 @@ function renderRestBanner() {
       announceRest('Son 10 saniye.');
     }
 
-    const isUrgent = remSec <= 3;
     banner.classList.toggle('urgent', isUrgent);
     if (isUrgent && remSec !== state.lastCountdownSec) {
       state.lastCountdownSec = remSec;
-      playCountdownTick();
+      playCountdownTick(remSec);
       triggerHaptic('light');
     } else if (!isUrgent) {
       state.lastCountdownSec = 0;
@@ -6658,6 +6859,18 @@ function renderSettingsTab() {
         </div>
         <span class="switch"><input type="checkbox" id="swSound" ${state.config.sound ? 'checked' : ''} /><span class="slider"></span></span>
       </label>
+      ${state.config.sound ? `
+        <div class="sound-sub-row">
+          <div class="sound-sub-controls">
+            <div class="segmented" role="group" aria-label="Ses modu">
+              <button class="seg-btn ${getSoundMode() === 'ambient' ? 'active' : ''}" type="button" data-sound-mode="ambient">Müzik Dostu</button>
+              <button class="seg-btn ${getSoundMode() === 'playback' ? 'active' : ''}" type="button" data-sound-mode="playback">Sessiz Modu Aş</button>
+            </div>
+            <button id="btnTestSound" class="btn btn-tinted btn-sm" style="min-height:40px; padding:0 12px; flex-shrink:0;" type="button">Sesi Test Et</button>
+          </div>
+          <div class="row-sub">${getSoundMode() === 'playback' ? 'iPhone sessiz modda bile çalar (arka plan müziğini duraklatabilir)' : 'Arkadaki müzik/YouTube durmaz (iPhone sessizdeyse kısıtlanabilir)'}</div>
+        </div>
+      ` : ''}
       <label class="inset-row static switch-row" for="swHaptic">
         <div>
           <div class="row-title">Dokunsal Geri Bildirim</div>
@@ -6767,7 +6980,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v42 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v43 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);
@@ -6844,7 +7057,39 @@ function renderSettingsTab() {
   el.querySelector('#swSound')?.addEventListener('change', (e) => {
     state.config.sound = e.target.checked;
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
-    if (e.target.checked) playTapPop();
+    if (e.target.checked) {
+      unlockAudio();
+      playTapPop();
+    }
+    renderSettingsTab();
+  });
+
+  el.querySelectorAll('[data-sound-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.soundMode === 'playback' ? 'playback' : 'ambient';
+      state.config.soundMode = mode;
+      state.chimeUnlocked = false;
+      saveJSON(STORAGE_KEYS.CONFIG, state.config);
+      applyAudioSessionMode();
+      unlockAudio();
+      playTapPop();
+      triggerHaptic('light');
+      renderSettingsTab();
+    });
+  });
+
+  el.querySelector('#btnTestSound')?.addEventListener('click', () => {
+    unlockAudio();
+    playCountdownTick(1);
+    setTimeout(() => {
+      playChime();
+    }, 240);
+    showToast(
+      getSoundMode() === 'playback'
+        ? 'Zil çalındı · Sessiz modu aşma aktif'
+        : 'Zil çalındı · Duymadıysan "Sessiz Modu Aş"ı seç',
+      3800
+    );
   });
 
   el.querySelector('#swHaptic')?.addEventListener('change', (e) => {
@@ -8009,7 +8254,14 @@ function initKeyboardViewportGuard() {
 async function init() {
   initNoZoomGuard();
   initKeyboardViewportGuard();
-  configureAmbientAudioSession();
+  applyAudioSessionMode();
+  const autoUnlockAudio = () => {
+    if (state.config.sound && (!state.audioCtx || state.audioCtx.state !== 'running')) {
+      unlockAudio();
+    }
+  };
+  document.addEventListener('pointerdown', autoUnlockAudio, { passive: true, capture: true });
+  document.addEventListener('touchstart', autoUnlockAudio, { passive: true, capture: true });
   const topBarEl = document.getElementById('topBar');
   if (topBarEl && typeof ResizeObserver === 'function') {
     new ResizeObserver(syncHeaderHeightVar).observe(topBarEl);
@@ -8111,6 +8363,10 @@ async function init() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    if (state.config.sound && state.audioCtx && state.audioCtx.state !== 'running') {
+      applyAudioSessionMode();
+      state.audioCtx.resume().catch(() => {});
+    }
     if (state.timer.endAt) {
       tickRestTimer();
       if (getRestRemainingMs() > 0) acquireWakeLock();
