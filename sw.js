@@ -1,4 +1,4 @@
-const ASSET_VERSION = '43';
+const ASSET_VERSION = '44';
 const CACHE_NAME = `workout-pwa-v${ASSET_VERSION}`;
 const CORE_ASSETS = [
   './',

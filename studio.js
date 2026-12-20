@@ -695,17 +695,18 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
     const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
     const prevTxt = s.warmup ? 'Isınma' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
     const isNext = setIdx === firstUndoneIdx;
+    const isJustChecked = Boolean(s.done && state.justCheckedSetKey === `${ex._uid || exIdx}:${setIdx}`);
     return `
       <div class="set-swipe-wrap" data-swipe-set="${exIdx}:${setIdx}">
         <button class="set-swipe-del" type="button" tabindex="-1" aria-hidden="true" data-del-set-row="${exIdx}:${setIdx}">Sil</button>
         <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
           <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.warmup)}" aria-label="${esc(setLbl)} — ısınma durumunu değiştir">${s.warmup ? 'W' : workNum}</button>
           <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}" aria-label="${esc(setLbl)} önceki değer: ${esc(prevTxt)}">
-            ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
+            ${esc(prevTxt)}${s.done && s.pr ? `<span class="pr-pill${isJustChecked ? ' is-new' : ''}">PR</span>` : ''}
           </button>
           <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
           <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
-          <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="${esc(setLbl)} ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
+          <button class="set-check ${s.done ? 'checked' : ''} ${isJustChecked ? 'just-checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="${esc(setLbl)} ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
           <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="${esc(setLbl)} kaldır" title="Seti kaldır">${SVG_X}</button>
         </div>
       </div>
@@ -837,6 +838,30 @@ function renderAtelierActiveCockpit(el, ctx) {
     state.atelierFocusExUid = exercises[focusIdx]._uid || null;
   }
 
+  // Capture existing rail horizontal scroll so re-renders never snap the rail back to 0
+  const prevRail = el.querySelector('.at-ex-rail');
+  const prevRailScroll = prevRail ? prevRail.scrollLeft : null;
+
+  const ensureChipVisibleInRail = (rail, chip, smooth = false) => {
+    if (!rail || !chip) return;
+    const pad = 12;
+    const railRect = rail.getBoundingClientRect();
+    const chipRect = chip.getBoundingClientRect();
+    if (!railRect.width || !chipRect.width) return;
+    const relLeft = chipRect.left - railRect.left;
+    const relRight = chipRect.right - railRect.left;
+    let targetLeft = null;
+    if (relLeft < pad) {
+      targetLeft = Math.max(0, rail.scrollLeft + relLeft - pad);
+    } else if (relRight > railRect.width - pad) {
+      targetLeft = rail.scrollLeft + (relRight - railRect.width) + pad;
+    }
+    if (targetLeft !== null) {
+      const useSmooth = smooth && state.config.motion !== false;
+      rail.scrollTo({ left: targetLeft, behavior: useSmooth ? 'smooth' : 'instant' });
+    }
+  };
+
   el.innerHTML = `
     <div class="at-stack">
       <!-- Live Telemetry HUD + View Mode Switch -->
@@ -880,16 +905,18 @@ function renderAtelierActiveCockpit(el, ctx) {
       </div>
 
       <!-- Exercise Area (Focus Stage OR All Cards) -->
-      ${exercises.length === 0 ? `
-        <div class="at-card" style="text-align:center; padding:26px 16px;">
-          <div class="at-insight-title" style="margin-bottom:6px;">Serbest Antrenman Hazır</div>
-          <p class="at-insight-text" style="margin-bottom:14px;">Başlamak için ilk hareketini ekle.</p>
-          <button id="btnOpenExPicker" class="btn btn-primary btn-block" type="button">+ Hareket Ekle</button>
-        </div>
-      ` : (viewMode === 'focus'
-        ? renderExerciseCardHTML(exercises[focusIdx], focusIdx, ctx, { showNudgeBar: true, showStageNav: true })
-        : `<div class="at-stack">${exercises.map((ex, i) => renderExerciseCardHTML(ex, i, ctx, { showNudgeBar: false, showStageNav: false })).join('')}</div>`
-      )}
+      <div class="at-ex-stage">
+        ${exercises.length === 0 ? `
+          <div class="at-card" style="text-align:center; padding:26px 16px;">
+            <div class="at-insight-title" style="margin-bottom:6px;">Serbest Antrenman Hazır</div>
+            <p class="at-insight-text" style="margin-bottom:14px;">Başlamak için ilk hareketini ekle.</p>
+            <button id="btnOpenExPicker" class="btn btn-primary btn-block" type="button">+ Hareket Ekle</button>
+          </div>
+        ` : (viewMode === 'focus'
+          ? renderExerciseCardHTML(exercises[focusIdx], focusIdx, ctx, { showNudgeBar: true, showStageNav: true })
+          : `<div class="at-stack">${exercises.map((ex, i) => renderExerciseCardHTML(ex, i, ctx, { showNudgeBar: false, showStageNav: false })).join('')}</div>`
+        )}
+      </div>
 
       ${exercises.length > 0 && viewMode === 'list' ? `
         <button id="btnOpenExPicker" class="btn btn-primary btn-block" type="button">+ Hareket Ekle</button>
@@ -925,10 +952,77 @@ function renderAtelierActiveCockpit(el, ctx) {
     </div>
   `;
 
+  const railEl = el.querySelector('.at-ex-rail');
+  const stageEl = el.querySelector('.at-ex-stage');
+  if (railEl) {
+    if (prevRailScroll !== null) railEl.scrollLeft = prevRailScroll;
+    if (viewMode === 'focus') {
+      const focusedChip = railEl.querySelector(`.at-ex-chip[data-focus-ex="${focusIdx}"]`);
+      if (focusedChip) ensureChipVisibleInRail(railEl, focusedChip, false);
+    }
+  }
+
+  const bindStageControls = (stageRoot) => {
+    if (!stageRoot) return;
+    stageRoot.querySelectorAll('[data-focus-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.dataset.focusStep);
+        const nextIdx = Math.max(0, Math.min(exercises.length - 1, focusIdx + delta));
+        if (nextIdx === focusIdx || !exercises[nextIdx]) return;
+        triggerHaptic('light');
+        playTapPop();
+        switchFocusedExercise(nextIdx);
+      });
+    });
+
+    stageRoot.querySelectorAll('[data-nudge-weight]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.nudgeWeight;
+        const [ei, si, delta] = key.split(':').map(Number);
+        const ex = state.active?.exercises?.[ei];
+        const s = ex?.sets?.[si];
+        if (!s) return;
+        const cur = toNum(s.weight);
+        const next = Math.min(500, Math.max(0, Math.round((cur + delta) * 10) / 10));
+        s.weight = next;
+        s.pr = (s.done && !s.warmup) ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps), s) : '';
+        triggerHaptic('light');
+        playTapPop();
+        persistActive();
+        renderWorkoutTab();
+        const restored = document.querySelector(`#tab-workout [data-nudge-weight="${CSS.escape(key)}"]`);
+        restored?.focus?.({ preventScroll: true });
+      });
+    });
+  };
+
+  // Surgical in-place switch inside Focus mode: keeps HUD, exercise rail, Cardio/Note & Cancel untouched
+  const switchFocusedExercise = (nextIdx) => {
+    const nextEx = exercises[nextIdx];
+    if (!nextEx || !stageEl) return;
+    focusIdx = nextIdx;
+    state.atelierFocusExName = nextEx.name;
+    state.atelierFocusExUid = nextEx._uid || null;
+    state.editingNoteEx = null;
+    nextEx.collapsed = false;
+    if (railEl) {
+      railEl.querySelectorAll('[data-focus-ex]').forEach((chip) => {
+        const isTarget = Number(chip.dataset.focusEx) === focusIdx;
+        chip.classList.toggle('is-focus', isTarget);
+        if (isTarget) ensureChipVisibleInRail(railEl, chip, true);
+      });
+    }
+    stageEl.innerHTML = renderExerciseCardHTML(nextEx, focusIdx, ctx, { showNudgeBar: true, showStageNav: true });
+    bindStageControls(stageEl);
+    bindActiveWorkoutEvents(stageEl);
+  };
+
   // Bind Atelier cockpit-specific events
   el.querySelectorAll('[data-active-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.atelierActiveView = btn.dataset.activeView;
+      const nextView = btn.dataset.activeView;
+      if (nextView === viewMode) return;
+      state.atelierActiveView = nextView;
       triggerHaptic('light');
       playTapPop();
       renderWorkoutTab();
@@ -940,6 +1034,13 @@ function renderAtelierActiveCockpit(el, ctx) {
       const idx = Number(btn.dataset.focusEx);
       const ex = exercises[idx];
       if (!ex) return;
+      if (viewMode === 'focus') {
+        if (idx === focusIdx) return;
+        triggerHaptic('light');
+        playTapPop();
+        switchFocusedExercise(idx);
+        return;
+      }
       state.atelierActiveView = 'focus';
       state.atelierFocusExName = ex.name;
       state.atelierFocusExUid = ex._uid || null;
@@ -955,40 +1056,7 @@ function renderAtelierActiveCockpit(el, ctx) {
     openExerciseModal(null);
   });
 
-  el.querySelectorAll('[data-focus-step]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const delta = Number(btn.dataset.focusStep);
-      const nextIdx = Math.max(0, Math.min(exercises.length - 1, focusIdx + delta));
-      if (exercises[nextIdx]) {
-        state.atelierFocusExName = exercises[nextIdx].name;
-        state.atelierFocusExUid = exercises[nextIdx]._uid || null;
-        exercises[nextIdx].collapsed = false;
-        triggerHaptic('light');
-        playTapPop();
-        renderWorkoutTab();
-      }
-    });
-  });
-
-  el.querySelectorAll('[data-nudge-weight]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.nudgeWeight;
-      const [ei, si, delta] = key.split(':').map(Number);
-      const ex = state.active?.exercises?.[ei];
-      const s = ex?.sets?.[si];
-      if (!s) return;
-      const cur = toNum(s.weight);
-      const next = Math.min(500, Math.max(0, Math.round((cur + delta) * 10) / 10));
-      s.weight = next;
-      s.pr = (s.done && !s.warmup) ? detectSetPR(ex.name, toNum(s.weight), toNum(s.reps), s) : '';
-      triggerHaptic('light');
-      playTapPop();
-      persistActive();
-      renderWorkoutTab();
-      const restored = document.querySelector(`#tab-workout [data-nudge-weight="${CSS.escape(key)}"]`);
-      restored?.focus?.({ preventScroll: true });
-    });
-  });
+  bindStageControls(stageEl);
 
   // Reuse 100% of battle-tested active workout handlers (set done, PR, rest timer, swipe-delete + Undo, swap, notes, etc.)
   bindActiveWorkoutEvents(el);

@@ -469,6 +469,10 @@ body[data-ui="atelier"] .at-stack {
   gap: 13px;
 }
 
+body[data-ui="atelier"] .at-ex-stage {
+  min-width: 0;
+}
+
 body[data-ui="atelier"] .at-card {
   background: var(--at-card-bg);
   border: 1px solid var(--at-card-border);

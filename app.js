@@ -1,8 +1,8 @@
-// KADANS PWA v43 — Full-Bar Last-5s Flash & Robust iOS/Web Audio Engine
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=43';
-import { EXERCISE_META } from './exercise-meta.js?v=43';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=43';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=43';
+// KADANS PWA v44 — Zero-Flash Exercise Switching & Scoped Tab Entrance Animations
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=44';
+import { EXERCISE_META } from './exercise-meta.js?v=44';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=44';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=44';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,7 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=43';
+} from './studio.js?v=44';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -280,6 +280,8 @@ const state = {
   atelierFocusExName: null,
   atelierFocusExUid: null,
   lastPRShimmEx: -1,
+  justCheckedSetKey: null,
+  justCheckedSetTimer: null,
   restInterval: null,
   sessionInterval: null,
   motionInterval: null,
@@ -330,6 +332,7 @@ function setUiMode(nextUi) {
   triggerHaptic('light');
   playTapPop();
   renderAll();
+  triggerPanelEntrance(document.getElementById(`tab-${state.tab}`));
   const themesModal = document.getElementById('themesModal');
   if (themesModal && !themesModal.classList.contains('hidden')) {
     renderThemesModalBody();
@@ -2775,7 +2778,7 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, 
   await cancelNtfyPush(seqId);
   if (isRest && (myGen !== ntfyOpGen || !state.timer.endAt)) return false;
   try {
-    const iconUrl = new URL('./icon-192.png?v=43', location.href).href;
+    const iconUrl = new URL('./icon-192.png?v=44', location.href).href;
     const clickUrl = new URL('./', location.href).href;
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -4350,11 +4353,12 @@ function getTemplateLastDoneLabel(tpl) {
 }
 
 function renderWorkoutTab() {
+  const el = document.getElementById('tab-workout');
+  el?.classList.remove('is-entering');
   if (isAtelierUI()) {
     renderAtelierWorkoutTab(getStudioCtx());
     return;
   }
-  const el = document.getElementById('tab-workout');
   if (!state.active) {
     const templates = state.catalog?.templates || [];
     const weekDays = getCurrentWeekDays();
@@ -4579,17 +4583,18 @@ function renderWorkoutTab() {
         const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
         const prevTxt = s.warmup ? 'Isınma' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
         const isNext = setIdx === firstUndoneIdx;
+        const isJustChecked = Boolean(s.done && state.justCheckedSetKey === `${ex._uid || exIdx}:${setIdx}`);
         return `
           <div class="set-swipe-wrap" data-swipe-set="${exIdx}:${setIdx}">
             <button class="set-swipe-del" type="button" tabindex="-1" aria-hidden="true" data-del-set-row="${exIdx}:${setIdx}">Sil</button>
             <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
               <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.warmup)}" aria-label="${esc(setLbl)} — ısınma durumunu değiştir">${s.warmup ? 'W' : workNum}</button>
               <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}" aria-label="${esc(setLbl)} önceki değer: ${esc(prevTxt)}">
-                ${esc(prevTxt)}${s.done && s.pr ? '<span class="pr-pill">PR</span>' : ''}
+                ${esc(prevTxt)}${s.done && s.pr ? `<span class="pr-pill${isJustChecked ? ' is-new' : ''}">PR</span>` : ''}
               </button>
               <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
               <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
-              <button class="set-check ${s.done ? 'checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="${esc(setLbl)} ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
+              <button class="set-check ${s.done ? 'checked' : ''} ${isJustChecked ? 'just-checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="${esc(setLbl)} ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
               <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="${esc(setLbl)} kaldır" title="Seti kaldır">${SVG_X}</button>
             </div>
           </div>
@@ -5015,12 +5020,28 @@ function bindActiveWorkoutEvents(el) {
         triggerHaptic('light');
       }
       const newEi = state.active.exercises.indexOf(ex);
+      if (state.justCheckedSetTimer) {
+        clearTimeout(state.justCheckedSetTimer);
+        state.justCheckedSetTimer = null;
+      }
       if (newEi >= 0) {
         focusKey = `${newEi}:${si}`;
+        if (s.done) {
+          const checkedKey = `${ex._uid || newEi}:${si}`;
+          state.justCheckedSetKey = checkedKey;
+          state.justCheckedSetTimer = setTimeout(() => {
+            if (state.justCheckedSetKey === checkedKey) state.justCheckedSetKey = null;
+            state.justCheckedSetTimer = null;
+          }, 360);
+        } else {
+          state.justCheckedSetKey = null;
+        }
         if (prTriggered) {
           state.lastPRShimmEx = newEi;
           setTimeout(() => { if (state.lastPRShimmEx === newEi) state.lastPRShimmEx = -1; }, 1300);
         }
+      } else {
+        state.justCheckedSetKey = null;
       }
       persistActive();
       rerenderWorkoutKeepFocus('data-toggle-done', focusKey);
@@ -6160,11 +6181,12 @@ function renderActivityCalendar(workouts) {
 }
 
 function renderHistoryTab() {
+  const el = document.getElementById('tab-history');
+  el?.classList.remove('is-entering');
   if (isAtelierUI()) {
     renderAtelierHistoryTab(getStudioCtx());
     return;
   }
-  const el = document.getElementById('tab-history');
   const all = state.workouts || [];
   const totalSets = all.reduce((sum, w) => sum + calcSets(w), 0);
   const thisMonth = todayStr().slice(0, 7);
@@ -6618,11 +6640,12 @@ function openBodyModal(focusGoals = false) {
 }
 
 function renderBodyTab() {
+  const el = document.getElementById('tab-body');
+  el?.classList.remove('is-entering');
   if (isAtelierUI()) {
     renderAtelierBodyTab(getStudioCtx());
     return;
   }
-  const el = document.getElementById('tab-body');
   const data = state.measurements || {
     profile: { ...DEFAULT_MEASUREMENT_PROFILE },
     entries: [],
@@ -6778,6 +6801,7 @@ function openThemesModal() {
 
 function renderSettingsTab() {
   const el = document.getElementById('tab-settings');
+  el?.classList.remove('is-entering');
   const connected = hasGitHubConfig();
   const showForm = Boolean(state.ghFormOpen);
   const pendingCount = (state.pending.sessions?.length || 0) + (state.pending.workouts ? 1 : 0) + (state.pending.measurements ? 1 : 0) + (state.pending.catalog ? 1 : 0);
@@ -6980,7 +7004,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v43 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v44 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);
@@ -8044,9 +8068,27 @@ function syncHeaderHeightVar() {
   if (h > 0) document.documentElement.style.setProperty('--header-h', `${h}px`);
 }
 
+function triggerPanelEntrance(panel) {
+  if (!panel || state.config.motion === false) return;
+  if (panel._enterTimer) {
+    clearTimeout(panel._enterTimer);
+    panel._enterTimer = null;
+  }
+  panel.classList.add('is-entering');
+  panel._enterTimer = setTimeout(() => {
+    panel.classList.remove('is-entering');
+    panel._enterTimer = null;
+  }, 460);
+}
+
 function switchTab(tab) {
+  const changed = tab !== state.tab;
   state.tab = tab;
-  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
+  document.querySelectorAll('.tab-panel').forEach((p) => {
+    const isTarget = p.id === `tab-${tab}`;
+    p.classList.toggle('active', isTarget);
+    p.classList.remove('is-entering');
+  });
   document.querySelectorAll('.nav-btn').forEach((b) => {
     const isActive = b.dataset.tab === tab;
     b.classList.toggle('active', isActive);
@@ -8054,6 +8096,9 @@ function switchTab(tab) {
     else b.removeAttribute('aria-current');
   });
   renderAll();
+  if (changed) {
+    triggerPanelEntrance(document.getElementById(`tab-${tab}`));
+  }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
