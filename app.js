@@ -1,8 +1,8 @@
-// KADANS PWA v44 — Zero-Flash Exercise Switching & Scoped Tab Entrance Animations
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=44';
-import { EXERCISE_META } from './exercise-meta.js?v=44';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=44';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=44';
+// KADANS PWA v45 — Triple-UI Architecture (Atelier · Klasik · Apex HUD)
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=45';
+import { EXERCISE_META } from './exercise-meta.js?v=45';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=45';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=45';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -10,7 +10,13 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=44';
+} from './studio.js?v=45';
+import {
+  renderApexHeader,
+  renderApexWorkoutTab,
+  renderApexHistoryTab,
+  renderApexBodyTab,
+} from './apex.js?v=45';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -117,8 +123,8 @@ const DEFAULT_CONFIG = {
   showTips: true,
 };
 
-const UI_MODES = ['atelier', 'classic'];
-const UI_LABELS = { atelier: 'Atelier', classic: 'Klasik' };
+const UI_MODES = ['atelier', 'classic', 'apex'];
+const UI_LABELS = { atelier: 'Atelier', classic: 'Klasik', apex: 'Apex' };
 
 const TR_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const TR_MONTHS_FULL = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -296,15 +302,20 @@ function getActiveThemeMeta() {
 }
 
 function getActiveUiMode() {
-  return state.config.ui === 'classic' ? 'classic' : 'atelier';
+  if (state.config.ui === 'classic' || state.config.ui === 'apex') return state.config.ui;
+  return 'atelier';
 }
 
 function isAtelierUI() {
   return getActiveUiMode() === 'atelier';
 }
 
+function isApexUI() {
+  return getActiveUiMode() === 'apex';
+}
+
 function isFocusCockpitUI() {
-  return isAtelierUI();
+  return isAtelierUI() || isApexUI();
 }
 
 function applyAppearance() {
@@ -315,7 +326,12 @@ function applyAppearance() {
   document.body.dataset.ui = state.config.ui;
   document.body.dataset.motion = state.config.motion !== false ? 'on' : 'off';
   const metaColor = document.querySelector('meta[name="theme-color"]');
-  if (metaColor) metaColor.setAttribute('content', themeMeta.themeColor);
+  if (metaColor) {
+    const apexDarkColor = state.config.ui === 'apex' && (themeMeta.id === 'classic' || themeMeta.id === 'kinetic')
+      ? '#080a0e'
+      : themeMeta.themeColor;
+    metaColor.setAttribute('content', apexDarkColor);
+  }
   const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
   if (statusBarMeta) {
     const isLight = themeMeta.id === 'daylight' || themeMeta.id === 'manifesto';
@@ -324,7 +340,7 @@ function applyAppearance() {
 }
 
 function setUiMode(nextUi) {
-  const clean = nextUi === 'classic' ? 'classic' : 'atelier';
+  const clean = nextUi === 'classic' || nextUi === 'apex' ? nextUi : 'atelier';
   if (state.config.ui === clean) return;
   state.config.ui = clean;
   saveJSON(STORAGE_KEYS.CONFIG, state.config);
@@ -2778,7 +2794,7 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, 
   await cancelNtfyPush(seqId);
   if (isRest && (myGen !== ntfyOpGen || !state.timer.endAt)) return false;
   try {
-    const iconUrl = new URL('./icon-192.png?v=44', location.href).href;
+    const iconUrl = new URL('./icon-192.png?v=45', location.href).href;
     const clickUrl = new URL('./', location.href).href;
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -3088,6 +3104,11 @@ function formatHeaderDate() {
 }
 
 function renderHeader() {
+  if (isApexUI()) {
+    renderApexHeader(getStudioCtx());
+    setSyncStatus(state.syncStatus);
+    return;
+  }
   if (isAtelierUI()) {
     renderAtelierHeader(getStudioCtx());
     setSyncStatus(state.syncStatus);
@@ -4355,6 +4376,10 @@ function getTemplateLastDoneLabel(tpl) {
 function renderWorkoutTab() {
   const el = document.getElementById('tab-workout');
   el?.classList.remove('is-entering');
+  if (isApexUI()) {
+    renderApexWorkoutTab(getStudioCtx());
+    return;
+  }
   if (isAtelierUI()) {
     renderAtelierWorkoutTab(getStudioCtx());
     return;
@@ -6183,6 +6208,10 @@ function renderActivityCalendar(workouts) {
 function renderHistoryTab() {
   const el = document.getElementById('tab-history');
   el?.classList.remove('is-entering');
+  if (isApexUI()) {
+    renderApexHistoryTab(getStudioCtx());
+    return;
+  }
   if (isAtelierUI()) {
     renderAtelierHistoryTab(getStudioCtx());
     return;
@@ -6642,6 +6671,10 @@ function openBodyModal(focusGoals = false) {
 function renderBodyTab() {
   const el = document.getElementById('tab-body');
   el?.classList.remove('is-entering');
+  if (isApexUI()) {
+    renderApexBodyTab(getStudioCtx());
+    return;
+  }
   if (isAtelierUI()) {
     renderAtelierBodyTab(getStudioCtx());
     return;
@@ -6819,7 +6852,7 @@ function renderSettingsTab() {
       <button class="inset-row" id="btnSettingsThemes" type="button">
         <div>
           <div class="row-title">Temalar & Arayüz</div>
-          <div class="row-sub">${THEMES.length} renk teması · 2 arayüz tasarımı</div>
+          <div class="row-sub">${THEMES.length} renk teması · ${UI_MODES.length} arayüz tasarımı</div>
         </div>
         <span class="row-right">
           <span class="theme-row-pill">
@@ -7004,7 +7037,7 @@ function renderSettingsTab() {
         <span class="row-right accent">Yenile ${SVG_CHEV}</span>
       </button>
     </div>
-    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v44 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
+    <div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v45 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'}</div>
   `;
 
   bindUiModeSwitcher(el, setUiMode);

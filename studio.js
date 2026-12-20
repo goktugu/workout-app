@@ -15,14 +15,17 @@ const MAJOR_MUSCLE_GROUPS = [
 // ---------------- Shared Dual-UI Switcher (Works in BOTH Classic & Atelier) ----------------
 
 export function renderUiModeSwitcherHTML(currentUi = 'atelier') {
-  const isAtelier = currentUi !== 'classic';
+  const mode = currentUi === 'classic' || currentUi === 'apex' ? currentUi : 'atelier';
+  const isAtelier = mode === 'atelier';
+  const isClassic = mode === 'classic';
+  const isApex = mode === 'apex';
   return `
     <div class="ui-switch-section">
       <div class="ui-switch-head">
         <span class="ui-switch-title">Arayüz Tasarımı</span>
-        <span class="ui-switch-badge">Anında Geçiş</span>
+        <span class="ui-switch-badge">3 Tasarım · Anında</span>
       </div>
-      <div class="ui-switch-grid">
+      <div class="ui-switch-grid cols-3">
         <button class="ui-mode-card ${isAtelier ? 'active' : ''}" type="button" aria-pressed="${isAtelier}" data-pick-ui="atelier">
           <span class="ui-mode-preview" aria-hidden="true">
             <span class="ui-prev-row">
@@ -45,16 +48,16 @@ export function renderUiModeSwitcherHTML(currentUi = 'atelier') {
               <span class="ui-mode-name">Atelier</span>
               ${isAtelier ? '<span class="ui-mode-check">✓</span>' : ''}
             </span>
-            <span class="ui-mode-sub">Yeni · Odak kokpiti, kapsül dock & yeni kartlar</span>
+            <span class="ui-mode-sub">Odak kokpiti &amp; kapsül dock</span>
           </span>
         </button>
 
-        <button class="ui-mode-card ${!isAtelier ? 'active' : ''}" type="button" aria-pressed="${!isAtelier}" data-pick-ui="classic">
+        <button class="ui-mode-card ${isClassic ? 'active' : ''}" type="button" aria-pressed="${isClassic}" data-pick-ui="classic">
           <span class="ui-mode-preview" aria-hidden="true">
             <span class="ui-prev-row">
               <span class="ui-prev-pill" style="width:48%;"></span>
             </span>
-            <span class="ui-prev-card" style="height:26px;">
+            <span class="ui-prev-card" style="height:24px;">
               <span class="ui-prev-pill" style="width:65%;"></span>
             </span>
             <span class="ui-prev-classic-bar">
@@ -67,9 +70,36 @@ export function renderUiModeSwitcherHTML(currentUi = 'atelier') {
           <span class="ui-mode-meta">
             <span class="ui-mode-name-row">
               <span class="ui-mode-name">Klasik</span>
-              ${!isAtelier ? '<span class="ui-mode-check">✓</span>' : ''}
+              ${isClassic ? '<span class="ui-mode-check">✓</span>' : ''}
             </span>
-            <span class="ui-mode-sub">v1 · Alıştığın kompakt KADANS tasarımı</span>
+            <span class="ui-mode-sub">v1 · Kompakt KADANS</span>
+          </span>
+        </button>
+
+        <button class="ui-mode-card ${isApex ? 'active' : ''}" type="button" aria-pressed="${isApex}" data-pick-ui="apex">
+          <span class="ui-mode-preview ui-prev-apex" aria-hidden="true">
+            <span class="ui-prev-apex-head">
+              <span class="ui-prev-apex-bar"></span>
+              <span class="ui-prev-apex-dot"></span>
+            </span>
+            <span class="ui-prev-apex-box">
+              <span class="ui-prev-pill" style="width:48%; background:rgba(255,255,255,0.6);"></span>
+              <span class="ui-prev-pill" style="width:26%; height:7px; background:#ff2247; border-radius:1px;"></span>
+            </span>
+            <span class="ui-prev-apex-segs">
+              <span class="ui-prev-apex-seg"></span>
+              <span class="ui-prev-apex-seg"></span>
+              <span class="ui-prev-apex-seg"></span>
+              <span class="ui-prev-apex-seg"></span>
+              <span class="ui-prev-apex-seg dim"></span>
+            </span>
+          </span>
+          <span class="ui-mode-meta">
+            <span class="ui-mode-name-row">
+              <span class="ui-mode-name">Apex</span>
+              ${isApex ? '<span class="ui-mode-check">✓</span>' : ''}
+            </span>
+            <span class="ui-mode-sub">Taktik HUD &amp; telemetri</span>
           </span>
         </button>
       </div>

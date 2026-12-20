@@ -1,12 +1,14 @@
-const ASSET_VERSION = '44';
+const ASSET_VERSION = '45';
 const CACHE_NAME = `workout-pwa-v${ASSET_VERSION}`;
 const CORE_ASSETS = [
   './',
   './index.html',
   `./styles.css?v=${ASSET_VERSION}`,
   `./studio.css?v=${ASSET_VERSION}`,
+  `./apex.css?v=${ASSET_VERSION}`,
   `./app.js?v=${ASSET_VERSION}`,
   `./studio.js?v=${ASSET_VERSION}`,
+  `./apex.js?v=${ASSET_VERSION}`,
   `./muscles.js?v=${ASSET_VERSION}`,
   `./exercise-meta.js?v=${ASSET_VERSION}`,
   `./tips.js?v=${ASSET_VERSION}`,

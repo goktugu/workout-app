@@ -170,8 +170,51 @@ function getActiveThemeId() {
   return (typeof document !== 'undefined' && document.body?.dataset?.theme) || 'classic';
 }
 
+function isApexUiMode() {
+  return typeof document !== 'undefined' && document.body?.dataset?.ui === 'apex';
+}
+
 function getMusclePalette(data = {}) {
   const theme = data.themeOverride || getActiveThemeId();
+  if (!data.themeOverride && isApexUiMode()) {
+    const isLight = theme === 'daylight' || theme === 'manifesto';
+    if (isLight && !data.darkSurface) {
+      return {
+        inactive: '#cbd5e1',
+        pickerInactive: '#c4cfde',
+        selectedInactive: '#94a3b8',
+        struct: '#dbe3ee',
+        hair: '#0f172a',
+        shell: '#e6ebf3',
+        shellStroke: '#64748b',
+        seam: '#eef1f6',
+        selectedStroke: '#0f172a',
+        primary: '#cc1638',
+        primaryStroke: '#880e24',
+        secondary: '#007799',
+        secondaryStroke: '#005168',
+        high: '#cc1638',
+        highStroke: '#6b0a1c',
+      };
+    }
+    return {
+      inactive: '#1c222e',
+      pickerInactive: '#222938',
+      selectedInactive: '#333d52',
+      struct: '#131720',
+      hair: '#0c0f15',
+      shell: '#0d1017',
+      shellStroke: '#2d3748',
+      seam: '#0a0d13',
+      selectedStroke: '#ffffff',
+      primary: '#ff2247',
+      primaryStroke: '#ff8da1',
+      secondary: '#00e5ff',
+      secondaryStroke: '#8af4ff',
+      high: '#ff2247',
+      highStroke: '#ffb3c0',
+    };
+  }
   if (theme === 'daylight' && data.darkSurface) return THEME_MUSCLE_PALETTES.daylightDark;
   return THEME_MUSCLE_PALETTES[theme] || THEME_MUSCLE_PALETTES.classic;
 }
@@ -253,11 +296,18 @@ function resolveZoneVisual(group, mode, data, pal) {
   if (mode === 'recovery') {
     const tid = data?.themeOverride || getActiveThemeId();
     const isLight = tid === 'daylight' || tid === 'manifesto';
-    const recColors = {
-      rest: { fill: isLight ? '#d92d20' : '#ff453a', stroke: isLight ? '#912018' : '#ff8a80' },
-      mid:  { fill: isLight ? '#d97706' : '#ff9f0a', stroke: isLight ? '#92400e' : '#ffd17a' },
-      ready:{ fill: isLight ? '#15803d' : '#30d158', stroke: isLight ? '#166534' : '#7ae896' },
-    };
+    const apexMode = !data?.themeOverride && isApexUiMode();
+    const recColors = apexMode
+      ? {
+          rest:  { fill: isLight ? '#cc1638' : '#ff2247', stroke: isLight ? '#880e24' : '#ff8da1' },
+          mid:   { fill: isLight ? '#b45309' : '#ff9f1c', stroke: isLight ? '#78350f' : '#ffd180' },
+          ready: { fill: isLight ? '#007799' : '#00e5ff', stroke: isLight ? '#005168' : '#8ef5ff' },
+        }
+      : {
+          rest:  { fill: isLight ? '#d92d20' : '#ff453a', stroke: isLight ? '#912018' : '#ff8a80' },
+          mid:   { fill: isLight ? '#d97706' : '#ff9f0a', stroke: isLight ? '#92400e' : '#ffd17a' },
+          ready: { fill: isLight ? '#15803d' : '#30d158', stroke: isLight ? '#166534' : '#7ae896' },
+        };
     let minHours = Infinity;
     for (const z of zones) {
       const h = data.hoursMap?.[z];
@@ -511,16 +561,17 @@ export function renderMuscleHeatmapSVG(counts = {}, opts = {}) {
 
 export function renderMuscleRecoverySVG(hoursMap = {}, opts = {}) {
   const isLight = getActiveThemeId() === 'daylight' || getActiveThemeId() === 'manifesto';
-  const cRest = isLight ? '#d92d20' : '#ff453a';
-  const cMid = isLight ? '#d97706' : '#ff9f0a';
-  const cReady = isLight ? '#15803d' : '#30d158';
+  const apexMode = isApexUiMode();
+  const cRest = apexMode ? (isLight ? '#cc1638' : '#ff2247') : (isLight ? '#d92d20' : '#ff453a');
+  const cMid = apexMode ? (isLight ? '#b45309' : '#ff9f1c') : (isLight ? '#d97706' : '#ff9f0a');
+  const cReady = apexMode ? (isLight ? '#007799' : '#00e5ff') : (isLight ? '#15803d' : '#30d158');
   const safeSel = isValidZone(opts.selectedZone) ? opts.selectedZone : null;
   return `
     ${renderDualSVG('recovery', { hoursMap, selectedZone: safeSel, mapId: opts.mapId || '' })}
     <div class="muscle-legend" style="margin-top:10px;">
-      <span class="legend-item"><span class="legend-dot" style="background:${cRest};"></span>Dinleniyor (&lt;24s)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:${cRest};"></span>${apexMode ? 'Yüksek Yorgunluk (&lt;24s)' : 'Dinleniyor (&lt;24s)'}</span>
       <span class="legend-item"><span class="legend-dot" style="background:${cMid};"></span>Toparlanıyor (24–48s)</span>
-      <span class="legend-item"><span class="legend-dot" style="background:${cReady};"></span>Hazır (48s+)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:${cReady};"></span>${apexMode ? 'Tam Hazır (48s+)' : 'Hazır (48s+)'}</span>
     </div>
     ${opts.hint !== false ? '<div class="muscle-tap-hint">Hazırlık durumunu görmek için bir kasa dokun</div>' : ''}
   `;

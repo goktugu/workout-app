@@ -1,0 +1,2382 @@
+/* ==========================================================================
+   KADANS · APEX HUD UI (v45)
+   Independent 3rd UI layer scoped strictly to body[data-ui="apex"].
+   Atelier (body[data-ui="atelier"]) and Classic (body[data-ui="classic"])
+   remain 100% untouched.
+   ========================================================================== */
+
+/* ---------- 3-Mode UI Switcher Extensions (Shared across all UI modes) ---------- */
+
+.ui-switch-grid.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ui-switch-grid.cols-3 .ui-mode-card {
+  padding: 9px;
+  gap: 8px;
+}
+
+.ui-switch-grid.cols-3 .ui-mode-preview {
+  height: 58px;
+  padding: 6px;
+}
+
+.ui-switch-grid.cols-3 .ui-mode-name {
+  font-size: 13px;
+}
+
+.ui-switch-grid.cols-3 .ui-mode-sub {
+  font-size: 10.5px;
+  line-height: 1.28;
+}
+
+.ui-prev-apex {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 10px 10px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px) 0 0 / 10px 10px,
+    #080a0f !important;
+  border: 1px solid rgba(255, 34, 71, 0.55) !important;
+  border-radius: 5px !important;
+  position: relative;
+}
+
+.ui-prev-apex-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ui-prev-apex-bar {
+  height: 4px;
+  background: #ff2247;
+  width: 44%;
+  box-shadow: 0 0 6px rgba(255, 34, 71, 0.65);
+}
+
+.ui-prev-apex-dot {
+  width: 5px;
+  height: 5px;
+  background: #00e5ff;
+  box-shadow: 0 0 6px rgba(0, 229, 255, 0.7);
+}
+
+.ui-prev-apex-box {
+  border: 1px solid rgba(255, 34, 71, 0.5);
+  background: rgba(255, 34, 71, 0.12);
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5px;
+}
+
+.ui-prev-apex-segs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+
+.ui-prev-apex-seg {
+  height: 5px;
+  background: #00e5ff;
+}
+
+.ui-prev-apex-seg.dim {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ==========================================================================
+   APEX HUD TOKENS & THEME ADAPTATION
+   ========================================================================== */
+
+body[data-ui="apex"] {
+  --ap-bg: #080a0e;
+  --ap-panel: #10131b;
+  --ap-panel-2: #161b25;
+  --ap-panel-3: #1e2432;
+  --ap-grid-line: rgba(255, 255, 255, 0.032);
+  --ap-border: rgba(255, 255, 255, 0.11);
+  --ap-border-strong: rgba(255, 255, 255, 0.22);
+  --ap-red: #ff2247;
+  --ap-red-soft: rgba(255, 34, 71, 0.14);
+  --ap-red-glow: rgba(255, 34, 71, 0.36);
+  --ap-on-red: #ffffff;
+  --ap-cyan: #00e5ff;
+  --ap-cyan-soft: rgba(0, 229, 255, 0.13);
+  --ap-cyan-glow: rgba(0, 229, 255, 0.32);
+  --ap-on-cyan: #041016;
+  --ap-amber: #ff9f1c;
+  --ap-amber-soft: rgba(255, 159, 28, 0.15);
+  --ap-green: #22d38a;
+  --ap-green-soft: rgba(34, 211, 138, 0.14);
+  --ap-font-display: "Barlow Condensed", "Space Grotesk", sans-serif;
+  --ap-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Map shared KADANS semantic vars so modals, settings & shared components match Apex */
+  --bg: var(--ap-bg);
+  --surface: var(--ap-panel);
+  --surface-2: var(--ap-panel-2);
+  --surface-3: var(--ap-panel-3);
+  --hairline: var(--ap-border);
+  --hairline-strong: var(--ap-border-strong);
+  --blue: var(--ap-red);
+  --blue-soft: var(--ap-red-soft);
+  --primary: var(--ap-red);
+  --primary-ink: var(--ap-on-red);
+  --green: var(--ap-cyan);
+  --green-soft: var(--ap-cyan-soft);
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-sm: 3px;
+
+  background: var(--ap-bg);
+}
+
+body[data-ui="apex"][data-theme="obsidiyen"] {
+  --ap-bg: #030406;
+  --ap-panel: #0c0e13;
+  --ap-panel-2: #13161e;
+  --ap-red: #c8ff2e;
+  --ap-red-soft: rgba(200, 255, 46, 0.14);
+  --ap-red-glow: rgba(200, 255, 46, 0.34);
+  --ap-on-red: #090b0d;
+  --ap-cyan: #00e5ff;
+}
+
+body[data-ui="apex"][data-theme="braun"] {
+  --ap-bg: #0d0e11;
+  --ap-panel: #15171c;
+  --ap-panel-2: #1d2027;
+  --ap-red: #ff4d00;
+  --ap-red-soft: rgba(255, 77, 0, 0.16);
+  --ap-red-glow: rgba(255, 77, 0, 0.35);
+  --ap-on-red: #0a0a0c;
+  --ap-cyan: #38bdf8;
+}
+
+body[data-ui="apex"][data-theme="monolit"] {
+  --ap-bg: #0a0908;
+  --ap-panel: #151310;
+  --ap-panel-2: #1e1b16;
+  --ap-red: #d8b473;
+  --ap-red-soft: rgba(216, 180, 115, 0.16);
+  --ap-red-glow: rgba(216, 180, 115, 0.32);
+  --ap-on-red: #0a0908;
+  --ap-cyan: #22d3ee;
+}
+
+body[data-ui="apex"][data-theme="daylight"] {
+  --ap-bg: #eef1f6;
+  --ap-panel: #ffffff;
+  --ap-panel-2: #e6ebf3;
+  --ap-panel-3: #d8e0ec;
+  --ap-grid-line: rgba(15, 23, 42, 0.045);
+  --ap-border: rgba(15, 23, 42, 0.13);
+  --ap-border-strong: rgba(15, 23, 42, 0.24);
+  --ap-red: #cc1638;
+  --ap-red-soft: rgba(204, 22, 56, 0.11);
+  --ap-red-glow: rgba(204, 22, 56, 0.2);
+  --ap-on-red: #ffffff;
+  --ap-cyan: #007799;
+  --ap-cyan-soft: rgba(0, 119, 153, 0.12);
+  --ap-cyan-glow: rgba(0, 119, 153, 0.18);
+  --ap-on-cyan: #ffffff;
+  --ap-amber: #b45309;
+  --ap-amber-soft: rgba(180, 83, 9, 0.13);
+  --ap-green: #0f766e;
+  --ap-green-soft: rgba(15, 118, 110, 0.12);
+  --text: #0d1117;
+  --text-2: #475569;
+  --text-3: #64748b;
+  color-scheme: light;
+}
+
+body[data-ui="apex"][data-theme="manifesto"] {
+  --ap-bg: #ece9e0;
+  --ap-panel: #e3dfd4;
+  --ap-panel-2: #d8d3c5;
+  --ap-panel-3: #ccc6b6;
+  --ap-grid-line: rgba(10, 10, 12, 0.055);
+  --ap-border: rgba(10, 10, 12, 0.22);
+  --ap-border-strong: rgba(10, 10, 12, 0.45);
+  --ap-red: #b81d00;
+  --ap-red-soft: rgba(184, 29, 0, 0.12);
+  --ap-red-glow: rgba(184, 29, 0, 0.18);
+  --ap-on-red: #ffffff;
+  --ap-cyan: #0f5f73;
+  --ap-cyan-soft: rgba(15, 95, 115, 0.12);
+  --ap-cyan-glow: rgba(15, 95, 115, 0.18);
+  --ap-on-cyan: #ffffff;
+  --ap-amber: #9a4a00;
+  --ap-amber-soft: rgba(154, 74, 0, 0.13);
+  --ap-green: #14532d;
+  --ap-green-soft: rgba(20, 83, 45, 0.12);
+  --text: #0a0a0c;
+  --text-2: #3d3b36;
+  --text-3: #5f5c55;
+  color-scheme: light;
+}
+
+/* Tactical coordinate grid backdrop */
+body[data-ui="apex"] .ambient-bg {
+  opacity: 1 !important;
+  background:
+    radial-gradient(ellipse 80% 34% at 50% -6%, var(--ap-red-soft), transparent 68%),
+    radial-gradient(ellipse 68% 28% at 88% 96%, var(--ap-cyan-soft), transparent 70%),
+    linear-gradient(var(--ap-grid-line) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--ap-grid-line) 1px, transparent 1px) 0 0 / 24px 24px !important;
+  animation: none !important;
+}
+
+body[data-ui="apex"] .main-content {
+  padding: 10px 14px calc(92px + var(--safe-bottom));
+}
+
+/* ==========================================================================
+   TOP HUD HEADER
+   ========================================================================== */
+
+body[data-ui="apex"] .top-bar {
+  background: color-mix(in srgb, var(--ap-bg) 88%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--ap-border);
+  padding: calc(10px + var(--safe-top)) 14px 10px;
+  position: sticky;
+  top: 0;
+}
+
+body[data-ui="apex"] .top-bar::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--ap-red) 0%, transparent 28%, transparent 72%, var(--ap-cyan) 100%);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.ap-top-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ap-top-eyebrow {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ap-top-title {
+  margin: 0;
+  font-family: var(--ap-font-display);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.ap-slash {
+  color: var(--ap-red);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.ap-active-head-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+
+.ap-active-head-tag {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ap-cyan);
+  text-transform: uppercase;
+}
+
+body[data-ui="apex"] .header-inline-input {
+  font-family: var(--ap-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 0;
+  line-height: 1.1;
+}
+
+.ap-active-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ap-head-clock-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.05;
+}
+
+.ap-head-clock {
+  font-family: var(--ap-font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ap-red);
+  text-shadow: 0 0 10px var(--ap-red-glow);
+}
+
+.ap-head-vol {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-ui="apex"] .header-finish-btn {
+  border-radius: 3px;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+  background: var(--ap-red);
+  color: var(--ap-on-red);
+  font-family: var(--ap-font-mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 9px 14px;
+  box-shadow: 0 0 16px -4px var(--ap-red-glow);
+}
+
+body[data-ui="apex"] .ui-quick-pill {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--ap-red) 48%, var(--ap-border));
+  background: var(--ap-panel);
+  color: var(--text);
+  font-family: var(--ap-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  height: 32px;
+  padding: 0 9px;
+}
+
+body[data-ui="apex"] .ui-quick-dot {
+  border-radius: 1px;
+  background: var(--ap-red);
+  box-shadow: 0 0 6px var(--ap-red-glow);
+}
+
+body[data-ui="apex"] .icon-status-btn {
+  border-radius: 3px;
+  border: 1px solid var(--ap-border);
+  background: var(--ap-panel);
+  width: 34px;
+  height: 34px;
+}
+
+/* ==========================================================================
+   REST TIMER HUD BAR (Segmented Radial Ring + v43 Last-5s Urgent Flash)
+   ========================================================================== */
+
+body[data-ui="apex"] #restBanner.rest-bar {
+  border-radius: 4px;
+  margin: 0 14px 10px;
+  background: var(--ap-panel-2);
+  border: 1px solid color-mix(in srgb, var(--ap-cyan) 42%, var(--ap-border));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+body[data-ui="apex"] #restBanner .rest-ring {
+  width: 44px;
+  height: 44px;
+}
+
+body[data-ui="apex"] #restBanner .rest-ring-bg {
+  stroke: var(--ap-red);
+  stroke-opacity: 0.45;
+  stroke-width: 4.2;
+  stroke-dasharray: 2.6 2.8;
+}
+
+body[data-ui="apex"] #restBanner .rest-ring-fg {
+  stroke: var(--ap-cyan);
+  stroke-width: 3.4;
+  filter: drop-shadow(0 0 4px var(--ap-cyan-glow));
+}
+
+body[data-ui="apex"] #restBanner .rest-label {
+  font-family: var(--ap-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ap-cyan);
+}
+
+body[data-ui="apex"] #restBanner .rest-clock {
+  font-family: var(--ap-font-mono);
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+body[data-ui="apex"] #restBanner .rest-chip {
+  border-radius: 3px;
+  border: 1px solid var(--ap-border-strong);
+  background: var(--ap-panel);
+  font-family: var(--ap-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  min-height: 36px;
+}
+
+body[data-ui="apex"] #restBanner .rest-skip {
+  border-color: color-mix(in srgb, var(--ap-red) 58%, transparent);
+  color: var(--ap-red);
+  background: var(--ap-red-soft);
+}
+
+body[data-ui="apex"] #restBanner .rest-bar-fill {
+  background: linear-gradient(90deg, var(--ap-red), var(--ap-cyan));
+}
+
+body[data-ui="apex"] #restBanner.rest-bar.urgent {
+  border-color: var(--ap-red);
+}
+
+body[data-ui="apex"] #restBanner.rest-bar.urgent .rest-label,
+body[data-ui="apex"] #restBanner.rest-bar.urgent .rest-clock {
+  color: var(--ap-red);
+}
+
+body[data-ui="apex"] #restBanner.rest-bar.urgent .rest-ring-fg {
+  stroke: var(--ap-red);
+  filter: drop-shadow(0 0 6px var(--ap-red-glow));
+}
+
+body[data-ui="apex"] #restBanner.rest-bar.done-alert {
+  border-color: var(--ap-cyan);
+}
+
+/* ==========================================================================
+   BOTTOM TACTICAL TAB BAR
+   ========================================================================== */
+
+body[data-ui="apex"] .bottom-nav {
+  background: color-mix(in srgb, var(--ap-bg) 94%, transparent);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border-top: 1px solid var(--ap-border);
+  padding: 0 6px calc(6px + var(--safe-bottom));
+  height: calc(64px + var(--safe-bottom));
+}
+
+body[data-ui="apex"] .nav-btn {
+  position: relative;
+  border-radius: 0;
+  padding-top: 8px;
+  padding-bottom: 6px;
+  gap: 3px;
+  color: var(--text-3);
+}
+
+body[data-ui="apex"] .nav-btn span {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+body[data-ui="apex"] .nav-btn.active {
+  color: var(--ap-red);
+  background: linear-gradient(180deg, var(--ap-red-soft) 0%, transparent 78%);
+}
+
+body[data-ui="apex"] .nav-btn.active::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 14%;
+  right: 14%;
+  height: 2.5px;
+  background: var(--ap-red);
+  box-shadow: 0 0 10px var(--ap-red-glow);
+}
+
+body[data-ui="apex"] .nav-center-btn {
+  border-radius: 6px;
+  clip-path: polygon(18% 0%, 82% 0%, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0% 82%, 0% 18%);
+  background: var(--ap-red);
+  color: var(--ap-on-red);
+  border: none;
+  box-shadow: 0 6px 20px -2px var(--ap-red-glow);
+}
+
+body[data-ui="apex"] .nav-center-btn.is-live {
+  background: var(--ap-cyan);
+  color: var(--ap-on-cyan);
+  box-shadow: 0 6px 20px -2px var(--ap-cyan-glow);
+}
+
+/* ==========================================================================
+   CORE APEX HUD CONTAINERS & TYPOGRAPHY
+   ========================================================================== */
+
+.ap-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ap-card {
+  position: relative;
+  background: var(--ap-panel);
+  border: 1px solid var(--ap-border);
+  border-radius: 4px;
+  padding: 13px 14px;
+  overflow: hidden;
+}
+
+/* Subtle tactical corner tick accents */
+.ap-card.is-hud::before,
+.ap-card.is-hud::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+}
+
+.ap-card.is-hud::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--ap-border-strong);
+  border-left: 2px solid var(--ap-border-strong);
+}
+
+.ap-card.is-hud::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--ap-border-strong);
+  border-right: 2px solid var(--ap-border-strong);
+}
+
+.ap-card.is-accent {
+  border-color: color-mix(in srgb, var(--ap-red) 55%, var(--ap-border));
+}
+
+.ap-card.is-accent::before {
+  border-top-color: var(--ap-red);
+  border-left-color: var(--ap-red);
+}
+
+.ap-card.is-accent::after {
+  border-bottom-color: var(--ap-red);
+  border-right-color: var(--ap-red);
+}
+
+.ap-hatch-bar {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  width: 72px;
+  height: 6px;
+  background: repeating-linear-gradient(
+    -55deg,
+    var(--ap-border-strong) 0px,
+    var(--ap-border-strong) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.ap-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ap-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ap-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.ap-kicker-num {
+  color: var(--ap-red);
+  font-weight: 800;
+}
+
+.ap-kicker svg {
+  width: 13px;
+  height: 13px;
+  color: var(--ap-red);
+}
+
+.ap-bracket {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--ap-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+  padding: 3px 7px;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.ap-bracket.is-red {
+  color: var(--ap-red);
+  border-color: color-mix(in srgb, var(--ap-red) 45%, transparent);
+  background: var(--ap-red-soft);
+}
+
+.ap-bracket.is-cyan {
+  color: var(--ap-cyan);
+  border-color: color-mix(in srgb, var(--ap-cyan) 45%, transparent);
+  background: var(--ap-cyan-soft);
+}
+
+.ap-bracket.is-amber {
+  color: var(--ap-amber);
+  border-color: color-mix(in srgb, var(--ap-amber) 45%, transparent);
+  background: var(--ap-amber-soft);
+}
+
+.ap-bracket.is-green {
+  color: var(--ap-green);
+  border-color: color-mix(in srgb, var(--ap-green) 45%, transparent);
+  background: var(--ap-green-soft);
+}
+
+.ap-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 0 2px;
+}
+
+.ap-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--ap-font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.ap-section-tri {
+  color: var(--ap-red);
+  font-size: 10px;
+}
+
+.ap-link-btn {
+  border: 1px solid var(--ap-border);
+  background: var(--ap-panel);
+  color: var(--ap-red);
+  font-family: var(--ap-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+/* Primary Chamfered Crimson CTA */
+.ap-cta-btn {
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 3px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  background: var(--ap-red);
+  color: var(--ap-on-red);
+  font-family: var(--ap-font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -8px var(--ap-red-glow);
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.ap-cta-btn:active {
+  transform: scale(0.985);
+}
+
+.ap-cta-arrows {
+  font-family: var(--ap-font-mono);
+  font-size: 14px;
+  letter-spacing: -0.05em;
+}
+
+/* ==========================================================================
+   HOME DASHBOARD (Screenshot 4 + Screenshot 1)
+   ========================================================================== */
+
+.ap-operator-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--ap-panel);
+  border: 1px solid var(--ap-border);
+  border-radius: 4px;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ap-op-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ap-op-avatar {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  background: var(--ap-panel-2);
+  border: 1px solid color-mix(in srgb, var(--ap-red) 55%, var(--ap-border));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ap-op-avatar::before,
+.ap-op-avatar::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-color: var(--ap-red);
+  border-style: solid;
+}
+
+.ap-op-avatar::before {
+  top: -2px;
+  left: -2px;
+  border-width: 2px 0 0 2px;
+}
+
+.ap-op-avatar::after {
+  bottom: -2px;
+  right: -2px;
+  border-width: 0 2px 2px 0;
+}
+
+.ap-op-mark {
+  font-family: var(--ap-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text);
+}
+
+.ap-op-lvl {
+  font-family: var(--ap-font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--ap-red);
+  letter-spacing: 0.06em;
+}
+
+.ap-op-meta {
+  min-width: 0;
+}
+
+.ap-op-sub {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ap-op-name {
+  font-family: var(--ap-font-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.ap-op-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ap-op-streak {
+  font-family: var(--ap-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ap-amber);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ap-op-streak svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Hero Combat Protocol Card */
+.ap-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ap-hero-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.ap-hero-title {
+  margin: 4px 0 6px;
+  font-family: var(--ap-font-display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.02;
+  color: var(--text);
+}
+
+.ap-hero-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.ap-hero-focus-lbl {
+  font-family: var(--ap-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 2px;
+}
+
+.ap-hero-focus-val {
+  font-family: var(--ap-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.03em;
+}
+
+.ap-hero-anatomy {
+  width: 82px;
+  height: 92px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px;
+  background:
+    linear-gradient(var(--ap-grid-line) 1px, transparent 1px) 0 0 / 10px 10px,
+    linear-gradient(90deg, var(--ap-grid-line) 1px, transparent 1px) 0 0 / 10px 10px,
+    var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 3px;
+}
+
+.ap-hero-anatomy svg {
+  height: 100%;
+  width: auto;
+  max-width: 48%;
+}
+
+.ap-hero-weights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.ap-w-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 2px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.ap-w-chip strong {
+  font-family: var(--ap-font-mono);
+  font-size: 11px;
+  color: var(--ap-cyan);
+}
+
+/* 2-Column Telemetry Split (Biomechanic Load + Weekly Tonnage) */
+.ap-dual-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ap-tile-btn {
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ap-tile-title {
+  font-family: var(--ap-font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.ap-gauge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: auto 0;
+}
+
+.ap-gauge-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+}
+
+.ap-gauge-wrap svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ap-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ap-gauge-pct {
+  font-family: var(--ap-font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text);
+}
+
+.ap-gauge-lbl {
+  font-family: var(--ap-font-mono);
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+
+.ap-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ap-status-item {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+
+.ap-status-k {
+  color: var(--text-3);
+  display: block;
+}
+
+.ap-status-v {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ap-status-v.is-ready { color: var(--ap-cyan); }
+.ap-status-v.is-mid { color: var(--ap-amber); }
+.ap-status-v.is-rest { color: var(--ap-red); }
+
+.ap-ton-big {
+  font-family: var(--ap-font-mono);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.ap-ton-delta {
+  font-family: var(--ap-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ap-green);
+}
+
+.ap-ton-delta.is-down {
+  color: var(--ap-amber);
+}
+
+.ap-spark-box {
+  width: 100%;
+  height: 46px;
+  background:
+    linear-gradient(var(--ap-grid-line) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(90deg, var(--ap-grid-line) 1px, transparent 1px) 0 0 / 12px 12px,
+    var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ap-spark-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ap-tile-foot {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+/* Weekly Cadence Mini Strip inside Home */
+.ap-cadence-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.ap-cad-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ap-cad-box {
+  width: 100%;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  position: relative;
+  overflow: hidden;
+}
+
+.ap-cad-cell.is-trained .ap-cad-box {
+  background: var(--ap-red);
+  border-color: var(--ap-red);
+  box-shadow: 0 0 10px -2px var(--ap-red-glow);
+}
+
+.ap-cad-cell.is-today .ap-cad-box {
+  border-color: var(--ap-cyan);
+  box-shadow: 0 0 0 1px var(--ap-cyan-glow);
+}
+
+.ap-cad-lbl {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+.ap-cad-cell.is-today .ap-cad-lbl {
+  color: var(--ap-cyan);
+}
+
+/* GLP-1 Macro & Segmented Cyan Hydration Card (Screenshot 4 bottom) */
+.ap-macro-bar-wrap {
+  margin-bottom: 10px;
+}
+
+.ap-macro-track {
+  height: 10px;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 2px;
+  overflow: hidden;
+  padding: 1px;
+  margin-bottom: 6px;
+}
+
+.ap-macro-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--ap-red), color-mix(in srgb, var(--ap-red) 72%, var(--ap-amber)));
+  box-shadow: 0 0 10px -2px var(--ap-red-glow);
+  transition: width 0.3s ease;
+}
+
+.ap-macro-nums {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--ap-font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.ap-macro-nums strong {
+  color: var(--text);
+}
+
+.ap-water-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ap-water-val {
+  font-family: var(--ap-font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ap-cyan);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ap-water-val span {
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+.ap-water-segs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  padding: 3px;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 2px;
+}
+
+.ap-water-seg {
+  height: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+body[data-ui="apex"][data-theme="daylight"] .ap-water-seg,
+body[data-ui="apex"][data-theme="manifesto"] .ap-water-seg {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.ap-water-seg.is-on {
+  background: var(--ap-cyan);
+  box-shadow: 0 0 8px -2px var(--ap-cyan-glow);
+}
+
+.ap-quick-fuel-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ap-tac-btn {
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 2px;
+  border: 1px solid var(--ap-border-strong);
+  background: var(--ap-panel-2);
+  color: var(--text);
+  font-family: var(--ap-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.09s ease, border-color 0.15s ease;
+}
+
+.ap-tac-btn:active {
+  transform: scale(0.97);
+}
+
+.ap-tac-btn.is-red {
+  border-color: color-mix(in srgb, var(--ap-red) 55%, transparent);
+  color: var(--ap-red);
+}
+
+.ap-tac-btn.is-cyan {
+  border-color: color-mix(in srgb, var(--ap-cyan) 55%, transparent);
+  color: var(--ap-cyan);
+}
+
+/* Numbered Protocol Rotation Cards (Screenshot 1) */
+.ap-proto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ap-proto-card {
+  width: 100%;
+  text-align: left;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 13px 12px 15px;
+  background: var(--ap-panel);
+  border: 1px solid var(--ap-border);
+  border-left: 3px solid var(--ap-red);
+  border-radius: 3px;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.ap-proto-card:active {
+  transform: scale(0.99);
+}
+
+.ap-proto-card.is-free {
+  border-left-color: var(--ap-cyan);
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.ap-proto-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.ap-proto-title {
+  font-family: var(--ap-font-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  color: var(--text);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ap-proto-num {
+  font-family: var(--ap-font-mono);
+  font-size: 13px;
+  color: var(--ap-red);
+}
+
+.ap-proto-meta {
+  font-family: var(--ap-font-mono);
+  font-size: 10.5px;
+  color: var(--text-2);
+  margin-top: 3px;
+}
+
+.ap-proto-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   ACTIVE WORKOUT COCKPIT (Screenshot 3 + Option 2A Anatomical Panel)
+   ========================================================================== */
+
+.ap-live-bar-card {
+  padding: 10px 12px;
+}
+
+.ap-live-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ap-live-stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ap-lm {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.ap-lm-k {
+  font-family: var(--ap-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+.ap-lm-v {
+  font-family: var(--ap-font-mono);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-lm-v.is-cyan {
+  color: var(--ap-cyan);
+}
+
+.ap-view-seg {
+  display: inline-flex;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 2px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.ap-view-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-family: var(--ap-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.ap-view-btn.active {
+  background: var(--ap-red);
+  color: var(--ap-on-red);
+}
+
+.ap-laser-track {
+  height: 4px;
+  background: var(--ap-panel-2);
+  overflow: hidden;
+  border-radius: 1px;
+}
+
+.ap-laser-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--ap-red), var(--ap-cyan));
+  box-shadow: 0 0 8px var(--ap-cyan-glow);
+  transition: width 0.25s ease;
+}
+
+/* Exercise Stepper Rail */
+.ap-ex-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.ap-ex-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.ap-ex-chip {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 3px;
+  border: 1px solid var(--ap-border);
+  background: var(--ap-panel);
+  color: var(--text-2);
+  font-family: var(--ap-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.ap-ex-chip.is-focus {
+  border-color: var(--ap-red);
+  background: var(--ap-red-soft);
+  color: var(--text);
+  box-shadow: 0 0 12px -4px var(--ap-red-glow);
+}
+
+.ap-ex-chip.is-done {
+  border-color: color-mix(in srgb, var(--ap-cyan) 50%, transparent);
+  color: var(--ap-cyan);
+}
+
+.ap-ex-chip.is-add {
+  border-style: dashed;
+  border-color: var(--ap-border-strong);
+  color: var(--ap-red);
+}
+
+.ap-ex-chip-num {
+  font-weight: 800;
+  color: var(--ap-red);
+}
+
+.ap-ex-chip.is-done .ap-ex-chip-num {
+  color: var(--ap-cyan);
+}
+
+/* Active Exercise Stage Card */
+.ap-ex-card {
+  padding: 13px 13px 14px;
+}
+
+.ap-ex-top-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+  min-width: 0;
+}
+
+.ap-ex-badge {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ap-ex-top-meta .ex-head-actions {
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+body[data-ui="apex"] .ap-ex-top-meta .icon-quiet-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.ap-ex-title-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  max-width: 100%;
+}
+
+.ap-ex-title {
+  font-family: var(--ap-font-display);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  line-height: 1.08;
+  color: var(--text);
+}
+
+.ap-ex-muscle-sub {
+  font-family: var(--ap-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin: 3px 0 10px;
+}
+
+.ap-ex-muscle-sub strong {
+  color: var(--ap-cyan);
+}
+
+/* 2A: Compact Technical Anatomical Viewport + 4 Telemetry Chips */
+.ap-anatomy-deck {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ap-anatomy-viewport {
+  position: relative;
+  height: 106px;
+  background:
+    radial-gradient(circle at 50% 45%, var(--ap-red-soft), transparent 72%),
+    linear-gradient(var(--ap-grid-line) 1px, transparent 1px) 0 0 / 11px 11px,
+    linear-gradient(90deg, var(--ap-grid-line) 1px, transparent 1px) 0 0 / 11px 11px,
+    var(--ap-panel-2);
+  border: 1px solid var(--ap-border-strong);
+  border-radius: 3px;
+  padding: 6px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.ap-anatomy-viewport::before,
+.ap-anatomy-viewport::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-style: solid;
+  border-color: var(--ap-cyan);
+  pointer-events: none;
+}
+
+.ap-anatomy-viewport::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+.ap-anatomy-viewport::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+.ap-anatomy-viewport svg {
+  height: 100%;
+  width: auto;
+  max-width: 48%;
+  filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.35));
+}
+
+.ap-telemetry-chips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ap-t-chip {
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 3px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.ap-t-chip-k {
+  font-family: var(--ap-font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+.ap-t-chip-v {
+  font-family: var(--ap-font-mono);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.ap-t-chip-v.is-cyan { color: var(--ap-cyan); }
+.ap-t-chip-v.is-red { color: var(--ap-red); }
+
+/* Quick Weight Stepper Bar */
+.ap-nudge-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 3px;
+}
+
+.ap-nudge-lbl {
+  font-family: var(--ap-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.ap-nudge-btns {
+  display: flex;
+  gap: 5px;
+}
+
+.ap-nudge-btn {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--ap-border-strong);
+  background: var(--ap-panel);
+  color: var(--text);
+  font-family: var(--ap-font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ap-nudge-btn:active {
+  background: var(--ap-red-soft);
+  border-color: var(--ap-red);
+  color: var(--ap-red);
+}
+
+/* Tactical Set Table Overrides for body[data-ui="apex"] */
+body[data-ui="apex"] .set-head {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--ap-border);
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+}
+
+body[data-ui="apex"] .set-swipe-wrap {
+  border-radius: 3px;
+  margin-bottom: 5px;
+}
+
+body[data-ui="apex"] .set-row {
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 3px;
+  padding: 6px 4px;
+  min-height: 46px;
+}
+
+body[data-ui="apex"] .set-row.is-next {
+  border-color: var(--ap-red);
+  background: color-mix(in srgb, var(--ap-panel-2) 86%, var(--ap-red) 14%);
+  box-shadow: 0 0 16px -6px var(--ap-red-glow), inset 2px 0 0 var(--ap-red);
+}
+
+body[data-ui="apex"] .set-row.done {
+  border-color: color-mix(in srgb, var(--ap-cyan) 40%, var(--ap-border));
+  background: color-mix(in srgb, var(--ap-panel) 90%, var(--ap-cyan) 10%);
+}
+
+body[data-ui="apex"] .set-idx {
+  font-family: var(--ap-font-mono);
+  font-weight: 800;
+  border-radius: 2px;
+  background: var(--ap-panel);
+  border: 1px solid var(--ap-border);
+}
+
+body[data-ui="apex"] .set-row.is-next .set-idx {
+  border-color: var(--ap-red);
+  color: var(--ap-red);
+}
+
+body[data-ui="apex"] .set-input {
+  border-radius: 2px;
+  border: 1px solid var(--ap-border-strong);
+  background: var(--ap-panel);
+  font-family: var(--ap-font-mono);
+  font-weight: 700;
+  min-height: 36px;
+}
+
+body[data-ui="apex"] .set-input:focus {
+  border-color: var(--ap-cyan);
+  box-shadow: 0 0 0 2px var(--ap-cyan-soft);
+}
+
+body[data-ui="apex"] .set-check {
+  border-radius: 2px;
+  border: 1px solid var(--ap-border-strong);
+  background: var(--ap-panel);
+}
+
+body[data-ui="apex"] .set-check.checked {
+  background: var(--ap-cyan);
+  border-color: var(--ap-cyan);
+  color: var(--ap-on-cyan);
+  box-shadow: 0 0 10px -2px var(--ap-cyan-glow);
+}
+
+body[data-ui="apex"] .ex-coach-btn {
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--ap-amber) 45%, transparent);
+  background: var(--ap-amber-soft);
+  font-family: var(--ap-font-mono);
+  font-size: 11.5px;
+}
+
+body[data-ui="apex"] .ex-add-row {
+  margin-top: 8px;
+}
+
+body[data-ui="apex"] .ex-add-row .btn-tinted {
+  border-radius: 3px;
+  border: 1px dashed color-mix(in srgb, var(--ap-red) 55%, transparent);
+  background: var(--ap-red-soft);
+  color: var(--ap-red);
+  font-family: var(--ap-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+body[data-ui="apex"] .ex-add-row .btn-tinted:disabled {
+  opacity: 0.42;
+  border-color: var(--ap-border);
+  background: var(--ap-panel-2);
+  color: var(--text-3);
+}
+
+/* Primary Log Set & Stage Navigation (Screenshot 3 bottom) */
+.ap-stage-actions {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ap-focus-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ap-stage-nav-btn {
+  min-height: 40px;
+  border-radius: 3px;
+  border: 1px solid var(--ap-border-strong);
+  background: var(--ap-panel-2);
+  color: var(--text);
+  font-family: var(--ap-font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.ap-stage-nav-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.ap-stage-nav-btn.is-primary {
+  border-color: var(--ap-cyan);
+  background: var(--ap-cyan-soft);
+  color: var(--ap-cyan);
+}
+
+body[data-ui="apex"] .icon-quiet-btn {
+  border-radius: 3px;
+  border: 1px solid var(--ap-border);
+  background: var(--ap-panel-2);
+}
+
+body[data-ui="apex"] .ex-collapsed {
+  border-radius: 3px;
+  border: 1px solid var(--ap-border);
+  border-left: 3px solid var(--ap-cyan);
+  background: var(--ap-panel);
+}
+
+/* ==========================================================================
+   TELEMETRY & LIFT ANALYTICS (Screenshot 2)
+   ========================================================================== */
+
+.ap-subtabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  border-bottom: 1px solid var(--ap-border);
+  padding-bottom: 6px;
+}
+
+.ap-subtab {
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-family: var(--ap-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 7px 2px;
+  position: relative;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ap-subtab.active {
+  color: var(--ap-red);
+}
+
+.ap-subtab.active::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -7px;
+  height: 2px;
+  background: var(--ap-red);
+  box-shadow: 0 0 8px var(--ap-red-glow);
+}
+
+.ap-heatmap-grid-bg {
+  background:
+    linear-gradient(var(--ap-grid-line) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(90deg, var(--ap-grid-line) 1px, transparent 1px) 0 0 / 18px 18px,
+    color-mix(in srgb, var(--ap-bg) 55%, var(--ap-panel));
+  border: 1px solid var(--ap-border);
+  border-radius: 3px;
+  padding: 10px 8px;
+}
+
+.ap-callout-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ap-callout-pill {
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-left: 2px solid var(--ap-cyan);
+  border-radius: 2px;
+  padding: 6px 7px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.ap-callout-pill.is-rest { border-left-color: var(--ap-red); }
+.ap-callout-pill.is-mid { border-left-color: var(--ap-amber); }
+.ap-callout-pill.is-ready { border-left-color: var(--ap-cyan); }
+
+.ap-callout-name {
+  font-family: var(--ap-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-3);
+  text-transform: uppercase;
+  display: block;
+}
+
+.ap-callout-pct {
+  font-family: var(--ap-font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  display: block;
+  margin-top: 1px;
+}
+
+.ap-callout-pill.is-rest .ap-callout-pct { color: var(--ap-red); }
+.ap-callout-pill.is-mid .ap-callout-pct { color: var(--ap-amber); }
+.ap-callout-pill.is-ready .ap-callout-pct { color: var(--ap-cyan); }
+
+/* Dual Crimson/Cyan Weekly Tonnage Chart (Screenshot 2 middle) */
+.ap-ton-chart-wrap {
+  position: relative;
+  padding: 12px 6px 6px;
+  background:
+    linear-gradient(var(--ap-grid-line) 1px, transparent 1px) 0 0 / 100% 24px,
+    var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 3px;
+}
+
+.ap-ton-avg-line {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 1px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+}
+
+body[data-ui="apex"][data-theme="daylight"] .ap-ton-avg-line,
+body[data-ui="apex"][data-theme="manifesto"] .ap-ton-avg-line {
+  border-top-color: rgba(15, 23, 42, 0.28);
+}
+
+.ap-ton-bars {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  align-items: end;
+  height: 98px;
+  position: relative;
+  z-index: 1;
+}
+
+.ap-ton-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.ap-ton-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 74px;
+  width: 100%;
+  justify-content: center;
+}
+
+.ap-bar-red {
+  width: 11px;
+  background: var(--ap-red);
+  box-shadow: 0 0 8px -2px var(--ap-red-glow);
+  border-radius: 1px 1px 0 0;
+  min-height: 4px;
+}
+
+.ap-bar-cyan {
+  width: 11px;
+  background: var(--ap-cyan);
+  box-shadow: 0 0 8px -2px var(--ap-cyan-glow);
+  border-radius: 1px 1px 0 0;
+  min-height: 4px;
+}
+
+.ap-ton-col-lbl {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+.ap-ton-col.is-latest .ap-ton-col-lbl {
+  color: var(--ap-cyan);
+}
+
+.ap-ton-zone-foot {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  color: var(--text-3);
+}
+
+/* Strength Benchmarks 1RM Sparkline Rows (Screenshot 2 bottom) */
+.ap-bench-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ap-bench-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) auto 58px auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 3px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ap-bench-name {
+  font-family: var(--ap-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.ap-bench-rm {
+  font-family: var(--ap-font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.ap-bench-delta {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ap-green);
+  margin-left: 3px;
+}
+
+.ap-bench-spark {
+  width: 58px;
+  height: 22px;
+  display: block;
+}
+
+.ap-bench-date {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-3);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.ap-bench-date.is-hot {
+  color: var(--ap-amber);
+}
+
+/* Career 4-Metric Strip */
+.ap-career-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.ap-career-tile {
+  background: var(--ap-panel);
+  border: 1px solid var(--ap-border);
+  border-left: 2px solid var(--ap-red);
+  border-radius: 3px;
+  padding: 10px 12px;
+}
+
+.ap-career-tile:nth-child(even) {
+  border-left-color: var(--ap-cyan);
+}
+
+.ap-career-k {
+  font-family: var(--ap-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+.ap-career-v {
+  font-family: var(--ap-font-mono);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  margin-top: 2px;
+}
+
+/* Session Archive Rows */
+.ap-session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ap-session-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--ap-panel);
+  border: 1px solid var(--ap-border);
+  border-left: 3px solid var(--ap-cyan);
+  border-radius: 3px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ap-session-row.has-pr {
+  border-left-color: var(--ap-red);
+}
+
+.ap-sess-date {
+  width: 40px;
+  padding: 5px 4px;
+  background: var(--ap-panel-2);
+  border: 1px solid var(--ap-border);
+  border-radius: 2px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.ap-sess-day {
+  font-family: var(--ap-font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  display: block;
+}
+
+.ap-sess-mon {
+  font-family: var(--ap-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ap-red);
+  display: block;
+  margin-top: 2px;
+}
+
+.ap-sess-mid {
+  min-width: 0;
+  flex: 1;
+}
+
+.ap-sess-title {
+  font-family: var(--ap-font-display);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ap-sess-meta {
+  font-family: var(--ap-font-mono);
+  font-size: 10px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+
+.ap-sess-vol {
+  font-family: var(--ap-font-mono);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ap-cyan);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   BIOMETRICS / BODY TAB
+   ========================================================================== */
+
+.ap-weight-num {
+  font-family: var(--ap-font-mono);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text);
+}
+
+.ap-weight-unit {
+  font-family: var(--ap-font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ap-cyan);
+  margin-left: 4px;
+}
+
+/* ==========================================================================
+   SHARED ELEMENTS POLISH INSIDE body[data-ui="apex"]
+   ========================================================================== */
+
+body[data-ui="apex"] .inset-list,
+body[data-ui="apex"] .surface {
+  border-radius: 4px;
+  border: 1px solid var(--ap-border);
+  background: var(--ap-panel);
+}
+
+body[data-ui="apex"] .section-title {
+  font-family: var(--ap-font-mono);
+  letter-spacing: 0.12em;
+  color: var(--text-3);
+}
+
+body[data-ui="apex"] .field-input {
+  border-radius: 3px;
+  border: 1px solid var(--ap-border-strong);
+  background: var(--ap-panel-2);
+  font-family: var(--ap-font-mono);
+}
+
+body[data-ui="apex"] .btn-primary {
+  border-radius: 3px;
+  background: var(--ap-red);
+  color: var(--ap-on-red);
+  font-family: var(--ap-font-mono);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+body[data-ui="apex"] .btn-secondary {
+  border-radius: 3px;
+  border: 1px solid var(--ap-border-strong);
+  background: var(--ap-panel-2);
+  font-family: var(--ap-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+body[data-ui="apex"] .modal-sheet {
+  border-radius: 8px 8px 0 0;
+  border-top: 2px solid var(--ap-red);
+  background: var(--ap-panel);
+}
+
+body[data-ui="apex"] .pr-pill {
+  border-radius: 2px;
+  background: var(--ap-red-soft);
+  color: var(--ap-red);
+  border: 1px solid color-mix(in srgb, var(--ap-red) 55%, transparent);
+  font-family: var(--ap-font-mono);
+}
+
+body[data-ui="apex"] .toast {
+  border-radius: 3px;
+  border: 1px solid var(--ap-cyan);
+  background: var(--ap-panel-2);
+  font-family: var(--ap-font-mono);
+  font-size: 12px;
+}
+
+@media (max-width: 380px) {
+  .ap-anatomy-deck {
+    grid-template-columns: 94px 1fr;
+    gap: 8px;
+  }
+  .ap-anatomy-viewport {
+    height: 96px;
+  }
+  .ap-hero-title {
+    font-size: 24px;
+  }
+  .ap-ex-title {
+    font-size: 22px;
+  }
+  .ui-switch-grid.cols-3 .ui-mode-card {
+    padding: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-ui="apex"] * {
+    transition-duration: 0.01ms !important;
+  }
+}
