@@ -1,7 +1,7 @@
-// KADANS · APEX HUD UI Module (v45)
+// KADANS · APEX HUD UI Module (v46)
 // Independent 3rd tactical/biomechanical telemetry UI layer sharing 100% of KADANS state, sync, push, audio, and modals.
 
-import { MUSCLE_TR } from './muscles.js?v=45';
+import { MUSCLE_TR } from './muscles.js?v=46';
 
 const TR_MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
@@ -688,6 +688,7 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
     state, esc, ICONS, SVG_CHECK, SVG_X, SVG_CHEV, toNum, est1RM,
     getExerciseInfo, getLastPerformance, getProgressiveOverloadCoach,
     getExerciseSetupNote, getLivePeakPR, renderMiniMusclePreviewSVG,
+    getSetBadgeDisplay, getExercisePeakRecovery, renderExerciseRpeBarHTML,
   } = ctx;
 
   const exercises = state.active.exercises || [];
@@ -730,6 +731,7 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
   const setupNote = getExerciseSetupNote(ex.name);
   const isEditingNote = state.editingNoteEx === ex.name;
   const livePR = getLivePeakPR(ex.name, info);
+  const peakRec = getExercisePeakRecovery ? getExercisePeakRecovery(ex, info, last) : null;
   const isLightTheme = state.config.theme === 'daylight' || state.config.theme === 'manifesto';
 
   // Compute live est 1RM from current session or last/PR
@@ -760,23 +762,25 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
   let workNum = 0;
   const rows = ex.sets.map((s, setIdx) => {
     if (!s.warmup) workNum++;
-    const setLbl = s.warmup ? 'ısınma seti' : `Set ${workNum}`;
+    const badge = getSetBadgeDisplay
+      ? getSetBadgeDisplay(s, workNum, true)
+      : { type: s.warmup ? 'warmup' : 'normal', cls: s.warmup ? 'warmup' : '', code: s.warmup ? 'W' : String(workNum).padStart(2, '0'), label: s.warmup ? 'ısınma seti' : `Set ${workNum}` };
     const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
-    const prevTxt = s.warmup ? 'ISINMA' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
+    const prevTxt = s.warmup ? 'ISINMA' : (badge.type === 'drop' ? 'DROP' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'));
     const isNext = setIdx === firstUndoneIdx;
     const isJustChecked = Boolean(s.done && state.justCheckedSetKey === `${ex._uid || exIdx}:${setIdx}`);
     return `
       <div class="set-swipe-wrap" data-swipe-set="${exIdx}:${setIdx}">
         <button class="set-swipe-del" type="button" tabindex="-1" aria-hidden="true" data-del-set-row="${exIdx}:${setIdx}">Sil</button>
         <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
-          <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.warmup)}" aria-label="${esc(setLbl)} — ısınma durumunu değiştir">${s.warmup ? 'W' : String(workNum).padStart(2, '0')}</button>
-          <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}" aria-label="${esc(setLbl)} önceki değer: ${esc(prevTxt)}">
+          <button class="set-idx ${badge.cls}" type="button" data-toggle-warmup="${exIdx}:${setIdx}" aria-label="${esc(badge.label)}" title="Dokunarak set tipini değiştir (Normal · W Isınma · D Drop · F Tükeniş)">${badge.code}</button>
+          <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}" aria-label="Set ${workNum || 'W'} önceki değer: ${esc(prevTxt)}">
             ${esc(prevTxt)}${s.done && s.pr ? `<span class="pr-pill${isJustChecked ? ' is-new' : ''}">PR</span>` : ''}
           </button>
-          <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
-          <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
-          <button class="set-check ${s.done ? 'checked' : ''} ${isJustChecked ? 'just-checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="${esc(setLbl)} ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
-          <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="${esc(setLbl)} kaldır" title="Seti kaldır">${SVG_X}</button>
+          <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${esc(badge.label)} ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
+          <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(badge.label)} tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
+          <button class="set-check ${s.done ? 'checked' : ''} ${isJustChecked ? 'just-checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="Set ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
+          <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti kaldır" title="Seti kaldır">${SVG_X}</button>
         </div>
       </div>
     `;
@@ -788,7 +792,7 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
       ${inSuperset ? `<div class="ss-banner-row"><span class="ss-mini-badge">SÜPER SET</span><span class="caption">${ssLinkedNext ? 'Sonraki hareketle bağlı' : 'Önceki hareketle bağlı'}</span></div>` : ''}
 
       <div class="ap-ex-top-meta">
-        <span class="ap-bracket ap-ex-badge">[ ${exNumStr} · ${esc(equipLbl)} ]</span>
+        <span class="ap-bracket ap-ex-badge">[ ${exNumStr} · ${esc(equipLbl)}${peakRec ? ` · %${peakRec.roundedPct} ZİRVE` : ''} ]</span>
         <div class="ex-head-actions">
           ${!showStageNav ? `<button class="icon-quiet-btn" type="button" data-toggle-collapse="${exIdx}" title="Kartı daralt" aria-label="Kartı daralt">${ICONS.arrowUp}</button>` : ''}
           <button class="icon-quiet-btn" type="button" data-swap-ex="${exIdx}" title="Alternatif hareketle değiştir" aria-label="Alternatif hareketle değiştir">${ICONS.swap}</button>
@@ -818,8 +822,8 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
             <span class="ap-t-chip-v is-red">${livePR ? `${esc(livePR.weight)}×${esc(livePR.reps)}` : '—'}</span>
           </div>
           <div class="ap-t-chip">
-            <span class="ap-t-chip-k">1RM EST</span>
-            <span class="ap-t-chip-v is-cyan">${refRm > 0 ? `${refRm} kg` : '—'}</span>
+            <span class="ap-t-chip-k">1RM · ZİRVE</span>
+            <span class="ap-t-chip-v is-cyan">${refRm > 0 ? `${refRm} kg${peakRec ? ` (%${peakRec.roundedPct})` : ''}` : '—'}</span>
           </div>
           <div class="ap-t-chip">
             <span class="ap-t-chip-k">SON SEANS</span>
@@ -885,8 +889,11 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
       </div>
       ${rows}
 
+      ${renderExerciseRpeBarHTML ? renderExerciseRpeBarHTML(ex, exIdx) : ''}
+
       <div class="ex-add-row">
-        <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ SET EKLE</button>
+        <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ SET</button>
+        <button class="btn btn-tinted btn-sm" type="button" data-add-drop="${exIdx}" title="Ağırlığı ~%20 düşürerek Drop Set (D) ekle">+ DROP</button>
         <button class="btn btn-tinted btn-sm" type="button" data-add-warmup="${exIdx}" ${hasWarmup || hasAnyDone ? 'disabled' : ''} title="${hasWarmup ? 'Isınma seti zaten var' : 'Isınma seti ekle'}">+ ISINMA</button>
         ${(!showStageNav && allDone) ? `<button class="btn btn-sm btn-close-ex" type="button" data-toggle-collapse="${exIdx}">✓ KAPAT</button>` : ''}
       </div>
@@ -913,7 +920,7 @@ function renderApexActiveCockpit(el, ctx) {
   const {
     state, esc, SVG_CHEV, calcSets, calcVolume, formatCardioSummary,
     bindActiveWorkoutEvents, openExerciseModal, triggerHaptic, playTapPop, persistActive, renderWorkoutTab, toNum,
-    detectSetPR,
+    detectSetPR, renderActiveCardioExpandHTML,
   } = ctx;
 
   const exercises = state.active.exercises || [];
@@ -1032,15 +1039,7 @@ function renderApexActiveCockpit(el, ctx) {
           <span class="row-title">Kardiyo</span>
           <span class="row-right ${cardioFmt ? 'positive' : ''}">${esc(cardioSummary)} ${SVG_CHEV}</span>
         </button>
-        ${state.activeCardioOpen ? `
-          <div class="inset-expand">
-            <div class="grid-3">
-              <div class="field" style="margin:0;"><label for="cDur">Süre (dk)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="15" id="cDur" value="${esc(state.active.cardio.durationMin ?? '')}" /></div>
-              <div class="field" style="margin:0;"><label for="cDist">Mesafe (km)</label><input class="field-input mono" type="text" inputmode="decimal" placeholder="1.10" id="cDist" value="${esc(state.active.cardio.distanceKm ?? '')}" /></div>
-              <div class="field" style="margin:0;"><label for="cElev">Tırmanış (m)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="85" id="cElev" value="${esc(state.active.cardio.elevationM ?? '')}" /></div>
-            </div>
-          </div>
-        ` : ''}
+        ${state.activeCardioOpen ? (renderActiveCardioExpandHTML ? renderActiveCardioExpandHTML(state.active.cardio) : '') : ''}
         <button class="inset-row" id="btnToggleNote" type="button" aria-expanded="${Boolean(state.activeNoteOpen)}">
           <span class="row-title">Seans Notu</span>
           <span class="row-right ${state.active.notes?.trim() ? 'accent' : ''}">${esc(noteSummary)} ${SVG_CHEV}</span>
@@ -1315,6 +1314,7 @@ export function renderApexHistoryTab(ctx) {
                   <span>Bu hafta az çalışılan: <strong>${underworked.map((u) => esc(u.label)).join(', ')}</strong></span>
                 </div>
               ` : ''}
+              ${(!state.historySelectedMuscle && ctx.renderWeeklyMuscleTargetsHTML) ? ctx.renderWeeklyMuscleTargetsHTML(recent7d) : ''}
             </div>
           ` : activeSub === 'calendar' ? `
             ${renderActivityCalendar(all)}

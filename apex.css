@@ -2380,3 +2380,74 @@ body[data-ui="apex"] .toast {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   KADANS v46 — APEX TACTICAL HUD PARITY (Set Types, RPE, Cardio, Target Band)
+   ========================================================================== */
+
+body[data-ui="apex"] .btn-xs {
+  border-radius: 3px;
+  font-family: var(--ap-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body[data-ui="apex"] .set-idx.is-drop {
+  color: var(--ap-cyan);
+  border-color: color-mix(in srgb, var(--ap-cyan) 55%, transparent);
+  background: var(--ap-cyan-soft);
+}
+
+body[data-ui="apex"] .set-idx.is-failure {
+  color: var(--ap-red);
+  border-color: color-mix(in srgb, var(--ap-red) 60%, transparent);
+  background: var(--ap-red-soft);
+}
+
+body[data-ui="apex"] .ex-add-row [data-add-drop] {
+  border: 1px dashed color-mix(in srgb, var(--ap-cyan) 60%, transparent);
+  background: var(--ap-cyan-soft);
+  color: var(--ap-cyan);
+}
+
+body[data-ui="apex"] .ex-rpe-bar,
+body[data-ui="apex"] .cardio-tools-strip,
+body[data-ui="apex"] .cardio-telemetry-line,
+body[data-ui="apex"] .weekly-target-band,
+body[data-ui="apex"] .peak-recov-box,
+body[data-ui="apex"] .summary-calib-box,
+body[data-ui="apex"] .calib-item,
+body[data-ui="apex"] .summary-coach-box {
+  border-radius: 3px;
+  background: var(--ap-panel-2);
+  border-color: var(--ap-border);
+}
+
+body[data-ui="apex"] .ex-rpe-lbl,
+body[data-ui="apex"] .wtb-title {
+  font-family: var(--ap-font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+body[data-ui="apex"] .ex-rpe-pill,
+body[data-ui="apex"] .session-set-tag,
+body[data-ui="apex"] .rpe-inline-tag,
+body[data-ui="apex"] .cardio-est-dur-btn,
+body[data-ui="apex"] .cardio-sw-reset {
+  border-radius: 2px;
+  font-family: var(--ap-font-mono);
+}
+
+body[data-ui="apex"] .wtb-balance-bar,
+body[data-ui="apex"] .wtb-track,
+body[data-ui="apex"] .wtb-fill {
+  border-radius: 1px;
+}
+
+body[data-ui="apex"] .ap-chip.is-peak {
+  color: var(--ap-amber);
+  border-color: color-mix(in srgb, var(--ap-amber) 55%, transparent);
+  background: var(--ap-amber-soft);
+}

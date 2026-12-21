@@ -6558,3 +6558,599 @@ body[data-theme="manifesto"] .sound-sub-row {
   padding: 0 8px;
 }
 
+/* ============================================================================
+   KADANS v46 — Smart Coaching, Set Types (W/D/F), RPE, Cardio Tools,
+   Weekly Muscle Target Band, Auto-Calibration, AI Coach & Full Session Editor
+   ============================================================================ */
+
+.btn-xs {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Set Type Badges (1 / W / D / F) & + Drop Button */
+.set-idx.warmup {
+  color: var(--amber, #ff9f0a);
+  background: rgba(255, 159, 10, 0.14);
+}
+
+.set-idx.is-drop {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.15);
+}
+
+.set-idx.is-failure {
+  color: #ff6961;
+  background: rgba(255, 69, 58, 0.16);
+}
+
+body[data-theme="daylight"] .set-idx.warmup,
+body[data-theme="manifesto"] .set-idx.warmup {
+  color: #b45309;
+  background: rgba(217, 119, 6, 0.14);
+}
+
+body[data-theme="daylight"] .set-idx.is-drop,
+body[data-theme="manifesto"] .set-idx.is-drop {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.13);
+}
+
+body[data-theme="daylight"] .set-idx.is-failure,
+body[data-theme="manifesto"] .set-idx.is-failure {
+  color: #b91c1c;
+  background: rgba(220, 38, 38, 0.13);
+}
+
+.ex-add-row {
+  flex-wrap: wrap;
+}
+
+.ex-add-row [data-add-drop] {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+body[data-theme="daylight"] .ex-add-row [data-add-drop],
+body[data-theme="manifesto"] .ex-add-row [data-add-drop] {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.10);
+  border-color: rgba(2, 132, 199, 0.28);
+}
+
+.session-set-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.session-set-tag.warmup {
+  color: var(--amber, #ff9f0a);
+  background: rgba(255, 159, 10, 0.15);
+}
+
+.session-set-tag.is-drop {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.15);
+}
+
+.session-set-tag.is-failure {
+  color: #ff6961;
+  background: rgba(255, 69, 58, 0.16);
+}
+
+body[data-theme="daylight"] .session-set-tag.warmup,
+body[data-theme="manifesto"] .session-set-tag.warmup {
+  color: #b45309;
+  background: rgba(217, 119, 6, 0.14);
+}
+
+body[data-theme="daylight"] .session-set-tag.is-drop,
+body[data-theme="manifesto"] .session-set-tag.is-drop {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.13);
+}
+
+body[data-theme="daylight"] .session-set-tag.is-failure,
+body[data-theme="manifesto"] .session-set-tag.is-failure {
+  color: #b91c1c;
+  background: rgba(220, 38, 38, 0.13);
+}
+
+/* Exercise RPE / Hissiyat Selector */
+.ex-rpe-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+}
+
+.ex-rpe-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.ex-rpe-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ex-rpe-pill {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ex-rpe-pill:active {
+  transform: scale(0.96);
+}
+
+.ex-rpe-pill.is-easy.active {
+  background: var(--green-soft);
+  border-color: var(--green);
+  color: var(--green-text, var(--green));
+}
+
+.ex-rpe-pill.is-good.active {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.ex-rpe-pill.is-hard.active {
+  background: rgba(255, 69, 58, 0.16);
+  border-color: rgba(255, 69, 58, 0.55);
+  color: #ff6961;
+}
+
+body[data-theme="daylight"] .ex-rpe-pill.is-hard.active,
+body[data-theme="manifesto"] .ex-rpe-pill.is-hard.active {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.45);
+  color: #b91c1c;
+}
+
+.rpe-inline-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--blue-soft);
+  color: var(--blue);
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+/* Cardio Live Stopwatch, AI Screen Reader & Telemetry */
+.cardio-tools-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+}
+
+.cardio-stopwatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cardio-sw-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex-shrink: 0;
+}
+
+.cardio-sw-dot.is-live {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: swDotPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes swDotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.84); }
+}
+
+.cardio-sw-clock {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+}
+
+.cardio-sw-reset {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cardio-ocr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cardio-telemetry-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--blue-soft);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.cardio-est-dur-btn {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--blue);
+  background: var(--surface);
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Weekly Muscle Volume Target Band & PPL Balance Bar */
+.weekly-target-band {
+  margin-top: 12px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+}
+
+.wtb-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.wtb-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.wtb-ppl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.wtb-balance-bar {
+  display: flex;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-3);
+  margin-bottom: 11px;
+  gap: 2px;
+}
+
+.wtb-seg {
+  height: 100%;
+  min-width: 4px;
+  transition: width 0.3s ease;
+}
+
+.wtb-seg.is-push { background: var(--blue); }
+.wtb-seg.is-pull { background: var(--green); }
+.wtb-seg.is-legs { background: var(--amber, #ff9f0a); }
+
+.wtb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 11px;
+}
+
+.wtb-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wtb-item-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11.5px;
+}
+
+.wtb-m-name {
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wtb-m-val {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.wtb-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.wtb-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--blue);
+  transition: width 0.3s ease;
+}
+
+.wtb-item.is-optimal .wtb-fill {
+  background: var(--green);
+}
+
+.wtb-item.is-optimal .wtb-m-val {
+  color: var(--green-text, var(--green));
+}
+
+.wtb-item.is-low .wtb-fill {
+  background: var(--amber, #ff9f0a);
+}
+
+/* Peak PR Recovery Box, Post-Workout Auto-Calibration & AI Session Coach */
+.peak-recov-box {
+  margin-bottom: 12px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+}
+
+.summary-calib-box,
+.summary-coach-box {
+  margin-top: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+}
+
+.summary-calib-box {
+  border-color: var(--hairline-strong, var(--hairline));
+}
+
+.calib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 10px 0;
+}
+
+.calib-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  cursor: pointer;
+}
+
+.calib-chk {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+  flex-shrink: 0;
+}
+
+.calib-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.calib-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calib-reason {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 1px;
+}
+
+.calib-weights {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--green-text, var(--green));
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.calib-old {
+  color: var(--text-3);
+  font-weight: 600;
+  text-decoration: line-through;
+  margin-right: 3px;
+}
+
+.summary-coach-output {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text);
+}
+
+.coach-res-headline {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.coach-res-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--text-2);
+}
+
+/* Full Past-Session Editor (#sessionModal) */
+.session-full-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.session-ex-card.is-editing {
+  border: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sedit-set-head {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr 30px;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 2px 0;
+}
+
+.sedit-set-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr 30px;
+  gap: 6px;
+  align-items: center;
+}
+
+.sedit-set-row .set-idx {
+  width: 36px;
+  height: 38px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+
+.sedit-set-row .set-input {
+  height: 38px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+
+.sedit-add-ex-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Manifesto brutalist sharp-corner parity for v46 components */
+body[data-theme="manifesto"] .btn-xs,
+body[data-theme="manifesto"] .ex-rpe-bar,
+body[data-theme="manifesto"] .ex-rpe-pill,
+body[data-theme="manifesto"] .rpe-inline-tag,
+body[data-theme="manifesto"] .session-set-tag,
+body[data-theme="manifesto"] .cardio-tools-strip,
+body[data-theme="manifesto"] .cardio-telemetry-line,
+body[data-theme="manifesto"] .cardio-est-dur-btn,
+body[data-theme="manifesto"] .cardio-sw-reset,
+body[data-theme="manifesto"] .weekly-target-band,
+body[data-theme="manifesto"] .wtb-balance-bar,
+body[data-theme="manifesto"] .wtb-track,
+body[data-theme="manifesto"] .wtb-fill,
+body[data-theme="manifesto"] .peak-recov-box,
+body[data-theme="manifesto"] .summary-calib-box,
+body[data-theme="manifesto"] .calib-item,
+body[data-theme="manifesto"] .summary-coach-box,
+body[data-theme="manifesto"] .sedit-set-row .set-idx,
+body[data-theme="manifesto"] .sedit-set-row .set-input {
+  border-radius: 0;
+}

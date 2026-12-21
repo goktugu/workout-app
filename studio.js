@@ -664,6 +664,7 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
   const {
     state, esc, ICONS, SVG_CHECK, SVG_X, SVG_CHEV, toNum,
     getExerciseInfo, getLastPerformance, getProgressiveOverloadCoach, getExerciseSetupNote, getLivePeakPR,
+    getSetBadgeDisplay, getExercisePeakRecovery, renderExerciseRpeBarHTML,
   } = ctx;
 
   const exercises = state.active.exercises || [];
@@ -711,6 +712,8 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
   else if (info.targetW1) metaBits.push(`Hedef ${info.targetW1} kg`);
   const livePR = getLivePeakPR(ex.name, info);
   if (livePR) metaBits.push(`PR ${livePR.weight}×${livePR.reps}`);
+  const peakRec = getExercisePeakRecovery ? getExercisePeakRecovery(ex, info, last) : null;
+  if (peakRec) metaBits.push(peakRec.label);
 
   const firstUndoneIdx = ex.sets.findIndex((x) => !x.done);
   const targetNudgeIdx = firstUndoneIdx >= 0 ? firstUndoneIdx : ex.sets.length - 1;
@@ -721,23 +724,25 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
   let workNum = 0;
   const rows = ex.sets.map((s, setIdx) => {
     if (!s.warmup) workNum++;
-    const setLbl = s.warmup ? 'ısınma seti' : `Set ${workNum}`;
+    const badge = getSetBadgeDisplay
+      ? getSetBadgeDisplay(s, workNum, false)
+      : { type: s.warmup ? 'warmup' : 'normal', cls: s.warmup ? 'warmup' : '', code: s.warmup ? 'W' : String(workNum), label: s.warmup ? 'ısınma seti' : `Set ${workNum}` };
     const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
-    const prevTxt = s.warmup ? 'Isınma' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—');
+    const prevTxt = s.warmup ? 'Isınma' : (badge.type === 'drop' ? 'Drop' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'));
     const isNext = setIdx === firstUndoneIdx;
     const isJustChecked = Boolean(s.done && state.justCheckedSetKey === `${ex._uid || exIdx}:${setIdx}`);
     return `
       <div class="set-swipe-wrap" data-swipe-set="${exIdx}:${setIdx}">
         <button class="set-swipe-del" type="button" tabindex="-1" aria-hidden="true" data-del-set-row="${exIdx}:${setIdx}">Sil</button>
         <div class="set-row ${s.done ? 'done' : ''} ${isNext ? 'is-next' : ''}">
-          <button class="set-idx ${s.warmup ? 'warmup' : ''}" type="button" data-toggle-warmup="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.warmup)}" aria-label="${esc(setLbl)} — ısınma durumunu değiştir">${s.warmup ? 'W' : workNum}</button>
-          <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}" aria-label="${esc(setLbl)} önceki değer: ${esc(prevTxt)}">
+          <button class="set-idx ${badge.cls}" type="button" data-toggle-warmup="${exIdx}:${setIdx}" aria-label="${esc(badge.label)}" title="Dokunarak set tipini değiştir (Normal · W Isınma · D Drop · F Tükeniş)">${badge.code}</button>
+          <button class="prev-btn" type="button" data-copy-prev="${exIdx}:${setIdx}:${esc(prevSet ? prevSet.weight : '')}:${esc(prevSet ? prevSet.reps : '')}" aria-label="Set ${workNum || 'W'} önceki değer: ${esc(prevTxt)}">
             ${esc(prevTxt)}${s.done && s.pr ? `<span class="pr-pill${isJustChecked ? ' is-new' : ''}">PR</span>` : ''}
           </button>
-          <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
-          <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(setLbl)} tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
-          <button class="set-check ${s.done ? 'checked' : ''} ${isJustChecked ? 'just-checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="${esc(setLbl)} ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
-          <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="${esc(setLbl)} kaldır" title="Seti kaldır">${SVG_X}</button>
+          <input class="set-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${esc(badge.label)} ağırlık (kg)" value="${esc(s.weight ?? '')}" data-set-field="${exIdx}:${setIdx}:weight" />
+          <input class="set-input" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="${esc(badge.label)} tekrar" value="${esc(s.reps ?? '')}" data-set-field="${exIdx}:${setIdx}:reps" />
+          <button class="set-check ${s.done ? 'checked' : ''} ${isJustChecked ? 'just-checked' : ''}" type="button" data-toggle-done="${exIdx}:${setIdx}" aria-pressed="${Boolean(s.done)}" aria-label="Set ${s.done ? 'tamamlandı, geri al' : 'tamamla'}">${SVG_CHECK}</button>
+          <button class="set-del-btn" type="button" data-del-set-row="${exIdx}:${setIdx}" aria-label="Seti kaldır" title="Seti kaldır">${SVG_X}</button>
         </div>
       </div>
     `;
@@ -818,8 +823,11 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
       </div>
       ${rows}
 
+      ${renderExerciseRpeBarHTML ? renderExerciseRpeBarHTML(ex, exIdx) : ''}
+
       <div class="ex-add-row">
-        <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ Set Ekle</button>
+        <button class="btn btn-tinted btn-sm" style="flex:1;" type="button" data-add-set="${exIdx}">+ Set</button>
+        <button class="btn btn-tinted btn-sm" type="button" data-add-drop="${exIdx}" title="Ağırlığı ~%20 düşürerek Drop Set (D) ekle">+ Drop</button>
         <button class="btn btn-tinted btn-sm" type="button" data-add-warmup="${exIdx}" ${hasWarmup || hasAnyDone ? 'disabled' : ''} title="${hasWarmup ? 'Isınma seti zaten var' : 'Isınma seti ekle'}">+ Isınma</button>
         ${(!showStageNav && allDone) ? `<button class="btn btn-sm btn-close-ex" type="button" data-toggle-collapse="${exIdx}">✓ Kapat</button>` : ''}
       </div>
@@ -838,7 +846,7 @@ function renderAtelierActiveCockpit(el, ctx) {
   const {
     state, esc, SVG_CHEV, fmtDuration, calcSets, calcVolume, formatCardioSummary,
     bindActiveWorkoutEvents, openExerciseModal, triggerHaptic, playTapPop, persistActive, renderWorkoutTab, toNum,
-    detectSetPR,
+    detectSetPR, renderActiveCardioExpandHTML,
   } = ctx;
 
   const exercises = state.active.exercises || [];
@@ -958,15 +966,7 @@ function renderAtelierActiveCockpit(el, ctx) {
           <span class="row-title">Kardiyo</span>
           <span class="row-right ${cardioFmt ? 'positive' : ''}">${esc(cardioSummary)} ${SVG_CHEV}</span>
         </button>
-        ${state.activeCardioOpen ? `
-          <div class="inset-expand">
-            <div class="grid-3">
-              <div class="field" style="margin:0;"><label for="cDur">Süre (dk)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="15" id="cDur" value="${esc(state.active.cardio.durationMin ?? '')}" /></div>
-              <div class="field" style="margin:0;"><label for="cDist">Mesafe (km)</label><input class="field-input mono" type="text" inputmode="decimal" placeholder="1.10" id="cDist" value="${esc(state.active.cardio.distanceKm ?? '')}" /></div>
-              <div class="field" style="margin:0;"><label for="cElev">Tırmanış (m)</label><input class="field-input mono" type="text" inputmode="numeric" placeholder="85" id="cElev" value="${esc(state.active.cardio.elevationM ?? '')}" /></div>
-            </div>
-          </div>
-        ` : ''}
+        ${state.activeCardioOpen ? (renderActiveCardioExpandHTML ? renderActiveCardioExpandHTML(state.active.cardio) : '') : ''}
         <button class="inset-row" id="btnToggleNote" type="button" aria-expanded="${Boolean(state.activeNoteOpen)}">
           <span class="row-title">Seans Notu</span>
           <span class="row-right ${state.active.notes?.trim() ? 'accent' : ''}">${esc(noteSummary)} ${SVG_CHEV}</span>
@@ -1265,6 +1265,7 @@ export function renderAtelierHistoryTab(ctx) {
                     <span>Bu hafta az çalışılan: <strong>${underworked.map((u) => esc(u.label)).join(', ')}</strong></span>
                   </div>
                 ` : ''}
+                ${(!state.historySelectedMuscle && ctx.renderWeeklyMuscleTargetsHTML) ? ctx.renderWeeklyMuscleTargetsHTML(recent7d) : ''}
               `}
             </div>
           ` : state.historyChartMode === 'calendar' ? `
