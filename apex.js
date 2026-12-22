@@ -1,7 +1,7 @@
-// KADANS · APEX HUD UI Module (v46)
+// KADANS · APEX HUD UI Module (v47)
 // Independent 3rd tactical/biomechanical telemetry UI layer sharing 100% of KADANS state, sync, push, audio, and modals.
 
-import { MUSCLE_TR } from './muscles.js?v=46';
+import { MUSCLE_TR } from './muscles.js?v=47';
 
 const TR_MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 

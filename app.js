@@ -1,8 +1,8 @@
-// KADANS PWA v46 — Smart Coach, Set Intelligence, AI OCR & Modular Architecture
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=46';
-import { EXERCISE_META } from './exercise-meta.js?v=46';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=46';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=46';
+// KADANS PWA v47 — Bulletproof Web Push, Instant Rest Dispatch & Audio Recovery
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=47';
+import { EXERCISE_META } from './exercise-meta.js?v=47';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=47';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=47';
 import {
   toNum,
   parseOptNum,
@@ -31,23 +31,23 @@ import {
   computeMovingAverageWeight,
   buildPlateBreakdown,
   workoutsToCSV,
-} from './analytics.js?v=46';
+} from './analytics.js?v=47';
 import {
   unionLocalWins,
   mergeWorkoutsWithRemote,
   mergeMeasurementsWithRemote,
   applyTemplateRotationById,
   mergeCatalogWithRemote,
-} from './sync.js?v=46';
+} from './sync.js?v=47';
 import {
   idbSet,
   hydrateWorkoutsFromIDB,
   estimateStorageStats,
-} from './storage-idb.js?v=46';
+} from './storage-idb.js?v=47';
 import {
   extractCardioFromTreadmillPhoto,
   generateSessionCoachAnalysis,
-} from './ai.js?v=46';
+} from './ai.js?v=47';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -55,13 +55,13 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=46';
+} from './studio.js?v=47';
 import {
   renderApexHeader,
   renderApexWorkoutTab,
   renderApexHistoryTab,
   renderApexBodyTab,
-} from './apex.js?v=46';
+} from './apex.js?v=47';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -162,6 +162,7 @@ const DEFAULT_CONFIG = {
   soundMode: 'ambient',
   haptic: true,
   notify: false,
+  keepPushForeground: false,
   pushApiKey: '',
   geminiApiKey: '',
   ntfyTopic: '',
@@ -348,6 +349,7 @@ const state = {
   aiFormOpen: false,
   webPushSub: null,
   webPushBusy: false,
+  webPushDiag: '',
   activeCardioOpen: false,
   activeNoteOpen: false,
   atelierActiveView: 'focus',
@@ -2197,6 +2199,7 @@ function renderWeeklyMuscleTargetsHTML(recent7dWorkouts) {
 let silentUnlockBuf = null;
 let cachedChimeWavUri = null;
 let htmlChimeAudio = null;
+let audioCtxNeedsReset = false;
 
 function getSoundMode() {
   return state.config.soundMode === 'playback' ? 'playback' : 'ambient';
@@ -2221,16 +2224,27 @@ function getAudioCtx() {
     applyAudioSessionMode();
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
-    if (state.audioCtx && state.audioCtx.state === 'closed') {
+    if (state.audioCtx && (state.audioCtx.state === 'closed' || audioCtxNeedsReset)) {
+      const stale = state.audioCtx;
       state.audioCtx = null;
       silentUnlockBuf = null;
+      audioCtxNeedsReset = false;
+      try {
+        if (stale.state !== 'closed') stale.close().catch(() => {});
+      } catch {}
     }
     if (!state.audioCtx) {
       const ctx = new AudioCtx();
       ctx.onstatechange = () => {
-        if (state.audioCtx === ctx && ctx.state === 'closed') {
+        if (state.audioCtx !== ctx) return;
+        if (ctx.state === 'closed') {
           state.audioCtx = null;
           silentUnlockBuf = null;
+          audioCtxNeedsReset = false;
+        } else if (ctx.state === 'interrupted') {
+          audioCtxNeedsReset = true;
+        } else if (ctx.state === 'running') {
+          audioCtxNeedsReset = false;
         }
       };
       state.audioCtx = ctx;
@@ -2505,7 +2519,31 @@ async function releaseWakeLock() {
 let ntfyAdjustTimeout = null;
 let ntfyOpGen = 0;
 let webPushSeq = Date.now();
+let pushFailWarnedOnce = false;
+let webPushInFlightEndAt = 0;
 const NTFY_REST_SEQ = 'workout-rest';
+
+function nowClockHMS() {
+  const d = new Date();
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+}
+
+function getPushProviderLabel(endpoint = '') {
+  const e = String(endpoint || '').toLowerCase();
+  if (e.includes('web.push.apple.com')) return 'Apple Push';
+  if (e.includes('fcm.googleapis.com') || e.includes('android.googleapis.com')) return 'FCM';
+  if (e.includes('mozilla.com')) return 'Mozilla Push';
+  if (e.includes('windows.com')) return 'Windows Push';
+  return 'Web Push';
+}
+
+function isPushSubExpiredResponse(res, bodyData) {
+  if (!res) return false;
+  if (res.status === 410) return true;
+  const up = Number(bodyData?.status);
+  if (res.status === 502 && (up === 400 || up === 403 || up === 404 || up === 410)) return true;
+  return false;
+}
 
 function nextWebPushSeq() {
   webPushSeq = Math.max(Date.now(), webPushSeq + 1);
@@ -2517,6 +2555,29 @@ function pushWorkerHeaders() {
   const key = String(state.config.pushApiKey || '').trim();
   if (key) headers['X-Kadans-Key'] = key;
   return headers;
+}
+
+async function pushWorkerFetch(path, payload, extraOpts = {}) {
+  const bodyStr = JSON.stringify(payload);
+  const url = `${PUSH_WORKER_URL}${path}`;
+  try {
+    return await fetch(url, {
+      method: 'POST',
+      headers: pushWorkerHeaders(),
+      body: bodyStr,
+      ...extraOpts,
+    });
+  } catch (err) {
+    if (String(state.config.pushApiKey || '').trim()) {
+      return await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: bodyStr,
+        ...extraOpts,
+      });
+    }
+    throw err;
+  }
 }
 
 function urlBase64ToUint8Array(base64String) {
@@ -2557,10 +2618,20 @@ async function syncWebPushState() {
     if (state.webPushSub && Notification.permission === 'granted' && state.config.nativePush !== false) {
       state.config.nativePush = true;
       saveJSON(STORAGE_KEYS.CONFIG, state.config);
-    }
-    if (!state.webPushSub && state.config.nativePush) {
+    } else if (!state.webPushSub && state.config.nativePush && Notification.permission === 'granted') {
+      const recovered = await resubscribeNativeWebPush();
+      if (recovered?.endpoint) {
+        state.webPushDiag = `Abonelik yenilendi · ${nowClockHMS()}`;
+      } else {
+        state.config.nativePush = false;
+        saveJSON(STORAGE_KEYS.CONFIG, state.config);
+        state.webPushDiag = 'Abonelik yenilenemedi — Yeniden Aç';
+        showToast('KADANS bildirim aboneliği yenilenemedi — Ayarlardan yeniden aç', 4800);
+      }
+    } else if (!state.webPushSub && state.config.nativePush && Notification.permission === 'denied') {
       state.config.nativePush = false;
       saveJSON(STORAGE_KEYS.CONFIG, state.config);
+      state.webPushDiag = 'İzin engelli';
     }
     renderSettingsTab();
   } catch {}
@@ -2602,6 +2673,7 @@ async function enableNativeWebPush() {
   try {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') {
+      state.webPushDiag = 'Bildirim izni verilmedi';
       showToast('Bildirim izni verilmedi — Ayarlar → KADANS → Bildirimler’i kontrol et', 3800);
       return false;
     }
@@ -2624,13 +2696,16 @@ async function enableNativeWebPush() {
 
     state.webPushSub = sub.toJSON();
     state.config.nativePush = true;
+    state.webPushDiag = `Abonelik hazır · ${nowClockHMS()}`;
     pushAuthWarnedOnce = false;
+    pushFailWarnedOnce = false;
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
     triggerHaptic('success');
     showToast('KADANS bildirimleri açıldı!', 2800);
     return true;
   } catch (err) {
     console.error('Web Push enable error:', err);
+    state.webPushDiag = 'Kurulum hatası';
     showToast('Bildirim kurulumu başarısız oldu', 3200);
     return false;
   } finally {
@@ -2650,6 +2725,7 @@ async function disableNativeWebPush() {
       if (sub) await sub.unsubscribe();
     }
     state.webPushSub = null;
+    state.webPushDiag = '';
     state.config.nativePush = false;
     saveJSON(STORAGE_KEYS.CONFIG, state.config);
     triggerHaptic('light');
@@ -2678,24 +2754,32 @@ async function ensureActivePushSub() {
 async function scheduleNativeWebPush(delaySec, exerciseName = '', retriedAfter410 = false) {
   if (!state.config.nativePush) return false;
   const seq = nextWebPushSeq();
-  const sub = await ensureActivePushSub();
   const sec = Math.round(delaySec);
-  if (!sub?.endpoint || sec < 3 || seq !== webPushSeq) return false;
+  if (sec < 3) return false;
+  const timerEndAt = state.timer?.endAt || 0;
+  webPushInFlightEndAt = timerEndAt;
   try {
-    const res = await fetch(`${PUSH_WORKER_URL}/schedule`, {
-      method: 'POST',
-      headers: pushWorkerHeaders(),
-      keepalive: true,
-      body: JSON.stringify({
+    const sub = state.webPushSub?.endpoint ? state.webPushSub : await ensureActivePushSub();
+    if (!sub?.endpoint || seq !== webPushSeq) return false;
+    const res = await pushWorkerFetch(
+      '/schedule',
+      {
         subscription: sub,
         delaySec: sec,
         seq,
         title: 'KADANS · Süre Doldu!',
         body: exerciseName ? `${exerciseName} — Sıradaki sete hazırsın.` : 'Dinlenme bitti, sıradaki sete hazırsın.',
         tag: 'kadans-rest',
-      }),
-    });
-    if (res.status === 410) {
+      },
+      { keepalive: true }
+    );
+    if (res.ok) {
+      state.webPushDiag = `Planlandı (${sec}s · ${nowClockHMS()})`;
+      pushFailWarnedOnce = false;
+      return true;
+    }
+    const errData = await res.json().catch(() => null);
+    if (isPushSubExpiredResponse(res, errData)) {
       if (!retriedAfter410) {
         const fresh = await resubscribeNativeWebPush();
         if (fresh?.endpoint) {
@@ -2706,6 +2790,7 @@ async function scheduleNativeWebPush(delaySec, exerciseName = '', retriedAfter41
       }
       state.webPushSub = null;
       state.config.nativePush = false;
+      state.webPushDiag = `Abonelik süresi doldu (${errData?.status || res.status})`;
       saveJSON(STORAGE_KEYS.CONFIG, state.config);
       renderSettingsTab();
       showToast('Bildirim aboneliğinin süresi doldu — Ayarlardan yeniden aç', 5500);
@@ -2713,12 +2798,25 @@ async function scheduleNativeWebPush(delaySec, exerciseName = '', retriedAfter41
     }
     if (res.status === 401 && !pushAuthWarnedOnce) {
       pushAuthWarnedOnce = true;
+      state.webPushDiag = 'Worker anahtarı geçersiz (401)';
       showToast('Push Worker anahtarı geçersiz veya eksik — Ayarlardan kontrol et', 5500);
       return false;
     }
-    return res.ok;
-  } catch {
+    state.webPushDiag = `Planlama hatası (${errData?.status || res.status})`;
+    if (!pushFailWarnedOnce) {
+      pushFailWarnedOnce = true;
+      showToast('Kilit ekranı bildirimi planlanamadı — Ayarlardan test et', 4500);
+    }
     return false;
+  } catch {
+    state.webPushDiag = `Bağlantı hatası · ${nowClockHMS()}`;
+    if (!pushFailWarnedOnce) {
+      pushFailWarnedOnce = true;
+      showToast('Kilit ekranı bildirimi planlanamadı — Ayarlardan test et', 4500);
+    }
+    return false;
+  } finally {
+    if (webPushInFlightEndAt === timerEndAt) webPushInFlightEndAt = 0;
   }
 }
 
@@ -2729,47 +2827,51 @@ async function cancelNativeWebPush() {
   const endpoint = sub?.endpoint;
   if (!endpoint) return;
   try {
-    await fetch(`${PUSH_WORKER_URL}/cancel`, {
-      method: 'POST',
-      headers: pushWorkerHeaders(),
-      keepalive: true,
-      body: JSON.stringify({ endpoint, seq }),
-    });
+    await pushWorkerFetch('/cancel', { endpoint, seq }, { keepalive: true });
   } catch {}
 }
 
 async function testNativeWebPush(delaySec = 5) {
-  const sub = await ensureActivePushSub();
+  const sub = state.webPushSub?.endpoint ? state.webPushSub : await ensureActivePushSub();
   if (!sub?.endpoint) {
-    showToast('Önce KADANS Bildirimlerini aç');
-    return false;
+    state.webPushDiag = 'Aktif abonelik yok';
+    return { ok: false, status: 0, upstreamStatus: 0, resubscribed: false, error: 'Önce KADANS Bildirimlerini aç' };
   }
   try {
-    const res = await fetch(`${PUSH_WORKER_URL}/test`, {
-      method: 'POST',
-      headers: pushWorkerHeaders(),
-      body: JSON.stringify({ subscription: sub, delaySec }),
-    });
-    if (res.status === 410) {
+    const res = await pushWorkerFetch('/test', { subscription: sub, delaySec });
+    const data = await res.json().catch(() => null);
+    if (isPushSubExpiredResponse(res, data)) {
       const fresh = await resubscribeNativeWebPush();
       if (fresh?.endpoint) {
-        const retry = await fetch(`${PUSH_WORKER_URL}/test`, {
-          method: 'POST',
-          headers: pushWorkerHeaders(),
-          body: JSON.stringify({ subscription: fresh, delaySec }),
-        });
-        return retry.ok;
+        const retry = await pushWorkerFetch('/test', { subscription: fresh, delaySec });
+        const retryData = await retry.json().catch(() => null);
+        if (retry.ok) {
+          state.webPushDiag = `Abonelik yenilendi · Test OK (${nowClockHMS()})`;
+          pushFailWarnedOnce = false;
+          return { ok: true, status: retry.status, upstreamStatus: 0, resubscribed: true, error: '' };
+        }
+        const retryUp = Number(retryData?.status || 0);
+        state.webPushDiag = retryUp ? `APNs ${retryUp} · ${nowClockHMS()}` : `HTTP ${retry.status} · ${nowClockHMS()}`;
+        return { ok: false, status: retry.status, upstreamStatus: retryUp, resubscribed: true, error: retryData?.error || `HTTP ${retry.status}` };
       }
-      showToast('Bildirim aboneliği yenilenemedi — kapatıp tekrar aç', 4500);
-      return false;
+      state.webPushDiag = `Yenilenemedi (${data?.status || res.status})`;
+      return { ok: false, status: res.status, upstreamStatus: Number(data?.status || 0), resubscribed: false, error: 'Bildirim aboneliği yenilenemedi — kapatıp tekrar aç' };
     }
     if (res.status === 401) {
-      showToast('Push Worker anahtarı geçersiz veya eksik', 4500);
-      return false;
+      state.webPushDiag = 'Worker anahtarı geçersiz (401)';
+      return { ok: false, status: 401, upstreamStatus: 0, resubscribed: false, error: 'Push Worker anahtarı geçersiz veya eksik' };
     }
-    return res.ok;
+    if (res.ok) {
+      state.webPushDiag = delaySec > 0 ? `5s test planlandı (${nowClockHMS()})` : `Anında test gönderildi (${nowClockHMS()})`;
+      pushFailWarnedOnce = false;
+      return { ok: true, status: res.status, upstreamStatus: 0, resubscribed: false, error: '' };
+    }
+    const up = Number(data?.status || 0);
+    state.webPushDiag = up ? `APNs ${up} · ${nowClockHMS()}` : `HTTP ${res.status} · ${nowClockHMS()}`;
+    return { ok: false, status: res.status, upstreamStatus: up, resubscribed: false, error: data?.error || `HTTP ${res.status}` };
   } catch {
-    return false;
+    state.webPushDiag = `Bağlantı hatası · ${nowClockHMS()}`;
+    return { ok: false, status: 0, upstreamStatus: 0, resubscribed: false, error: 'Push sunucusuna bağlanılamadı' };
   }
 }
 
@@ -2798,7 +2900,7 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, 
   await cancelNtfyPush(seqId);
   if (isRest && (myGen !== ntfyOpGen || !state.timer.endAt)) return false;
   try {
-    const iconUrl = new URL('./icon-192.png?v=46', location.href).href;
+    const iconUrl = new URL('./icon-192.png?v=47', location.href).href;
     const clickUrl = new URL('./', location.href).href;
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -2833,6 +2935,18 @@ function dismissRestDoneAlert() {
   renderRestBanner();
 }
 
+function dispatchRestPushForCurrentTimer() {
+  const timerEnd = state.timer?.endAt || 0;
+  const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
+  if (!timerEnd || remSec < 4) return;
+  scheduleNativeWebPush(remSec, state.timer.exerciseName).then((ok) => {
+    if (ok && state.timer.endAt === timerEnd && !state.timer.fgPushCancelled) {
+      state.timer.remotePushScheduled = true;
+      saveJSON(STORAGE_KEYS.TIMER, state.timer);
+    }
+  });
+}
+
 function tickRestTimer() {
   if (!state.timer.endAt) {
     renderRestBanner();
@@ -2840,7 +2954,10 @@ function tickRestTimer() {
   }
   const remMs = getRestRemainingMs();
   // App is open and visible right before 00:00 -> quietly cancel remote lock-screen push to avoid duplicate banner
+  // Skip cancelling if user enabled "Ekran Açıkken de Bildirim" or turned off in-app sounds.
+  const shouldCancelFgPush = !state.config.keepPushForeground && state.config.sound !== false;
   if (
+    shouldCancelFgPush &&
     remMs > 0 &&
     remMs <= 2500 &&
     document.visibilityState === 'visible' &&
@@ -2913,18 +3030,7 @@ function startRestTimer(seconds, exerciseName = '', restLabel = 'DİNLENME') {
   state.restInterval = setInterval(tickRestTimer, 250);
 
   if (isNativeWebPushEnabled()) {
-    ntfyAdjustTimeout = setTimeout(() => {
-      const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
-      const timerEnd = state.timer.endAt;
-      if (remSec >= 4) {
-        scheduleNativeWebPush(remSec, state.timer.exerciseName).then((ok) => {
-          if (ok && state.timer.endAt === timerEnd && !state.timer.fgPushCancelled) {
-            state.timer.remotePushScheduled = true;
-            saveJSON(STORAGE_KEYS.TIMER, state.timer);
-          }
-        });
-      }
-    }, 200);
+    dispatchRestPushForCurrentTimer();
   } else if (cleanNtfyTopic(state.config.ntfyTopic)) {
     ntfyAdjustTimeout = setTimeout(() => {
       const remSec = Math.ceil(getRestRemainingMs() / 1000) + 1;
@@ -7769,17 +7875,36 @@ function renderSettingsTab() {
       <div class="inset-row static">
         <div>
           <div class="row-title">KADANS Bildirimleri</div>
-          <div class="row-sub">${isNativeWebPushActive() ? 'Aktif · Kendi KADANS logosuyla kilit ekranı' : 'Kendi logosuyla kilit ekranı bildirimi (ntfy gerekmez)'}</div>
+          <div class="row-sub">${(() => {
+            if (isNativeWebPushActive()) {
+              return esc(`Aktif · ${getPushProviderLabel(state.webPushSub?.endpoint)}${state.webPushDiag ? ` · ${state.webPushDiag}` : ''}`);
+            }
+            if (isIOSDevice() && !isStandalonePWA()) return 'iPhone’da Ana Ekrana Ekle üzerinden aç';
+            if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return 'İzin engelli — iPhone Ayarlar → Bildirimler → KADANS';
+            if (!supportsNativeWebPush()) return 'Bu tarayıcı yerel web bildirimini desteklemiyor';
+            return esc(state.webPushDiag || 'Kendi logosuyla kilit ekranı bildirimi (ntfy gerekmez)');
+          })()}</div>
         </div>
         ${isNativeWebPushActive()
           ? `<button id="btnDisableWebPush" class="btn btn-tinted btn-sm" style="min-height:40px; padding:0 14px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>Kapat</button>`
           : `<button id="btnEnableWebPush" class="btn btn-primary btn-sm" style="min-height:40px; padding:0 16px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>${state.webPushBusy ? '…' : 'Aç'}</button>`}
       </div>
       ${isNativeWebPushActive() ? `
-        <div class="inset-row static" style="padding-top:8px; padding-bottom:10px;">
-          <div class="row-sub" style="color:var(--green-text);">Kilit ekranı hazır — hemen deneyebilirsin</div>
-          <button id="btnTestWebPush" class="btn btn-tinted btn-sm" style="min-height:40px; padding:0 12px;" type="button">Test Et (5 sn)</button>
+        <div class="sound-sub-row">
+          <div class="sound-sub-controls push-sub-actions">
+            <button id="btnTestWebPushNow" class="btn btn-primary btn-sm" style="min-height:40px; padding:0 12px;" type="button">Anında Test</button>
+            <button id="btnTestWebPush" class="btn btn-tinted btn-sm" style="min-height:40px; padding:0 12px;" type="button">Kilit Ekranı (5s)</button>
+            <button id="btnRefreshWebPush" class="btn btn-tinted btn-sm" style="min-height:40px; padding:0 12px;" type="button" ${state.webPushBusy ? 'disabled' : ''}>Yenile</button>
+          </div>
+          <div class="row-sub">Anında Test gerçek teslimatı doğrular; abonelik eskidiyse otomatik yeniler.</div>
         </div>
+        <label class="inset-row static switch-row" for="swKeepPushFg">
+          <div>
+            <div class="row-title">Ekran Açıkken de Bildirim</div>
+            <div class="row-sub">Ekran kilitli olmasa da (sessiz mod / Apple Watch) sistem bildirimi gönderir</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="swKeepPushFg" ${state.config.keepPushForeground ? 'checked' : ''} /><span class="slider"></span></span>
+        </label>
       ` : ''}
       <button class="inset-row" id="btnToggleNtfyForm" type="button">
         <div>
@@ -7897,7 +8022,7 @@ function renderSettingsTab() {
     </div>
     ${(() => {
       const st = estimateStorageStats(state.workouts);
-      return `<div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v46 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'} · ${st.workoutCount} seans${st.idbSupported ? ' · IDB Arşiv Aktif' : ''}</div>`;
+      return `<div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v47 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'} · ${st.workoutCount} seans${st.idbSupported ? ' · IDB Arşiv Aktif' : ''}</div>`;
     })()}
   `;
 
@@ -7913,18 +8038,68 @@ function renderSettingsTab() {
     disableNativeWebPush();
   });
 
+  el.querySelector('#btnRefreshWebPush')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    enableNativeWebPush();
+  });
+
+  el.querySelector('#swKeepPushFg')?.addEventListener('change', (e) => {
+    state.config.keepPushForeground = e.target.checked;
+    saveJSON(STORAGE_KEYS.CONFIG, state.config);
+    triggerHaptic('light');
+    showToast(
+      e.target.checked
+        ? 'Ekran açıkken de sistem bildirimi gönderilecek'
+        : 'Ekran açıkken çift bildirim önleme aktif'
+    );
+  });
+
+  el.querySelector('#btnTestWebPushNow')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    triggerHaptic('light');
+    const res = await testNativeWebPush(0);
+    if (res.ok) {
+      showToast(
+        res.resubscribed
+          ? 'Abonelik yenilendi ve bildirim gönderildi!'
+          : 'Anında bildirim gönderildi — üstten gelmeli!',
+        4000
+      );
+    } else {
+      showToast(
+        res.upstreamStatus
+          ? `Bildirim reddedildi (Kod ${res.upstreamStatus}) — Yenile’ye bas`
+          : (res.error || 'Bildirim gönderilemedi — Yenile’ye bas'),
+        4800
+      );
+    }
+    renderSettingsTab();
+  });
+
   el.querySelector('#btnTestWebPush')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     if (btn.disabled) return;
     btn.disabled = true;
     triggerHaptic('light');
-    const ok = await testNativeWebPush(5);
-    if (ok) {
-      showToast('5 sn içinde gelecek — şimdi ekranı kilitle!', 3800);
+    const res = await testNativeWebPush(5);
+    if (res.ok) {
+      showToast(
+        res.resubscribed
+          ? 'Abonelik yenilendi · 5 sn içinde gelecek — ekranı kilitle!'
+          : '5 sn içinde gelecek — şimdi ekranı kilitle!',
+        4000
+      );
     } else {
-      showToast('Test bildirimi gönderilemedi');
+      showToast(
+        res.upstreamStatus
+          ? `Bildirim reddedildi (Kod ${res.upstreamStatus}) — Yenile’ye bas`
+          : (res.error || 'Test bildirimi gönderilemedi — Yenile’ye bas'),
+        4800
+      );
     }
-    setTimeout(() => { btn.disabled = false; }, 4500);
+    renderSettingsTab();
   });
 
   el.querySelector('#btnSettingsThemes')?.addEventListener('click', () => {
@@ -9258,12 +9433,14 @@ async function init() {
   initKeyboardViewportGuard();
   applyAudioSessionMode();
   const autoUnlockAudio = () => {
-    if (state.config.sound && (!state.audioCtx || state.audioCtx.state !== 'running')) {
+    if (state.config.sound && (!state.audioCtx || state.audioCtx.state !== 'running' || audioCtxNeedsReset)) {
       unlockAudio();
     }
   };
   document.addEventListener('pointerdown', autoUnlockAudio, { passive: true, capture: true });
   document.addEventListener('touchstart', autoUnlockAudio, { passive: true, capture: true });
+  document.addEventListener('touchend', autoUnlockAudio, { passive: true, capture: true });
+  document.addEventListener('click', autoUnlockAudio, { passive: true, capture: true });
   const topBarEl = document.getElementById('topBar');
   if (topBarEl && typeof ResizeObserver === 'function') {
     new ResizeObserver(syncHeaderHeightVar).observe(topBarEl);
@@ -9364,10 +9541,27 @@ async function init() {
   });
 
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (
+        state.timer.endAt &&
+        isNativeWebPushEnabled() &&
+        getRestRemainingMs() >= 3500 &&
+        !state.timer.remotePushScheduled &&
+        webPushInFlightEndAt !== state.timer.endAt
+      ) {
+        clearTimeout(ntfyAdjustTimeout);
+        dispatchRestPushForCurrentTimer();
+      }
+      return;
+    }
     if (document.visibilityState !== 'visible') return;
     if (state.config.sound && state.audioCtx && state.audioCtx.state !== 'running') {
+      if (state.audioCtx.state === 'interrupted') audioCtxNeedsReset = true;
       applyAudioSessionMode();
       state.audioCtx.resume().catch(() => {});
+    }
+    if (state.config.nativePush && !state.webPushSub?.endpoint) {
+      syncWebPushState().catch(() => {});
     }
     if (state.timer.endAt) {
       tickRestTimer();

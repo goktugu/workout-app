@@ -1,4 +1,4 @@
-// KADANS v46 — AI Vision Treadmill OCR & Smart Session Coach Engine
+// KADANS v47 — AI Vision Treadmill OCR & Smart Session Coach Engine
 // Zero hardcoded secrets: uses Cloudflare Worker relay (/ai/*) or optional user-saved localStorage Gemini key,
 // with a deterministic offline biomechanical coach fallback that works 100% offline.
 
@@ -10,7 +10,7 @@ import {
   computePeakRecovery,
   computeCardioMetrics,
   getCoreWorkingSets,
-} from './analytics.js?v=46';
+} from './analytics.js?v=47';
 
 const GEMINI_MODEL = 'gemini-2.5-flash';
 const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;

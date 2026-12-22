@@ -166,3 +166,15 @@ test('Service Worker ASSET_VERSION matches index.html and precaches every local 
     }
   }
 });
+
+test('Service Worker push handler omits silent: false and includes minimal showNotification fallback', () => {
+  const swSrc = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+  const pushStart = swSrc.indexOf("self.addEventListener('push'");
+  const pushEnd = swSrc.indexOf("self.addEventListener('pushsubscriptionchange'");
+  assert.ok(pushStart !== -1 && pushEnd > pushStart, 'push listener must exist');
+  const pushBlock = swSrc.slice(pushStart, pushEnd);
+  assert.ok(!/silent\s*:\s*false/.test(pushBlock), 'push handler must not set silent: false');
+  assert.ok(pushBlock.includes('.catch('), 'push handler must include a .catch() fallback for showNotification');
+  const showCalls = pushBlock.match(/showNotification\s*\(/g) || [];
+  assert.ok(showCalls.length >= 2, 'push handler must retry showNotification with minimal options in fallback');
+});

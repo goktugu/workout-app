@@ -6558,6 +6558,13 @@ body[data-theme="manifesto"] .sound-sub-row {
   padding: 0 8px;
 }
 
+.push-sub-actions {
+  flex-wrap: wrap;
+}
+.push-sub-actions .btn {
+  flex: 1 1 auto;
+}
+
 /* ============================================================================
    KADANS v46 — Smart Coaching, Set Types (W/D/F), RPE, Cardio Tools,
    Weekly Muscle Target Band, Auto-Calibration, AI Coach & Full Session Editor

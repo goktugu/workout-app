@@ -1,4 +1,4 @@
-const ASSET_VERSION = '46';
+const ASSET_VERSION = '47';
 const CACHE_NAME = `workout-pwa-v${ASSET_VERSION}`;
 const CORE_ASSETS = [
   './',
@@ -171,16 +171,23 @@ self.addEventListener('push', (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: `./icon-192.png?v=${ASSET_VERSION}`,
-      badge: `./icon-192.png?v=${ASSET_VERSION}`,
-      tag: data.tag,
-      renotify: true,
-      silent: false,
-      vibrate: [140, 80, 140],
-      data: { url: './' },
-    })
+    self.registration
+      .showNotification(data.title, {
+        body: data.body,
+        icon: `./icon-192.png?v=${ASSET_VERSION}`,
+        badge: `./icon-192.png?v=${ASSET_VERSION}`,
+        tag: data.tag,
+        renotify: true,
+        vibrate: [140, 80, 140],
+        data: { url: './' },
+      })
+      .catch(() =>
+        self.registration.showNotification(data.title, {
+          body: data.body,
+          tag: data.tag,
+          data: { url: './' },
+        })
+      )
   );
 });
 
