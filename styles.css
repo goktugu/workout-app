@@ -5965,6 +5965,17 @@ button.rest-tip-line {
 .icon-status-btn.error {
   box-shadow: inset 0 0 0 1.5px var(--sync-err);
 }
+.icon-status-btn.offline .status-dot {
+  background: var(--text-3);
+  color: var(--bg);
+}
+.icon-status-btn.offline.has-pending .status-dot {
+  background: var(--sync-warn);
+  color: #1f1200;
+}
+.icon-status-btn.offline {
+  opacity: 0.78;
+}
 
 /* 3. Focus-visible & Switch contrast (O3, O4) */
 :where(button, [role="button"], a, input, select, textarea, summary):focus-visible {

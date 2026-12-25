@@ -178,3 +178,46 @@ test('Service Worker push handler omits silent: false and includes minimal showN
   const showCalls = pushBlock.match(/showNotification\s*\(/g) || [];
   assert.ok(showCalls.length >= 2, 'push handler must retry showNotification with minimal options in fallback');
 });
+
+test('v48 Offline-First: SW uses Cache-First navigation, redirect sanitization, ignoreVary, and persistent font cache', () => {
+  const swSrc = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+  assert.ok(swSrc.includes("const FONTS_CACHE_NAME = 'kadans-fonts-v1'"), 'sw.js must maintain persistent fonts cache');
+  assert.ok(swSrc.includes('toCacheableResponse'), 'sw.js must sanitize redirected responses for WebKit/Safari');
+  assert.ok(swSrc.includes('{ ignoreVary: true }'), 'sw.js must match cached assets with ignoreVary: true');
+
+  const navStart = swSrc.indexOf("if (event.request.mode === 'navigate')");
+  const navEnd = swSrc.indexOf('// Other same-origin GETs:', navStart);
+  assert.ok(navStart !== -1 && navEnd > navStart, 'navigate handler must exist');
+  const navBlock = swSrc.slice(navStart, navEnd);
+  const cacheMatchPos = navBlock.indexOf("cache.match('./index.html'");
+  const fetchPos = navBlock.indexOf('fetchWithTimeout(');
+  assert.ok(cacheMatchPos !== -1 && fetchPos !== -1 && cacheMatchPos < fetchPos, 'navigate handler must serve cached index.html BEFORE attempting network fetch');
+});
+
+test('v48 Offline-First: index.html fonts are non-render-blocking, IDB has timeout, and app.js boots cleanly offline', () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const idbSrc = fs.readFileSync(path.join(ROOT_DIR, 'storage-idb.js'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'app.js'), 'utf8');
+
+  assert.ok(
+    /<link[^>]*id="googleFontsLink"[^>]*media="print"/.test(htmlSrc),
+    'index.html must load Google Fonts non-render-blocking with media="print" and id="googleFontsLink"'
+  );
+  assert.ok(idbSrc.includes('IDB_TIMEOUT_MS'), 'storage-idb.js must enforce an IndexedDB timeout guard');
+
+  assert.ok(appSrc.includes("offline: { label:"), 'SYNC_STATUS_META must define an offline state');
+  assert.ok(appSrc.includes("window.addEventListener('offline'"), 'app.js must listen for offline events');
+  assert.ok(appSrc.includes('function enableDeferredFonts()'), 'app.js must activate deferred Google Fonts stylesheet');
+
+  // renderAll() must run BEFORE awaiting background IDB hydration in init()
+  const initStart = appSrc.indexOf('async function init()');
+  const initBlock = appSrc.slice(initStart);
+  const renderPos = initBlock.indexOf('renderAll();');
+  const idbPos = initBlock.indexOf('hydrateWorkoutsFromIDB(');
+  assert.ok(renderPos !== -1 && idbPos !== -1 && renderPos < idbPos, 'init() must render UI before background IDB hydration');
+  assert.ok(
+    initBlock.includes('if (hasGitHubConfig() && navigator.onLine !== false)'),
+    'init() must guard startup GitHub sync with navigator.onLine !== false'
+  );
+});
+

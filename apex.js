@@ -1,7 +1,7 @@
 // KADANS · APEX HUD UI Module (v47)
 // Independent 3rd tactical/biomechanical telemetry UI layer sharing 100% of KADANS state, sync, push, audio, and modals.
 
-import { MUSCLE_TR } from './muscles.js?v=47';
+import { MUSCLE_TR } from './muscles.js?v=48';
 
 const TR_MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
@@ -316,7 +316,7 @@ export function renderApexHeader(ctx) {
       showToast('Ayarlardan GitHub bağlantısını kur');
       return;
     }
-    if (hasAnyPending()) pushPendingToGitHub(true);
+    if (hasAnyPending()) pushPendingToGitHub(false);
     else pullFromGitHub(false);
   });
 }

@@ -1,8 +1,8 @@
-// KADANS PWA v47 — Bulletproof Web Push, Instant Rest Dispatch & Audio Recovery
-import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=47';
-import { EXERCISE_META } from './exercise-meta.js?v=47';
-import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=47';
-import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=47';
+// KADANS PWA v48 — True Offline-First Boot, Cache-First Nav, Non-Blocking Fonts & IDB Guard
+import { MUSCLE_TR, renderMuscleMapSVG, renderMuscleHeatmapSVG, renderMuscleRecoverySVG, renderRawHeatmapSVGs, renderMusclePickerSVG, renderMiniMusclePreviewSVG } from './muscles.js?v=48';
+import { EXERCISE_META } from './exercise-meta.js?v=48';
+import { BUILTIN_TIPS, TIP_CATEGORIES } from './tips.js?v=48';
+import { generateSessionCardBlob, saveOrShareCardBlob } from './share-card.js?v=48';
 import {
   toNum,
   parseOptNum,
@@ -31,23 +31,23 @@ import {
   computeMovingAverageWeight,
   buildPlateBreakdown,
   workoutsToCSV,
-} from './analytics.js?v=47';
+} from './analytics.js?v=48';
 import {
   unionLocalWins,
   mergeWorkoutsWithRemote,
   mergeMeasurementsWithRemote,
   applyTemplateRotationById,
   mergeCatalogWithRemote,
-} from './sync.js?v=47';
+} from './sync.js?v=48';
 import {
   idbSet,
   hydrateWorkoutsFromIDB,
   estimateStorageStats,
-} from './storage-idb.js?v=47';
+} from './storage-idb.js?v=48';
 import {
   extractCardioFromTreadmillPhoto,
   generateSessionCoachAnalysis,
-} from './ai.js?v=47';
+} from './ai.js?v=48';
 import {
   renderUiModeSwitcherHTML,
   bindUiModeSwitcher,
@@ -55,13 +55,13 @@ import {
   renderAtelierWorkoutTab,
   renderAtelierHistoryTab,
   renderAtelierBodyTab,
-} from './studio.js?v=47';
+} from './studio.js?v=48';
 import {
   renderApexHeader,
   renderApexWorkoutTab,
   renderApexHistoryTab,
   renderApexBodyTab,
-} from './apex.js?v=47';
+} from './apex.js?v=48';
 
 const PUSH_WORKER_URL = 'https://kadans-push.goktugunal.workers.dev';
 const FREE_EX_IMG_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
@@ -696,6 +696,7 @@ const SYNC_STATUS_META = {
   synced: { label: 'Bulut senkronu güncel — yenilemek için dokun', glyph: '✓' },
   pending: { label: 'Gönderilmeyi bekleyen yerel değişiklikler var — senkronize et', glyph: '•' },
   syncing: { label: 'Bulutla senkronize ediliyor', glyph: '' },
+  offline: { label: 'Çevrimdışı mod — tüm kayıtlar bu cihazda güvende', glyph: '–' },
   error: { label: 'Senkron hatası — tekrar denemek için dokun', glyph: '!' },
   local: { label: 'Yerel mod (GitHub bağlı değil)', glyph: '' },
 };
@@ -794,9 +795,17 @@ function enqueuePendingSession(sess) {
 
 function scheduleDebouncedPush(delayMs = 2800) {
   if (!hasGitHubConfig()) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    refreshSyncIndicator();
+    return;
+  }
   clearTimeout(debouncedPushTimer);
   debouncedPushTimer = setTimeout(() => {
     debouncedPushTimer = null;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      refreshSyncIndicator();
+      return;
+    }
     pushPendingToGitHub(true);
   }, delayMs);
 }
@@ -972,23 +981,28 @@ async function ghWriteJSON(path, objOrMergeFn, message, maxAttempts = 3) {
 
 function setSyncStatus(status) {
   state.syncStatus = status;
+  const pendingOffline = status === 'offline' && hasAnyPending();
   const meta = SYNC_STATUS_META[status] || SYNC_STATUS_META.local;
+  const label = pendingOffline
+    ? 'Çevrimdışı mod — bekleyen kayıtlar internet gelince gönderilecek'
+    : meta.label;
   const btn = document.getElementById('syncBtn');
   if (btn) {
-    btn.className = `icon-status-btn ${status}`;
+    btn.className = `icon-status-btn ${status}${pendingOffline ? ' has-pending' : ''}`;
     btn.dataset.syncStatus = status;
-    btn.setAttribute('aria-label', meta.label);
-    btn.setAttribute('title', meta.label);
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
   }
   const dot = document.getElementById('syncDot');
   if (dot) {
-    dot.textContent = meta.glyph;
+    dot.textContent = pendingOffline ? '•' : meta.glyph;
     dot.setAttribute('aria-hidden', 'true');
   }
 }
 
 function refreshSyncIndicator() {
   if (!hasGitHubConfig()) setSyncStatus('local');
+  else if (typeof navigator !== 'undefined' && navigator.onLine === false) setSyncStatus('offline');
   else if (hasAnyPending()) setSyncStatus('pending');
   else setSyncStatus('synced');
 }
@@ -1029,6 +1043,17 @@ function scheduleSyncBackoffRetry() {
 async function pullFromGitHub(silent = false) {
   if (!hasGitHubConfig()) {
     if (!silent) showToast('Önce Ayarlar sekmesinden GitHub bağla.');
+    return false;
+  }
+  if (navigator.onLine === false) {
+    refreshSyncIndicator();
+    if (!silent) {
+      showToast(
+        hasAnyPending()
+          ? 'Çevrimdışısın — bekleyen kayıtların internet gelince gönderilecek'
+          : 'Çevrimdışısın — tüm verilerin bu cihazda kullanılabilir'
+      );
+    }
     return false;
   }
   if (syncInFlight) {
@@ -1123,6 +1148,17 @@ async function pullFromGitHub(silent = false) {
 async function pushPendingToGitHub(silent = false) {
   if (!hasGitHubConfig()) {
     refreshSyncIndicator();
+    return false;
+  }
+  if (navigator.onLine === false) {
+    refreshSyncIndicator();
+    if (!silent) {
+      showToast(
+        hasAnyPending()
+          ? 'Çevrimdışısın — kayıtların cihazda güvende, internet gelince gönderilecek'
+          : 'Çevrimdışısın — tüm verilerin bu cihazda kullanılabilir'
+      );
+    }
     return false;
   }
   if (!hasAnyPending()) {
@@ -2619,14 +2655,18 @@ async function syncWebPushState() {
       state.config.nativePush = true;
       saveJSON(STORAGE_KEYS.CONFIG, state.config);
     } else if (!state.webPushSub && state.config.nativePush && Notification.permission === 'granted') {
-      const recovered = await resubscribeNativeWebPush();
-      if (recovered?.endpoint) {
-        state.webPushDiag = `Abonelik yenilendi · ${nowClockHMS()}`;
+      if (navigator.onLine === false) {
+        state.webPushDiag = 'Çevrimdışı — internet gelince yenilenecek';
       } else {
-        state.config.nativePush = false;
-        saveJSON(STORAGE_KEYS.CONFIG, state.config);
-        state.webPushDiag = 'Abonelik yenilenemedi — Yeniden Aç';
-        showToast('KADANS bildirim aboneliği yenilenemedi — Ayarlardan yeniden aç', 4800);
+        const recovered = await resubscribeNativeWebPush();
+        if (recovered?.endpoint) {
+          state.webPushDiag = `Abonelik yenilendi · ${nowClockHMS()}`;
+        } else {
+          state.config.nativePush = false;
+          saveJSON(STORAGE_KEYS.CONFIG, state.config);
+          state.webPushDiag = 'Abonelik yenilenemedi — Yeniden Aç';
+          showToast('KADANS bildirim aboneliği yenilenemedi — Ayarlardan yeniden aç', 4800);
+        }
       }
     } else if (!state.webPushSub && state.config.nativePush && Notification.permission === 'denied') {
       state.config.nativePush = false;
@@ -2638,7 +2678,7 @@ async function syncWebPushState() {
 }
 
 async function resubscribeNativeWebPush() {
-  if (!supportsNativeWebPush() || Notification.permission !== 'granted') return null;
+  if (!supportsNativeWebPush() || Notification.permission !== 'granted' || navigator.onLine === false) return null;
   try {
     const keyRes = await fetch(`${PUSH_WORKER_URL}/vapid-public-key`, { cache: 'no-store' });
     const keyData = await keyRes.json();
@@ -2900,7 +2940,7 @@ async function scheduleNtfyPush(delaySec, exerciseName = '', customBody = null, 
   await cancelNtfyPush(seqId);
   if (isRest && (myGen !== ntfyOpGen || !state.timer.endAt)) return false;
   try {
-    const iconUrl = new URL('./icon-192.png?v=47', location.href).href;
+    const iconUrl = new URL('./icon-192.png?v=48', location.href).href;
     const clickUrl = new URL('./', location.href).href;
     const res = await fetch('https://ntfy.sh', {
       method: 'POST',
@@ -8022,7 +8062,7 @@ function renderSettingsTab() {
     </div>
     ${(() => {
       const st = estimateStorageStats(state.workouts);
-      return `<div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v47 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'} · ${st.workoutCount} seans${st.idbSupported ? ' · IDB Arşiv Aktif' : ''}</div>`;
+      return `<div class="caption mono" style="text-align:center; padding:8px 0 4px; color:var(--text-3);">KADANS v48 · ${UI_LABELS[getActiveUiMode()] || 'Atelier'} · ${st.workoutCount} seans${st.idbSupported ? ' · IDB Arşiv Aktif' : ''}</div>`;
     })()}
   `;
 
@@ -9428,7 +9468,24 @@ function initKeyboardViewportGuard() {
   }
 }
 
+function enableDeferredFonts() {
+  const link = document.getElementById('googleFontsLink');
+  if (!link) return;
+  const activate = () => {
+    if (link.media !== 'all') link.media = 'all';
+  };
+  if (link.sheet) {
+    activate();
+  } else {
+    link.addEventListener('load', activate, { once: true });
+    setTimeout(() => {
+      if (link.sheet) activate();
+    }, 1500);
+  }
+}
+
 async function init() {
+  enableDeferredFonts();
   initNoZoomGuard();
   initKeyboardViewportGuard();
   applyAudioSessionMode();
@@ -9560,13 +9617,14 @@ async function init() {
       applyAudioSessionMode();
       state.audioCtx.resume().catch(() => {});
     }
-    if (state.config.nativePush && !state.webPushSub?.endpoint) {
+    if (state.config.nativePush && !state.webPushSub?.endpoint && navigator.onLine !== false) {
       syncWebPushState().catch(() => {});
     }
     if (state.timer.endAt) {
       tickRestTimer();
       if (getRestRemainingMs() > 0) acquireWakeLock();
     }
+    refreshSyncIndicator();
     if (hasGitHubConfig() && navigator.onLine) {
       if (hasAnyPending()) {
         pushPendingToGitHub(true);
@@ -9577,7 +9635,15 @@ async function init() {
   });
 
   window.addEventListener('online', () => {
-    if (hasGitHubConfig()) pushPendingToGitHub(true);
+    refreshSyncIndicator();
+    if (hasGitHubConfig()) {
+      if (hasAnyPending()) pushPendingToGitHub(true);
+      else if (!state.active) pullFromGitHub(true);
+    }
+  });
+
+  window.addEventListener('offline', () => {
+    refreshSyncIndicator();
   });
 
   if ('serviceWorker' in navigator) {
@@ -9596,17 +9662,18 @@ async function init() {
     navigator.serviceWorker
       .register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {
-        reg.update().catch(() => {});
+        if (navigator.onLine !== false) reg.update().catch(() => {});
         syncWebPushState();
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+          if (document.visibilityState === 'visible' && navigator.onLine !== false) {
+            reg.update().catch(() => {});
+          }
         });
       })
       .catch(() => {});
   }
 
-  state.workouts = await hydrateWorkoutsFromIDB(state.workouts, STORAGE_KEYS.WORKOUTS);
-  await loadBundledFallback();
+  // Render immediately from synchronous localStorage so cold offline/iOS boots never stall on IDB
   ensureStarterData();
   if (state.active) ensureSessionTimer();
   if (state.timer.endAt) {
@@ -9621,7 +9688,19 @@ async function init() {
   renderAll();
   syncHeaderHeightVar();
 
-  if (hasGitHubConfig()) {
+  // Hydrate multi-year IndexedDB archive in the background without blocking first paint
+  hydrateWorkoutsFromIDB(state.workouts, STORAGE_KEYS.WORKOUTS)
+    .then((hydrated) => {
+      if (Array.isArray(hydrated) && hydrated.length > (state.workouts?.length || 0)) {
+        state.workouts = hydrated;
+        renderAll();
+      }
+    })
+    .catch(() => {});
+
+  await loadBundledFallback();
+
+  if (hasGitHubConfig() && navigator.onLine !== false) {
     await pullFromGitHub(true);
     await pushPendingToGitHub(true);
   }

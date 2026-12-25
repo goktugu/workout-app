@@ -1,5 +1,6 @@
-const ASSET_VERSION = '47';
+const ASSET_VERSION = '48';
 const CACHE_NAME = `workout-pwa-v${ASSET_VERSION}`;
+const FONTS_CACHE_NAME = 'kadans-fonts-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -25,11 +26,23 @@ const ICON_ASSETS = [
   `./apple-touch-icon.png?v=${ASSET_VERSION}`,
 ];
 const NETWORK_TIMEOUT_MS = 3000;
+const FONT_TIMEOUT_MS = 2500;
+const FONT_ORIGINS = new Set(['https://fonts.googleapis.com', 'https://fonts.gstatic.com']);
 
-function fetchWithTimeout(request, init = {}, timeoutMs = NETWORK_TIMEOUT_MS) {
+function fetchWithTimeout(input, init = {}, timeoutMs = NETWORK_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(request, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+  return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
+async function toCacheableResponse(res) {
+  if (!res || !res.redirected) return res;
+  const body = await res.arrayBuffer();
+  return new Response(body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: new Headers(res.headers),
+  });
 }
 
 function isRootNavPath(url) {
@@ -48,15 +61,16 @@ self.addEventListener('install', (event) => {
       // Fail install if any core app shell asset fails so previous working cache stays active
       await Promise.all(
         CORE_ASSETS.map(async (url) => {
-          const res = await fetch(new Request(url, { cache: 'no-cache' }));
-          if (!res.ok) throw new Error(`Precache failed: ${url} (${res.status})`);
-          await cache.put(url, res);
+          const rawRes = await fetch(new Request(url, { cache: 'no-cache' }));
+          if (!rawRes.ok) throw new Error(`Precache failed: ${url} (${rawRes.status})`);
+          const cleanRes = await toCacheableResponse(rawRes);
+          await cache.put(url, cleanRes);
         })
       );
       await Promise.all(
         ICON_ASSETS.map((url) =>
           fetch(new Request(url, { cache: 'no-cache' }))
-            .then((res) => (res.ok ? cache.put(url, res) : null))
+            .then(async (rawRes) => (rawRes.ok ? cache.put(url, await toCacheableResponse(rawRes)) : null))
             .catch(() => null)
         )
       );
@@ -68,7 +82,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== FONTS_CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -76,18 +96,46 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+
+  // Google Fonts: Cache-First in persistent font cache with short timeout so lie-fi never stalls paint
+  if (FONT_ORIGINS.has(url.origin)) {
+    event.respondWith(
+      caches.open(FONTS_CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(event.request, { ignoreVary: true });
+        if (cached) return cached;
+        try {
+          const res = await fetchWithTimeout(event.request.url, { mode: 'cors', credentials: 'omit' }, FONT_TIMEOUT_MS);
+          if (res.ok) {
+            event.waitUntil(cache.put(event.request, res.clone()).catch(() => {}));
+          }
+          return res;
+        } catch {
+          return new Response('', {
+            status: 504,
+            statusText: 'Offline',
+            headers: { 'Content-Type': url.hostname === 'fonts.googleapis.com' ? 'text/css' : 'application/octet-stream' },
+          });
+        }
+      })
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
-  // Immutable versioned assets (?v=NN): cache-first for instant gym startup even on lie-fi
+  // Immutable versioned assets (?v=NN): cache-first with ignoreVary for instant gym/offline startup
   if (url.searchParams.has('v')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(event.request);
+        const cached =
+          (await cache.match(event.request, { ignoreVary: true })) ||
+          (await caches.match(event.request, { ignoreVary: true }));
         if (cached) return cached;
         try {
-          const res = await fetchWithTimeout(event.request, { cache: 'no-cache' }, 5000);
+          const res = await fetchWithTimeout(event.request.url, { cache: 'no-cache' }, 5000);
           if (res.ok) {
-            event.waitUntil(cache.put(event.request, res.clone()).catch(() => {}));
+            const cleanRes = await toCacheableResponse(res.clone());
+            event.waitUntil(cache.put(event.request, cleanRes).catch(() => {}));
           }
           return res;
         } catch {
@@ -98,33 +146,36 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigations: network-first with 3s timeout; only cache root HTML matching current asset version
+  // Navigations: Cache-First so offline/lie-fi launches instantly and HTML always matches precached ?v=NN modules.
+  // App updates are delivered atomically via sw.js ASSET_VERSION bump + install precache + controllerchange.
   if (event.request.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
+        const cached =
+          (await cache.match('./index.html', { ignoreVary: true })) ||
+          (await cache.match('./', { ignoreVary: true }));
+        if (cached) return cached;
         try {
-          const res = await fetchWithTimeout(event.request, { cache: 'no-cache' }, NETWORK_TIMEOUT_MS);
-          if (res.ok) {
-            const ct = (res.headers.get('Content-Type') || '').toLowerCase();
+          const rawRes = await fetchWithTimeout(event.request.url, { cache: 'no-cache' }, NETWORK_TIMEOUT_MS);
+          if (rawRes.ok) {
+            const ct = (rawRes.headers.get('Content-Type') || '').toLowerCase();
             if (isRootNavPath(url) && ct.includes('text/html')) {
-              const copyForCheck = res.clone();
-              const copyForCache = res.clone();
+              const copyForCheck = rawRes.clone();
+              const copyForCache = rawRes.clone();
               event.waitUntil(
-                copyForCheck.text().then((html) => {
+                copyForCheck.text().then(async (html) => {
                   if (html.includes(`app.js?v=${ASSET_VERSION}`)) {
-                    return cache.put('./index.html', copyForCache);
+                    return cache.put('./index.html', await toCacheableResponse(copyForCache));
                   }
                   return null;
                 }).catch(() => {})
               );
             }
-            return res;
+            return toCacheableResponse(rawRes);
           }
-          const fallback = (await cache.match('./index.html')) || (await cache.match('./'));
-          return fallback || res;
+          return rawRes;
         } catch {
-          const fallback = (await cache.match('./index.html')) || (await cache.match('./'));
-          return fallback || new Response('Çevrimdışı', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+          return new Response('Çevrimdışı', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
         }
       })
     );
@@ -134,9 +185,9 @@ self.addEventListener('fetch', (event) => {
   // Other same-origin GETs: network-first with timeout, fallback to cached copy on non-OK or offline
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(event.request, { ignoreSearch: true });
+      const cached = await cache.match(event.request, { ignoreSearch: true, ignoreVary: true });
       try {
-        const res = await fetchWithTimeout(event.request, { cache: 'no-cache' }, NETWORK_TIMEOUT_MS);
+        const res = await fetchWithTimeout(event.request.url, { cache: 'no-cache' }, NETWORK_TIMEOUT_MS);
         if (res.ok) return res;
         return cached || res;
       } catch {

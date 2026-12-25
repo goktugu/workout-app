@@ -4,6 +4,7 @@
 const IDB_NAME = 'kadans_store_v1';
 const IDB_VERSION = 1;
 const STORE_NAME = 'kv';
+const IDB_TIMEOUT_MS = 1200;
 
 let dbPromise = null;
 
@@ -15,6 +16,15 @@ function openKadansDB() {
   if (!hasIDB()) return Promise.resolve(null);
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (val, reset = false) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (reset) dbPromise = null;
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(null, true), IDB_TIMEOUT_MS);
     try {
       const req = indexedDB.open(IDB_NAME, IDB_VERSION);
       req.onupgradeneeded = () => {
@@ -23,15 +33,11 @@ function openKadansDB() {
           db.createObjectStore(STORE_NAME);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => {
-        dbPromise = null;
-        resolve(null);
-      };
-      req.onblocked = () => resolve(null);
+      req.onsuccess = () => finish(req.result, false);
+      req.onerror = () => finish(null, true);
+      req.onblocked = () => finish(null, true);
     } catch {
-      dbPromise = null;
-      resolve(null);
+      finish(null, true);
     }
   });
   return dbPromise;
@@ -41,13 +47,21 @@ export async function idbGet(key) {
   const db = await openKadansDB();
   if (!db) return undefined;
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(undefined), IDB_TIMEOUT_MS);
     try {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(key);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(undefined);
+      req.onsuccess = () => finish(req.result);
+      req.onerror = () => finish(undefined);
     } catch {
-      resolve(undefined);
+      finish(undefined);
     }
   });
 }
@@ -56,14 +70,22 @@ export async function idbSet(key, value) {
   const db = await openKadansDB();
   if (!db) return false;
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(false), IDB_TIMEOUT_MS);
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).put(value, key);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
+      tx.oncomplete = () => finish(true);
+      tx.onerror = () => finish(false);
+      tx.onabort = () => finish(false);
     } catch {
-      resolve(false);
+      finish(false);
     }
   });
 }
