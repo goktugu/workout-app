@@ -1,4 +1,4 @@
-const ASSET_VERSION = '48';
+const ASSET_VERSION = '49';
 const CACHE_NAME = `workout-pwa-v${ASSET_VERSION}`;
 const FONTS_CACHE_NAME = 'kadans-fonts-v1';
 const CORE_ASSETS = [
@@ -149,6 +149,7 @@ self.addEventListener('fetch', (event) => {
   // Navigations: Cache-First so offline/lie-fi launches instantly and HTML always matches precached ?v=NN modules.
   // App updates are delivered atomically via sw.js ASSET_VERSION bump + install precache + controllerchange.
   if (event.request.mode === 'navigate') {
+    if (!isRootNavPath(url)) return;
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached =

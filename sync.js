@@ -34,8 +34,12 @@ export function mergeMeasurementsWithRemote(localMeas, remoteMeas, pendingSnap =
   const validRemote = remoteMeas && typeof remoteMeas === 'object' && !Array.isArray(remoteMeas);
   const validLocal = localMeas && typeof localMeas === 'object' && !Array.isArray(localMeas);
   if (!validRemote) return validLocal ? localMeas : null;
-  if (!validLocal) return remoteMeas;
   const remoteEntries = Array.isArray(remoteMeas.entries) ? remoteMeas.entries : null;
+  if (!validLocal) {
+    return remoteEntries
+      ? { ...remoteMeas, entries: [...remoteEntries].sort((a, b) => (b.date || '').localeCompare(a.date || '')) }
+      : remoteMeas;
+  }
   if (!remoteEntries) return localMeas;
   const remoteProfile = remoteMeas.profile && typeof remoteMeas.profile === 'object' && !Array.isArray(remoteMeas.profile)
     ? remoteMeas.profile

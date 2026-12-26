@@ -177,8 +177,7 @@ function isApexUiMode() {
 function getMusclePalette(data = {}) {
   const theme = data.themeOverride || getActiveThemeId();
   if (!data.themeOverride && isApexUiMode()) {
-    const isLight = theme === 'daylight' || theme === 'manifesto';
-    if (isLight && !data.darkSurface) {
+    if (theme === 'daylight' && !data.darkSurface) {
       return {
         inactive: '#cbd5e1',
         pickerInactive: '#c4cfde',
@@ -197,6 +196,36 @@ function getMusclePalette(data = {}) {
         highStroke: '#6b0a1c',
       };
     }
+    if (theme === 'manifesto' && !data.darkSurface) {
+      return {
+        inactive: '#c8c4b6',
+        pickerInactive: '#c2beb0',
+        selectedInactive: '#a8a395',
+        struct: '#d6d2c6',
+        hair: '#0a0a0c',
+        shell: '#e2dfd5',
+        shellStroke: '#0a0a0c',
+        seam: '#ece9e0',
+        selectedStroke: '#0a0a0c',
+        primary: '#b81d00',
+        primaryStroke: '#0a0a0c',
+        secondary: '#0f5f73',
+        secondaryStroke: '#083a47',
+        high: '#b81d00',
+        highStroke: '#0a0a0c',
+      };
+    }
+    const apexDarkAccents = {
+      obsidiyen: { primary: '#c8ff2e', primaryStroke: '#e8ff9c', secondary: '#00e5ff', secondaryStroke: '#8af4ff' },
+      braun: { primary: '#ff4d00', primaryStroke: '#ff9c70', secondary: '#38bdf8', secondaryStroke: '#93c5fd' },
+      monolit: { primary: '#d8b473', primaryStroke: '#f7ddb0', secondary: '#22d3ee', secondaryStroke: '#a5f3fc' },
+    };
+    const acc = apexDarkAccents[theme] || {
+      primary: '#ff2247',
+      primaryStroke: '#ff8da1',
+      secondary: '#00e5ff',
+      secondaryStroke: '#8af4ff',
+    };
     return {
       inactive: '#1c222e',
       pickerInactive: '#222938',
@@ -207,12 +236,12 @@ function getMusclePalette(data = {}) {
       shellStroke: '#2d3748',
       seam: '#0a0d13',
       selectedStroke: '#ffffff',
-      primary: '#ff2247',
-      primaryStroke: '#ff8da1',
-      secondary: '#00e5ff',
-      secondaryStroke: '#8af4ff',
-      high: '#ff2247',
-      highStroke: '#ffb3c0',
+      primary: acc.primary,
+      primaryStroke: acc.primaryStroke,
+      secondary: acc.secondary,
+      secondaryStroke: acc.secondaryStroke,
+      high: acc.primary,
+      highStroke: acc.primaryStroke,
     };
   }
   if (theme === 'daylight' && data.darkSurface) return THEME_MUSCLE_PALETTES.daylightDark;

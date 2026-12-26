@@ -1,7 +1,7 @@
-// KADANS · APEX HUD UI Module (v47)
+// KADANS · APEX HUD UI Module (v49)
 // Independent 3rd tactical/biomechanical telemetry UI layer sharing 100% of KADANS state, sync, push, audio, and modals.
 
-import { MUSCLE_TR } from './muscles.js?v=48';
+import { MUSCLE_TR } from './muscles.js?v=49';
 
 const TR_MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
@@ -24,23 +24,25 @@ function computeApexReadiness(ctx) {
       score: 100,
       statusBadge: 'SİSTEM: HAZIR',
       badgeCls: 'is-cyan',
-      groups: MAJOR_MUSCLE_GROUPS.map((g) => ({ ...g, pct: 100, state: 'ready', stateLbl: 'HAZIR' })),
+      groups: MAJOR_MUSCLE_GROUPS.map((g) => ({ ...g, minZone: g.primaryZone, pct: 100, state: 'ready', stateLbl: 'HAZIR' })),
     };
   }
   const recovery = computeMuscleRecoveryHours(workouts);
   const hoursMap = recovery.hoursMap || {};
   const groups = MAJOR_MUSCLE_GROUPS.map((g) => {
     let minH = Infinity;
+    let minZone = g.primaryZone;
     for (const z of g.zones) {
       const h = hoursMap[z];
-      if (typeof h === 'number' && Number.isFinite(h)) {
-        minH = Math.min(minH, h);
+      if (typeof h === 'number' && Number.isFinite(h) && h < minH) {
+        minH = h;
+        minZone = z;
       }
     }
-    const pct = minH === Infinity ? 100 : Math.min(100, Math.round((minH / 60) * 100));
+    const pct = minH === Infinity ? 100 : Math.min(100, Math.round((minH / 48) * 100));
     const st = minH <= 24 ? 'rest' : (minH <= 48 ? 'mid' : 'ready');
     const stateLbl = st === 'rest' ? 'DİNLENİYOR' : (st === 'mid' ? 'TOPARLANIYOR' : 'HAZIR');
-    return { ...g, hours: minH, pct, state: st, stateLbl };
+    return { ...g, minZone, hours: minH, pct, state: st, stateLbl };
   });
 
   const avgScore = Math.round(groups.reduce((s, g) => s + g.pct, 0) / groups.length);
@@ -127,21 +129,27 @@ function buildMiniAreaSparklineSVG(values) {
 }
 
 function computeStrengthBenchmarks(ctx) {
-  const { state, est1RM, todayStr } = ctx;
+  const { state, est1RM, todayStr, toNum = (v) => Number(String(v ?? '').replace(',', '.')) || 0, normalizeSetType } = ctx;
   const byEx = new Map();
-  // workouts are newest-first
   for (const w of state.workouts || []) {
+    const sessionBestByEx = new Map();
     for (const ex of w.exercises || []) {
-      const working = (ex.sets || []).filter((s) => !s.warmup && s.done !== false && Number(s.weight) > 0 && Number(s.reps) > 0);
+      if (!ex?.name) continue;
+      const working = (ex.sets || []).filter((s) => {
+        const isWarmup = normalizeSetType ? normalizeSetType(s) === 'warmup' : Boolean(s.warmup);
+        return !isWarmup && s.done !== false && toNum(s.weight) > 0 && toNum(s.reps) > 0;
+      });
       if (!working.length) continue;
-      let bestRm = 0;
+      let bestRm = sessionBestByEx.get(ex.name) || 0;
       for (const s of working) {
-        const rm = est1RM(s.weight, s.reps);
+        const rm = est1RM(toNum(s.weight), toNum(s.reps));
         if (rm > bestRm) bestRm = rm;
       }
-      if (bestRm <= 0) continue;
-      if (!byEx.has(ex.name)) byEx.set(ex.name, []);
-      byEx.get(ex.name).push({ date: w.date || '', rm: Math.round(bestRm * 10) / 10 });
+      if (bestRm > 0) sessionBestByEx.set(ex.name, bestRm);
+    }
+    for (const [exName, bestRm] of sessionBestByEx.entries()) {
+      if (!byEx.has(exName)) byEx.set(exName, []);
+      byEx.get(exName).push({ date: w.date || '', rm: Math.round(bestRm * 10) / 10 });
     }
   }
 
@@ -150,7 +158,8 @@ function computeStrengthBenchmarks(ctx) {
   const todayMs = new Date(ty, tm - 1, td).getTime();
 
   const items = [];
-  for (const [name, histDesc] of byEx.entries()) {
+  for (const [name, rawHist] of byEx.entries()) {
+    const histDesc = [...rawHist].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const latest = histDesc[0];
     const peak = histDesc.reduce((m, x) => (x.rm > m.rm ? x : m), latest);
     const prev = histDesc[1] || null;
@@ -428,7 +437,7 @@ function renderApexHome(el, ctx) {
               <h2 class="ap-hero-title">${esc(featured.name)}</h2>
               <div class="ap-hero-specs">
                 <span class="ap-bracket">[ ~${heroMeta.estMin} DK ]</span>
-                <span class="ap-bracket">[ ${featured.exercises.length} HAREKET ]</span>
+                <span class="ap-bracket">[ ${(featured.exercises || []).length} HAREKET ]</span>
                 <span class="ap-bracket is-cyan">[ ${heroMeta.totalSets} SET ]</span>
               </div>
               ${heroFocusLabels ? `
@@ -582,7 +591,7 @@ function renderApexHome(el, ctx) {
                     <span class="ap-proto-num">${numCode} //</span>
                     <span>${esc(t.name)}</span>
                   </span>
-                  <span class="ap-proto-meta" style="display:block;">${t.exercises.length} hareket${lastLbl ? ` · ${esc(lastLbl)}` : ''}</span>
+                  <span class="ap-proto-meta" style="display:block;">${(t.exercises || []).length} hareket${lastLbl ? ` · ${esc(lastLbl)}` : ''}</span>
                 </span>
                 <span class="ap-proto-right">
                   <span class="ap-bracket">${esc((t.tag || 'PLAN').toLocaleUpperCase('tr-TR'))}</span>
@@ -729,15 +738,16 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
   const tplEx = (activeTpl?.exercises || []).find((te) => te.name === ex.name);
   const coach = getProgressiveOverloadCoach(ex.name, ex.targetReps, ex.targetWeight ?? tplEx?.targetWeight);
   const setupNote = getExerciseSetupNote(ex.name);
-  const isEditingNote = state.editingNoteEx === ex.name;
+  const noteKey = ex._uid || `${exIdx}:${ex.name}`;
+  const isEditingNote = state.editingNoteEx === noteKey;
   const livePR = getLivePeakPR(ex.name, info);
   const peakRec = getExercisePeakRecovery ? getExercisePeakRecovery(ex, info, last) : null;
   const isLightTheme = state.config.theme === 'daylight' || state.config.theme === 'manifesto';
 
-  // Compute live est 1RM from current session or last/PR
+  // Compute live est 1RM from completed sets of current session or last/PR
   let bestSessionRm = 0;
   for (const s of ex.sets) {
-    if (s.warmup) continue;
+    if (s.warmup || !s.done) continue;
     const w = toNum(s.weight);
     const r = toNum(s.reps);
     if (w > 0 && r > 0) bestSessionRm = Math.max(bestSessionRm, est1RM(w, r));
@@ -756,17 +766,19 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
   const hasWarmup = ex.sets.some((s) => s.warmup);
   const hasAnyDone = ex.sets.some((s) => !s.warmup && s.done);
   const exNumStr = `${String(exIdx + 1).padStart(2, '0')}/${String(exercises.length).padStart(2, '0')}`;
-  const EQUIP_TR = { Machine: 'MAKİNE', Cable: 'KABLO', Dumbbell: 'DAMBİL', Barbell: 'BAR', 'EZ-Bar': 'EZ-BAR' };
-  const equipLbl = EQUIP_TR[info.equipment] || (info.equipment ? info.equipment.toUpperCase() : 'LOAD');
+  const EQUIP_TR = { Machine: 'MAKİNE', Cable: 'KABLO', Dumbbell: 'DAMBIL', Barbell: 'BAR', 'EZ-Bar': 'EZ-BAR', 'Plate Loaded': 'PLAKA', Band: 'BANT' };
+  const equipLbl = EQUIP_TR[info.equipment] || (info.equipment ? info.equipment.toLocaleUpperCase('tr-TR') : 'LOAD');
 
   let workNum = 0;
   const rows = ex.sets.map((s, setIdx) => {
-    if (!s.warmup) workNum++;
+    const isWarm = Boolean(s.warmup || s.setType === 'warmup');
+    const isDrop = !isWarm && s.setType === 'drop';
+    if (!isWarm && !isDrop) workNum++;
     const badge = getSetBadgeDisplay
       ? getSetBadgeDisplay(s, workNum, true)
-      : { type: s.warmup ? 'warmup' : 'normal', cls: s.warmup ? 'warmup' : '', code: s.warmup ? 'W' : String(workNum).padStart(2, '0'), label: s.warmup ? 'ısınma seti' : `Set ${workNum}` };
-    const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
-    const prevTxt = s.warmup ? 'ISINMA' : (badge.type === 'drop' ? 'DROP' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'));
+      : { type: isWarm ? 'warmup' : 'normal', cls: isWarm ? 'warmup' : '', code: isWarm ? 'W' : String(workNum).padStart(2, '0'), label: isWarm ? 'ısınma seti' : `Set ${workNum}` };
+    const prevSet = (!isWarm && badge.type !== 'drop') ? last?.sets?.[workNum - 1] : null;
+    const prevTxt = isWarm ? 'ISINMA' : (badge.type === 'drop' ? 'DROP' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'));
     const isNext = setIdx === firstUndoneIdx;
     const isJustChecked = Boolean(s.done && state.justCheckedSetKey === `${ex._uid || exIdx}:${setIdx}`);
     return `
@@ -838,7 +850,7 @@ function renderApexExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, show
 
       ${isEditingNote ? `
         <div class="ex-note-editor">
-          <input id="exSetupNoteInput" class="ex-note-input" type="text" maxlength="90" placeholder="Örn: Koltuk 4 · Ped 3 · Tutuş orta" value="${esc(setupNote)}" autocomplete="off" />
+          <input class="ex-note-input" data-ex-note-input="${esc(ex.name)}" type="text" maxlength="90" placeholder="Örn: Koltuk 4 · Ped 3 · Tutuş orta" value="${esc(setupNote)}" autocomplete="off" />
           <button class="btn btn-tinted btn-sm" type="button" data-save-ex-note="${esc(ex.name)}">Kaydet</button>
         </div>
       ` : (setupNote ? `
@@ -1219,12 +1231,12 @@ export function renderApexHistoryTab(ctx) {
       : (state.historyMuscleMode === 'volume' ? 'volume' : 'recovery'));
 
   const renderArchiveRows = () => {
-    const q = state.historyQuery.trim().toLowerCase();
+    const q = state.historyQuery.trim().toLocaleLowerCase('tr-TR');
     const filtered = q
       ? all.filter((w) =>
-          (w.name || '').toLowerCase().includes(q) ||
+          (w.name || '').toLocaleLowerCase('tr-TR').includes(q) ||
           (w.date || '').includes(q) ||
-          (w.exercises || []).some((e) => e.name.toLowerCase().includes(q))
+          (w.exercises || []).some((e) => (e?.name || '').toLocaleLowerCase('tr-TR').includes(q))
         )
       : all;
     const visible = filtered.slice(0, state.historyLimit);
@@ -1298,7 +1310,7 @@ export function renderApexHistoryTab(ctx) {
             </div>
             <div class="ap-callout-grid">
               ${readiness.groups.map((g) => `
-                <button class="ap-callout-pill is-${g.state}" type="button" data-ap-pick-muscle="${esc(g.primaryZone)}">
+                <button class="ap-callout-pill is-${g.state}" type="button" data-ap-pick-muscle="${esc(g.minZone || g.primaryZone)}">
                   <span class="ap-callout-name">${esc(g.label)}</span>
                   <span class="ap-callout-pct">%${g.pct}</span>
                 </button>
@@ -1371,8 +1383,8 @@ export function renderApexHistoryTab(ctx) {
             <div class="ap-bench-list">
               ${benchmarks.map((b) => `
                 <button class="ap-bench-row" type="button" data-open-progress="${esc(b.name)}">
-                  <span class="ap-bench-name">${esc(b.shortName)}</span>
-                  <span class="ap-bench-rm">${b.rm} kg${b.delta > 0 ? `<span class="ap-bench-delta">▲+${b.delta}</span>` : ''}</span>
+                  <span class="ap-bench-name">${esc(b.shortName)}${b.rm > b.latestRm ? ` <span class="caption mono" style="font-size:10px; opacity:0.75;">(PR ${b.rm})</span>` : ''}</span>
+                  <span class="ap-bench-rm">${b.latestRm} kg${b.delta > 0 ? `<span class="ap-bench-delta">▲+${b.delta}</span>` : (b.delta < 0 ? `<span class="ap-bench-delta" style="color:var(--text-3);">▼${b.delta}</span>` : '')}</span>
                   ${buildBenchSparkSVG(b.series, b.isHot)}
                   <span class="ap-bench-date ${b.isHot ? 'is-hot' : ''}">${esc(b.recency)}</span>
                 </button>
@@ -1525,21 +1537,22 @@ export function renderApexBodyTab(ctx) {
   const el = document.getElementById('tab-body');
   if (!el) return;
 
+  const num = ctx.toNum || ((v) => Number(String(v ?? '').replace(',', '.')) || 0);
   const defProf = ctx.DEFAULT_MEASUREMENT_PROFILE || { targetWeightKg: null, proteinGoalG: 175, waterGoalL: 3.0, stepsGoal: 8500 };
   const data = state.measurements || { profile: { ...defProf }, entries: [] };
-  const entries = data.entries || [];
+  const entries = [...(data.entries || [])].sort((a, b) => (b?.date || '').localeCompare(a?.date || ''));
   const today = todayStr();
   const todayEntry = entries.find((e) => e.date === today) || {};
-  const weightEntries = entries.filter((e) => e.weightKg != null);
+  const weightEntries = entries.filter((e) => num(e?.weightKg) > 0);
   const latestWeight = weightEntries[0] || null;
   const startWeight = weightEntries[weightEntries.length - 1] || null;
-  const latestWaist = entries.find((e) => e.waistCm != null);
+  const latestWaist = entries.find((e) => num(e?.waistCm) > 0);
 
-  const target = Number.isFinite(Number(data.profile?.targetWeightKg)) && Number(data.profile?.targetWeightKg) > 0
-    ? Number(data.profile.targetWeightKg)
+  const target = num(data.profile?.targetWeightKg) > 0
+    ? num(data.profile.targetWeightKg)
     : null;
-  const curW = latestWeight ? Number(latestWeight.weightKg) : null;
-  const startW = startWeight ? Number(startWeight.weightKg) : curW;
+  const curW = latestWeight ? num(latestWeight.weightKg) : null;
+  const startW = startWeight ? num(startWeight.weightKg) : curW;
   const diff = curW != null && target != null ? (curW - target).toFixed(1) : null;
 
   let journeyPct = 0;

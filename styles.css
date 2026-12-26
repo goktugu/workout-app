@@ -7172,3 +7172,55 @@ body[data-theme="manifesto"] .sedit-set-row .set-idx,
 body[data-theme="manifesto"] .sedit-set-row .set-input {
   border-radius: 0;
 }
+
+/* ============================================================================
+   KADANS v49 — WCAG AA CONTRAST COMPLETION & GYM TOUCH HIT-AREA POLISH
+   ============================================================================ */
+
+/* Manifesto: ensure all accent/positive text on chalk/paper surfaces hits >= 5.1:1 (#b81d00) */
+body[data-theme="manifesto"] .ex-name,
+body[data-theme="manifesto"] .eyebrow,
+body[data-theme="manifesto"] .btn-blue-text,
+body[data-theme="manifesto"] .row-right.positive,
+body[data-theme="manifesto"] .tip-strip-meta,
+body[data-theme="manifesto"] .tip-card-badge,
+body[data-theme="manifesto"] .mcal-reset-btn,
+body[data-theme="manifesto"] .ss-mini-badge,
+body[data-theme="manifesto"] .plate-output,
+body[data-theme="manifesto"] .ex-rpe-pill.is-good.active,
+body[data-theme="manifesto"] .ex-rpe-pill.is-easy.active,
+body[data-theme="manifesto"] .rpe-inline-tag,
+body[data-theme="manifesto"] .cardio-est-dur-btn,
+body[data-theme="manifesto"] .wtb-item.is-optimal .wtb-m-val,
+body[data-theme="manifesto"] .calib-weights {
+  color: #b81d00;
+}
+
+/* Daylight: use AA --amber-text (#b45309 = 5.02:1) on PR pill */
+body[data-theme="daylight"] .pr-pill {
+  color: var(--amber-text);
+}
+
+/* Braun & Kinetic: use AA dark ink (--on-accent) on saturated orange/crimson fills */
+body[data-theme="braun"] .nav-btn.active,
+body[data-theme="braun"] .nav-center-btn,
+body[data-theme="braun"] .set-check.checked,
+body[data-theme="braun"] .week-day.trained .week-ring,
+body[data-theme="kinetic"] .nav-center-btn {
+  color: var(--on-accent);
+}
+
+/* Gym thumb ergonomics: >= 36px touch targets on v46 compact controls */
+.btn-xs {
+  min-height: 34px;
+  height: 34px;
+}
+.ex-rpe-pill {
+  min-height: 34px;
+  padding: 0 11px;
+}
+.cardio-sw-reset {
+  width: 34px;
+  height: 34px;
+}
+

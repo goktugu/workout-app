@@ -22,7 +22,7 @@ import {
   buildPlateBreakdown,
   workoutsToCSV,
 } from '../analytics.js';
-import { buildOfflineCoachAnalysis } from '../ai.js';
+import { buildOfflineCoachAnalysis, containsForbiddenCoachText } from '../ai.js';
 
 test('est1RM computes Epley 1RM accurately and clamps edge cases', () => {
   assert.equal(est1RM(100, 1), 100);
@@ -355,4 +355,9 @@ test('Offline coach produces motivating Turkish feedback and never recommends sq
   assert.equal(/squat|şınav|barfiks|push-up|pull-up|plank|lunge/.test(joined), false);
   // Detects isolation-before-compound ordering on Göğüs!
   assert.equal(joined.includes('sıralama notu'), true);
+
+  assert.equal(containsForbiddenCoachText('Sonraki seansta Goblet Squat veya Lunge dene.'), true);
+  assert.equal(containsForbiddenCoachText('Bitirişte 2 set şınav ya da barfiks ekle.'), true);
+  assert.equal(containsForbiddenCoachText('Chest Press (Machine) 72.5 kg hedefle.'), false);
 });
+

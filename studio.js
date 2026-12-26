@@ -145,7 +145,7 @@ function computeReadinessSummary(ctx) {
         minH = Math.min(minH, h);
       }
     }
-    const pct = minH === Infinity ? 100 : Math.min(100, Math.round((minH / 60) * 100));
+    const pct = minH === Infinity ? 100 : Math.min(100, Math.round((minH / 48) * 100));
     return { ...g, hours: minH, pct };
   });
 
@@ -166,35 +166,39 @@ function computeReadinessSummary(ctx) {
 }
 
 function computeRecentStrengthGains(ctx) {
-  const { state, est1RM } = ctx;
+  const { state, est1RM, toNum = (v) => Number(String(v ?? '').replace(',', '.')) || 0, normalizeSetType } = ctx;
   const workouts = state.workouts || [];
   const historyByEx = new Map();
 
   for (const w of workouts) {
+    const sessionBestByEx = new Map();
     for (const ex of w.exercises || []) {
-      const working = (ex.sets || []).filter((s) => !s.warmup && s.done !== false && Number(s.weight) > 0 && Number(s.reps) > 0);
+      if (!ex?.name) continue;
+      const working = (ex.sets || []).filter((s) => {
+        const isWarmup = normalizeSetType ? normalizeSetType(s) === 'warmup' : Boolean(s.warmup);
+        return !isWarmup && s.done !== false && toNum(s.weight) > 0 && toNum(s.reps) > 0;
+      });
       if (!working.length) continue;
-      let bestSet = working[0];
-      let best1RM = est1RM(bestSet.weight, bestSet.reps);
+      let cur = sessionBestByEx.get(ex.name) || null;
       for (const s of working) {
-        const rm = est1RM(s.weight, s.reps);
-        if (rm > best1RM) {
-          best1RM = rm;
-          bestSet = s;
+        const wVal = toNum(s.weight);
+        const rVal = toNum(s.reps);
+        const rm = est1RM(wVal, rVal);
+        if (!cur || rm > cur.rm) {
+          cur = { date: w.date || '', weight: wVal, reps: rVal, rm };
         }
       }
-      if (!historyByEx.has(ex.name)) historyByEx.set(ex.name, []);
-      historyByEx.get(ex.name).push({
-        date: w.date,
-        weight: Number(bestSet.weight),
-        reps: Number(bestSet.reps),
-        rm: best1RM,
-      });
+      if (cur) sessionBestByEx.set(ex.name, cur);
+    }
+    for (const [exName, cur] of sessionBestByEx.entries()) {
+      if (!historyByEx.has(exName)) historyByEx.set(exName, []);
+      historyByEx.get(exName).push(cur);
     }
   }
 
   const gains = [];
-  for (const [name, list] of historyByEx.entries()) {
+  for (const [name, rawList] of historyByEx.entries()) {
+    const list = [...rawList].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     if (list.length < 2) continue;
     const latest = list[0];
     const prev = list[1];
@@ -216,21 +220,26 @@ function computeRecentStrengthGains(ctx) {
 }
 
 function computePRLeaderboard(ctx) {
-  const { state, est1RM } = ctx;
+  const { state, est1RM, toNum = (v) => Number(String(v ?? '').replace(',', '.')) || 0, normalizeSetType } = ctx;
   const bestByEx = new Map();
   for (const w of state.workouts || []) {
     for (const ex of w.exercises || []) {
+      if (!ex?.name) continue;
       for (const s of ex.sets || []) {
-        if (s.warmup || s.done === false) continue;
-        const rm = est1RM(s.weight, s.reps);
-        if (rm <= 0) continue;
+        const isWarmup = normalizeSetType ? normalizeSetType(s) === 'warmup' : Boolean(s.warmup);
+        if (isWarmup || s.done === false) continue;
+        const wVal = toNum(s.weight);
+        const rVal = toNum(s.reps);
+        const rawRm = est1RM(wVal, rVal);
+        if (rawRm <= 0) continue;
         const cur = bestByEx.get(ex.name);
-        if (!cur || rm > cur.rm) {
+        if (!cur || rawRm > cur.rawRm) {
           bestByEx.set(ex.name, {
             name: ex.name,
-            rm: Math.round(rm),
-            weight: Number(s.weight),
-            reps: Number(s.reps),
+            rawRm,
+            rm: Math.round(rawRm),
+            weight: wVal,
+            reps: rVal,
             date: w.date,
           });
         }
@@ -238,7 +247,7 @@ function computePRLeaderboard(ctx) {
     }
   }
   return Array.from(bestByEx.values())
-    .sort((a, b) => b.rm - a.rm)
+    .sort((a, b) => b.rawRm - a.rawRm)
     .slice(0, 5);
 }
 
@@ -440,7 +449,7 @@ function renderAtelierHome(el, ctx) {
               <div class="at-spot-stats">
                 <span>${heroMeta.estMin} dk</span>
                 <span aria-hidden="true">·</span>
-                <span>${featured.exercises.length} hareket</span>
+                <span>${(featured.exercises || []).length} hareket</span>
                 <span aria-hidden="true">·</span>
                 <span>${heroMeta.totalSets} set</span>
               </div>
@@ -575,7 +584,7 @@ function renderAtelierHome(el, ctx) {
                 </span>
                 <span style="display:block; width:100%;">
                   <span class="at-deck-name" style="display:block;">${esc(t.name)}</span>
-                  <span class="at-deck-meta" style="display:block;">${t.exercises.length} hareket${lastLbl ? ` · ${esc(lastLbl)}` : ''}</span>
+                  <span class="at-deck-meta" style="display:block;">${(t.exercises || []).length} hareket${lastLbl ? ` · ${esc(lastLbl)}` : ''}</span>
                 </span>
               </button>
             `;
@@ -705,7 +714,8 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
   const tplEx = (activeTpl?.exercises || []).find((te) => te.name === ex.name);
   const coach = getProgressiveOverloadCoach(ex.name, ex.targetReps, ex.targetWeight ?? tplEx?.targetWeight);
   const setupNote = getExerciseSetupNote(ex.name);
-  const isEditingNote = state.editingNoteEx === ex.name;
+  const noteKey = ex._uid || `${exIdx}:${ex.name}`;
+  const isEditingNote = state.editingNoteEx === noteKey;
 
   const metaBits = [];
   if (last?.top) metaBits.push(`Son ${last.top.weight}×${last.top.reps}`);
@@ -723,12 +733,14 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
   const hasAnyDone = ex.sets.some((s) => !s.warmup && s.done);
   let workNum = 0;
   const rows = ex.sets.map((s, setIdx) => {
-    if (!s.warmup) workNum++;
+    const isWarm = Boolean(s.warmup || s.setType === 'warmup');
+    const isDrop = !isWarm && s.setType === 'drop';
+    if (!isWarm && !isDrop) workNum++;
     const badge = getSetBadgeDisplay
       ? getSetBadgeDisplay(s, workNum, false)
-      : { type: s.warmup ? 'warmup' : 'normal', cls: s.warmup ? 'warmup' : '', code: s.warmup ? 'W' : String(workNum), label: s.warmup ? 'ısınma seti' : `Set ${workNum}` };
-    const prevSet = !s.warmup ? last?.sets?.[workNum - 1] : null;
-    const prevTxt = s.warmup ? 'Isınma' : (badge.type === 'drop' ? 'Drop' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'));
+      : { type: isWarm ? 'warmup' : 'normal', cls: isWarm ? 'warmup' : '', code: isWarm ? 'W' : String(workNum), label: isWarm ? 'ısınma seti' : `Set ${workNum}` };
+    const prevSet = (!isWarm && badge.type !== 'drop') ? last?.sets?.[workNum - 1] : null;
+    const prevTxt = isWarm ? 'Isınma' : (badge.type === 'drop' ? 'Drop' : (prevSet ? `${prevSet.weight}×${prevSet.reps}` : '—'));
     const isNext = setIdx === firstUndoneIdx;
     const isJustChecked = Boolean(s.done && state.justCheckedSetKey === `${ex._uid || exIdx}:${setIdx}`);
     return `
@@ -772,7 +784,7 @@ function renderExerciseCardHTML(ex, exIdx, ctx, { showNudgeBar = false, showStag
 
       ${isEditingNote ? `
         <div class="ex-note-editor">
-          <input id="exSetupNoteInput" class="ex-note-input" type="text" maxlength="90" placeholder="Örn: Koltuk 4 · Ped 3 · Tutuş orta" value="${esc(setupNote)}" autocomplete="off" />
+          <input class="ex-note-input" data-ex-note-input="${esc(ex.name)}" type="text" maxlength="90" placeholder="Örn: Koltuk 4 · Ped 3 · Tutuş orta" value="${esc(setupNote)}" autocomplete="off" />
           <button class="btn btn-tinted btn-sm" type="button" data-save-ex-note="${esc(ex.name)}">Kaydet</button>
         </div>
       ` : (setupNote ? `
@@ -1134,12 +1146,12 @@ export function renderAtelierHistoryTab(ctx) {
   const bars = buildMonthlyBars(all);
 
   const renderTimelineRows = () => {
-    const q = state.historyQuery.trim().toLowerCase();
+    const q = state.historyQuery.trim().toLocaleLowerCase('tr-TR');
     const filtered = q
       ? all.filter((w) =>
-          (w.name || '').toLowerCase().includes(q) ||
+          (w.name || '').toLocaleLowerCase('tr-TR').includes(q) ||
           (w.date || '').includes(q) ||
-          (w.exercises || []).some((e) => e.name.toLowerCase().includes(q))
+          (w.exercises || []).some((e) => (e?.name || '').toLocaleLowerCase('tr-TR').includes(q))
         )
       : all;
     const visible = filtered.slice(0, state.historyLimit);
@@ -1420,23 +1432,24 @@ export function renderAtelierBodyTab(ctx) {
   const el = document.getElementById('tab-body');
   if (!el) return;
 
+  const num = ctx.toNum || ((v) => Number(String(v ?? '').replace(',', '.')) || 0);
   const defProf = ctx.DEFAULT_MEASUREMENT_PROFILE || { targetWeightKg: null, proteinGoalG: 175, waterGoalL: 3.0, stepsGoal: 8500 };
   const data = state.measurements || {
     profile: { ...defProf },
     entries: [],
   };
-  const entries = data.entries || [];
+  const entries = [...(data.entries || [])].sort((a, b) => (b?.date || '').localeCompare(a?.date || ''));
   const today = todayStr();
   const todayEntry = entries.find((e) => e.date === today) || {};
-  const weightEntries = entries.filter((e) => e.weightKg != null);
+  const weightEntries = entries.filter((e) => num(e?.weightKg) > 0);
   const latestWeight = weightEntries[0] || null;
   const startWeight = weightEntries[weightEntries.length - 1] || null;
 
-  const target = Number.isFinite(Number(data.profile?.targetWeightKg)) && Number(data.profile?.targetWeightKg) > 0
-    ? Number(data.profile.targetWeightKg)
+  const target = num(data.profile?.targetWeightKg) > 0
+    ? num(data.profile.targetWeightKg)
     : null;
-  const curW = latestWeight ? Number(latestWeight.weightKg) : null;
-  const startW = startWeight ? Number(startWeight.weightKg) : curW;
+  const curW = latestWeight ? num(latestWeight.weightKg) : null;
+  const startW = startWeight ? num(startWeight.weightKg) : curW;
   const diff = curW != null && target != null ? (curW - target).toFixed(1) : null;
 
   let journeyPct = 0;

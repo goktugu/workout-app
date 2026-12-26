@@ -1893,3 +1893,22 @@ body[data-ui="atelier"] .at-nudge-btn {
   min-height: 40px;
 }
 
+/* KADANS v49 — Atelier Manifesto WCAG AA text & live dock button contrast (#b81d00 = 5.6:1 on #ece9e0) */
+body[data-ui="atelier"][data-theme="manifesto"] .at-chip.is-blue,
+body[data-ui="atelier"][data-theme="manifesto"] .at-chip.is-green,
+body[data-ui="atelier"][data-theme="manifesto"] .at-chip.is-amber,
+body[data-ui="atelier"][data-theme="manifesto"] .at-spot-tag,
+body[data-ui="atelier"][data-theme="manifesto"] .at-cad-col.is-today .at-cad-lbl,
+body[data-ui="atelier"][data-theme="manifesto"] .at-gain-delta,
+body[data-ui="atelier"][data-theme="manifesto"] .at-ex-chip.is-done:not(.is-focus),
+body[data-ui="atelier"][data-theme="manifesto"] .at-ex-chip.is-add,
+body[data-ui="atelier"][data-theme="manifesto"] .at-stage-nav-btn.is-primary,
+body[data-ui="atelier"][data-theme="manifesto"] .at-cardio-tag {
+  color: #b81d00;
+}
+
+body[data-ui="atelier"][data-theme="manifesto"] .bottom-nav .nav-center-btn.is-live {
+  color: #0a0a0c;
+}
+
+

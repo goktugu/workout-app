@@ -10,7 +10,7 @@ import {
   computePeakRecovery,
   computeCardioMetrics,
   getCoreWorkingSets,
-} from './analytics.js?v=48';
+} from './analytics.js?v=49';
 
 const GEMINI_MODEL = 'gemini-2.5-flash';
 const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
@@ -32,6 +32,12 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = AI_TIMEOUT_MS
   }
 }
 
+const FORBIDDEN_COACH_RE = /\b(squat\w*|goblet|lunge\w*|bulgarian|push[-\s]*ups?|pull[-\s]*ups?|chin[-\s]*ups?|dips?|burpees?|planks?|sit[-\s]*ups?|body\s*weight|bodyweight)\b|(şınav|barfiks|mekik|vücut\s*ağırlığı)/i;
+
+export function containsForbiddenCoachText(text = '') {
+  return FORBIDDEN_COACH_RE.test(String(text || ''));
+}
+
 export async function compressImageFileToBase64(file, { maxDim = 1024, quality = 0.78 } = {}) {
   if (!file || !String(file.type || '').startsWith('image/')) {
     throw new Error('Lütfen geçerli bir fotoğraf seç.');
@@ -40,19 +46,33 @@ export async function compressImageFileToBase64(file, { maxDim = 1024, quality =
     throw new Error('Fotoğraf çok büyük (maks 18 MB).');
   }
 
-  const dataUrl = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Fotoğraf okunamadı.'));
-    reader.readAsDataURL(file);
-  });
+  let objectUrl = '';
+  let imgSrc = '';
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    objectUrl = URL.createObjectURL(file);
+    imgSrc = objectUrl;
+  } else {
+    imgSrc = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Fotoğraf okunamadı.'));
+      reader.readAsDataURL(file);
+    });
+  }
 
-  const img = await new Promise((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error('Görsel çözümlenemedi.'));
-    el.src = dataUrl;
-  });
+  let img;
+  try {
+    img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Görsel çözümlenemedi.'));
+      el.src = imgSrc;
+    });
+  } finally {
+    if (objectUrl) {
+      try { URL.revokeObjectURL(objectUrl); } catch {}
+    }
+  }
 
   const srcW = img.naturalWidth || img.width || 800;
   const srcH = img.naturalHeight || img.height || 600;
@@ -167,6 +187,7 @@ export async function extractCardioFromTreadmillPhoto(file, { workerUrl = '', pu
         generationConfig: {
           temperature: 0.1,
           responseMimeType: 'application/json',
+          thinkingConfig: { thinkingBudget: 0 },
         },
       }),
     });
@@ -267,7 +288,7 @@ export function buildOfflineCoachAnalysis(workout, { getInfo, getPeakPR, recomme
     bullets.push(`Yoğunluk & Toparlanma: ${bits.join(' ve ')} ile metabolik stres yüksek tutuldu; kas koruması için bol su/elektrolit ve günlük protein hedefini önceliklendir.`);
   } else {
     const dur = Number(workout?.durationMin) || 0;
-    const totalSets = exercises.reduce((s, e) => s + (e.sets || []).filter((x) => !x.warmup && x.done !== false).length, 0);
+    const totalSets = exercises.reduce((s, e) => s + (e.sets || []).filter((x) => normalizeSetType(x) !== 'warmup' && x.done !== false).length, 0);
     bullets.push(`Ritim & Kalite: ${dur} dakikada ${totalSets} temiz çalışma seti tamamlandı; bileşikten izolasyona geçiş temposu dengeli.`);
   }
 
@@ -288,6 +309,17 @@ export function buildOfflineCoachAnalysis(workout, { getInfo, getPeakPR, recomme
     headline: topHighlight?.pct && topHighlight.pct >= 95 ? 'Zirve Formuna Çok Yakın Seans!' : 'Kontrollü Güç & Kas Koruma Seansı',
     bullets,
   };
+}
+
+function sanitizeCoachOutput(headlineRaw, bulletsRaw, fallbackHeadline) {
+  const headline = String(headlineRaw || fallbackHeadline || '').trim().slice(0, 90);
+  if (containsForbiddenCoachText(headline)) return null;
+  const bullets = (Array.isArray(bulletsRaw) ? bulletsRaw : [])
+    .slice(0, 4)
+    .map((b) => String(b || '').trim())
+    .filter(Boolean);
+  if (!bullets.length || bullets.some((b) => containsForbiddenCoachText(b))) return null;
+  return { headline, bullets };
 }
 
 export async function generateSessionCoachAnalysis(
@@ -339,7 +371,7 @@ export async function generateSessionCoachAnalysis(
 
   const systemRule = [
     'Sen Türkçe konuşan, kanıta dayalı ve motive edici bir kuvvet antrenmanı koçusun.',
-    'KESİN KURAL: Squat türevleri ve vücut ağırlığı hareketleri (şınav, barfiks, dips, plank, lunge vb.) KESİNLİKLE önerme! Sadece makine, kablo ve kontrollü dambıl odaklı öneri ver.',
+    'KESİN KURAL: Squat türevleri ve vücut ağırlığı hareketleri (şınav, barfiks, dips, plank, lunge vb.) KESİNLİKLE önerme ve yanıtında bu yasak hareketlerin adını dahi geçirme! Sadece makine, kablo ve kontrollü dambıl odaklı öneri ver.',
     'Verilen seans JSON özetini analiz et ve SADECE şu JSON yapısında yanıt ver:',
     '{"headline": "kısa güçlü başlık (maks 7 kelime)", "bullets": ["1. Güç/PR değerlendirmesi", "2. Sıralama, hacim veya RPE gözlemi", "3. Sonraki seans için net kg/tekrar hedefi"]}',
   ].join('\n');
@@ -353,24 +385,28 @@ export async function generateSessionCoachAnalysis(
           'x-goog-api-key': cleanGeminiKey,
         },
         body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: systemRule }],
+          },
           contents: [
             {
-              parts: [{ text: `${systemRule}\n\nSEANS VERİSİ:\n${JSON.stringify(summaryPayload)}` }],
+              parts: [{ text: `SEANS VERİSİ:\n${JSON.stringify(summaryPayload)}` }],
             },
           ],
           generationConfig: {
             temperature: 0.35,
             responseMimeType: 'application/json',
+            thinkingConfig: { thinkingBudget: 0 },
           },
         }),
       });
       if (res.ok) {
         const parsed = extractGeminiJsonText(res.json);
-        if (parsed && Array.isArray(parsed.bullets) && parsed.bullets.length) {
+        const valid = parsed ? sanitizeCoachOutput(parsed.headline, parsed.bullets, offlineFallback.headline) : null;
+        if (valid) {
           return {
             source: 'gemini-direct',
-            headline: String(parsed.headline || offlineFallback.headline).slice(0, 90),
-            bullets: parsed.bullets.slice(0, 4).map((b) => String(b).trim()).filter(Boolean),
+            ...valid,
           };
         }
       }
@@ -383,11 +419,13 @@ export async function generateSessionCoachAnalysis(
         body: JSON.stringify({ session: summaryPayload }),
       });
       if (res.ok && res.json?.ok && Array.isArray(res.json?.data?.bullets)) {
-        return {
-          source: 'worker',
-          headline: String(res.json.data.headline || offlineFallback.headline).slice(0, 90),
-          bullets: res.json.data.bullets.slice(0, 4).map((b) => String(b).trim()).filter(Boolean),
-        };
+        const valid = sanitizeCoachOutput(res.json.data.headline, res.json.data.bullets, offlineFallback.headline);
+        if (valid) {
+          return {
+            source: 'worker',
+            ...valid,
+          };
+        }
       }
     }
   } catch {

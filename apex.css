@@ -2451,3 +2451,82 @@ body[data-ui="apex"] .ap-chip.is-peak {
   border-color: color-mix(in srgb, var(--ap-amber) 55%, transparent);
   background: var(--ap-amber-soft);
 }
+
+/* ==========================================================================
+   KADANS v49 — APEX CASCADE, WCAG AA CONTRAST, LEGEND-DOT & KEYBOARD PARITY
+   ========================================================================== */
+
+/* 1. WCAG AA 5.06:1 dark ink on #ff2247 red CTAs for Classic & Kinetic (Daylight/Manifesto keep #ffffff) */
+body[data-ui="apex"]:not([data-theme="daylight"]):not([data-theme="manifesto"]) {
+  --ap-on-red: #090b0d;
+}
+
+/* 2. Match anatomy modal legend dots to Apex SVG primary/secondary colors */
+body[data-ui="apex"] .legend-dot.primary {
+  background: var(--ap-red);
+}
+body[data-ui="apex"] .legend-dot.secondary {
+  background: var(--ap-cyan);
+}
+
+/* 3. Keep rest timer last-5s urgent flash high-contrast (beat 1,4,1 red-on-orange clash) */
+body[data-ui="apex"] #restBanner.rest-bar.urgent:not(.hidden) .rest-label {
+  color: #fff4d6;
+}
+body[data-ui="apex"] #restBanner.rest-bar.urgent:not(.hidden) .rest-clock {
+  color: #ffffff;
+}
+body[data-ui="apex"] #restBanner.rest-bar.urgent:not(.hidden) .rest-ring-fg {
+  stroke: #ffffff;
+  filter: none;
+}
+body[data-ui="apex"][data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-label {
+  color: #7c2d12;
+}
+body[data-ui="apex"][data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-clock {
+  color: #0f1116;
+}
+body[data-ui="apex"][data-theme="daylight"] #restBanner.rest-bar.urgent:not(.hidden) .rest-ring-fg {
+  stroke: #c2410c;
+}
+
+/* 4. Beat styles.css (0,4,1) Manifesto white-text rules on Apex's light beige .set-row.is-next */
+body[data-ui="apex"][data-theme="manifesto"] .set-row.is-next .set-input {
+  background: var(--ap-panel);
+  border: 1px solid var(--ap-border-strong);
+  color: var(--text);
+}
+body[data-ui="apex"][data-theme="manifesto"] .set-row.is-next .set-idx {
+  color: var(--ap-red);
+}
+body[data-ui="apex"][data-theme="manifesto"] .set-row.is-next .prev-btn,
+body[data-ui="apex"][data-theme="manifesto"] .set-row.is-next .set-del-btn {
+  color: var(--text-2);
+}
+
+/* 5. Prevent styles.css [data-motion="on"][data-theme] (0,3,1) frosted blur from leaking into Apex panels */
+body[data-ui="apex"][data-motion="on"] .surface,
+body[data-ui="apex"][data-motion="on"] .inset-list,
+body[data-ui="apex"][data-motion="on"] .ex-block {
+  background: var(--ap-panel);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 6. Soft-keyboard clearance (kb-open), landscape safe-area & 36px nudge touch target */
+body[data-ui="apex"].kb-open .main-content {
+  padding-bottom: max(55vh, calc(var(--kb-height, 0px) + 220px));
+}
+body[data-ui="apex"].kb-open .bottom-nav {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+body[data-ui="apex"] .bottom-nav {
+  padding-left: max(6px, var(--safe-left));
+  padding-right: max(6px, var(--safe-right));
+}
+.ap-nudge-btn {
+  min-height: 36px;
+}
+

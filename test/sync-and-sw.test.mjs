@@ -10,7 +10,8 @@ import {
   mergeCatalogWithRemote,
   shardWorkoutsByYear,
 } from '../sync.js';
-import { estimateStorageStats } from '../storage-idb.js';
+import { estimateStorageStats, hydrateWorkoutsFromIDB } from '../storage-idb.js';
+import { computeShareCardExercises, extractCardioMetrics } from '../share-card.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -214,10 +215,82 @@ test('v48 Offline-First: index.html fonts are non-render-blocking, IDB has timeo
   const initBlock = appSrc.slice(initStart);
   const renderPos = initBlock.indexOf('renderAll();');
   const idbPos = initBlock.indexOf('hydrateWorkoutsFromIDB(');
+  const pullPos = initBlock.indexOf('await pullFromGitHub(true)');
   assert.ok(renderPos !== -1 && idbPos !== -1 && renderPos < idbPos, 'init() must render UI before background IDB hydration');
+  assert.ok(pullPos !== -1 && idbPos < pullPos, 'init() must await IDB hydration BEFORE triggering startup GitHub pull');
   assert.ok(
     initBlock.includes('if (hasGitHubConfig() && navigator.onLine !== false)'),
     'init() must guard startup GitHub sync with navigator.onLine !== false'
   );
 });
+
+test('v49 Regression: SW navigate handler checks isRootNavPath before serving cached index.html', () => {
+  const swSrc = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
+  const navStart = swSrc.indexOf("if (event.request.mode === 'navigate')");
+  const navEnd = swSrc.indexOf('// Other same-origin GETs:', navStart);
+  const navBlock = swSrc.slice(navStart, navEnd);
+  const rootCheckPos = navBlock.indexOf('if (!isRootNavPath(url)) return;');
+  const cacheMatchPos = navBlock.indexOf("cache.match('./index.html'");
+  assert.ok(rootCheckPos !== -1 && rootCheckPos < cacheMatchPos, 'navigate handler must skip non-root paths before returning root index.html');
+});
+
+test('v49 Regression: mergeMeasurementsWithRemote sorts initial remote entries descending and hydrateWorkoutsFromIDB filters tombstones', async () => {
+  const remoteOutOfOrder = {
+    profile: { heightCm: 182 },
+    entries: [
+      { date: '2026-12-10', weightKg: 93.0 },
+      { date: '2026-12-21', weightKg: 91.1 },
+      { date: '2026-12-15', weightKg: 92.2 },
+    ],
+  };
+  const initialMerged = mergeMeasurementsWithRemote(null, remoteOutOfOrder, {});
+  assert.deepEqual(initialMerged.entries.map((e) => e.date), ['2026-12-21', '2026-12-15', '2026-12-10']);
+
+  // Without IndexedDB in Node, hydrateWorkoutsFromIDB still filters tombstones on fallback
+  const hydrated = await hydrateWorkoutsFromIDB(
+    [{ id: 'w1' }, { id: 'w2' }],
+    'workout_pwa_workouts_v1',
+    ['w1']
+  );
+  assert.deepEqual(hydrated.map((w) => w.id), ['w2']);
+});
+
+test('v49 Regression: Share Card applies bilateral dumbbell ×2 tonnage, skips warmup-only rows, and preserves cardio incline & speed', () => {
+  const workout = {
+    exercises: [
+      {
+        name: 'Warmup Only Lift',
+        sets: [{ weight: 30, reps: 10, warmup: true, done: true }],
+      },
+      {
+        name: 'Lateral Raise (Dumbbell)',
+        sets: [
+          { weight: '12,5', reps: 12, warmup: false, done: true },
+          { weight: '12,5', reps: 12, warmup: false, done: true },
+        ],
+      },
+      {
+        name: 'Chest Press (Machine)',
+        sets: [{ weight: 70, reps: 10, warmup: false, done: true }],
+      },
+    ],
+    cardio: { durationMin: 15, distanceKm: 1.2, elevationM: 110, inclinePct: 9.2, speedKmh: 4.8, calories: 135 },
+  };
+  // Total bilateral volume = (12.5 * 12 * 2 * 2) + (70 * 10) = 600 + 700 = 1300
+  const rows = computeShareCardExercises(workout, {
+    totalVol: 1300,
+    pairDumbbell: true,
+    getInfo: (n) => (n.includes('Dumbbell') ? { equipment: 'Dumbbell' } : { equipment: 'Machine' }),
+  });
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].name, 'Lateral Raise (Dumbbell)');
+  assert.equal(rows[0].vol, 600);
+  assert.equal(rows[0].sharePct, Math.round((600 / 1300) * 100));
+  assert.equal(rows[1].vol, 700);
+
+  const cItems = extractCardioMetrics(workout.cardio);
+  assert.equal(cItems.length, 5);
+  assert.deepEqual(cItems.map((i) => i.lbl), ['SÜRE', 'MESAFE', 'TIRMANIŞ', 'EĞİM', 'HIZ']);
+});
+
 

@@ -33,7 +33,17 @@ function openKadansDB() {
           db.createObjectStore(STORE_NAME);
         }
       };
-      req.onsuccess = () => finish(req.result, false);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          if (dbPromise) dbPromise = null;
+        };
+        db.onversionchange = () => {
+          try { db.close(); } catch {}
+          dbPromise = null;
+        };
+        finish(db, false);
+      };
       req.onerror = () => finish(null, true);
       req.onblocked = () => finish(null, true);
     } catch {
@@ -43,7 +53,7 @@ function openKadansDB() {
   return dbPromise;
 }
 
-export async function idbGet(key) {
+export async function idbGet(key, _retried = false) {
   const db = await openKadansDB();
   if (!db) return undefined;
   return new Promise((resolve) => {
@@ -60,13 +70,20 @@ export async function idbGet(key) {
       const req = tx.objectStore(STORE_NAME).get(key);
       req.onsuccess = () => finish(req.result);
       req.onerror = () => finish(undefined);
-    } catch {
+    } catch (err) {
+      dbPromise = null;
+      if (!_retried && err?.name === 'InvalidStateError') {
+        clearTimeout(timer);
+        settled = true;
+        idbGet(key, true).then(resolve).catch(() => resolve(undefined));
+        return;
+      }
       finish(undefined);
     }
   });
 }
 
-export async function idbSet(key, value) {
+export async function idbSet(key, value, _retried = false) {
   const db = await openKadansDB();
   if (!db) return false;
   return new Promise((resolve) => {
@@ -84,36 +101,54 @@ export async function idbSet(key, value) {
       tx.oncomplete = () => finish(true);
       tx.onerror = () => finish(false);
       tx.onabort = () => finish(false);
-    } catch {
+    } catch (err) {
+      dbPromise = null;
+      if (!_retried && err?.name === 'InvalidStateError') {
+        clearTimeout(timer);
+        settled = true;
+        idbSet(key, value, true).then(resolve).catch(() => resolve(false));
+        return;
+      }
       finish(false);
     }
   });
 }
 
-export async function hydrateWorkoutsFromIDB(localWorkouts = [], storageKey = 'wt_workouts_v1') {
+export async function hydrateWorkoutsFromIDB(
+  localWorkouts = [],
+  storageKey = 'wt_workouts_v1',
+  deletedWorkoutIds = []
+) {
   try {
-    const idbWorkouts = await idbGet(storageKey);
-    if (!Array.isArray(idbWorkouts) || idbWorkouts.length === 0) {
-      if (Array.isArray(localWorkouts) && localWorkouts.length > 0) {
-        await idbSet(storageKey, localWorkouts);
+    const deletedSet = new Set(Array.isArray(deletedWorkoutIds) ? deletedWorkoutIds : []);
+    const safeLocal = Array.isArray(localWorkouts)
+      ? localWorkouts.filter((w) => w?.id && !deletedSet.has(w.id))
+      : [];
+    const idbRaw = await idbGet(storageKey);
+    const idbWorkouts = Array.isArray(idbRaw)
+      ? idbRaw.filter((w) => w?.id && !deletedSet.has(w.id))
+      : [];
+    if (idbWorkouts.length === 0) {
+      if (safeLocal.length > 0) {
+        await idbSet(storageKey, safeLocal);
       }
-      return Array.isArray(localWorkouts) ? localWorkouts : [];
+      return safeLocal;
     }
-    if (!Array.isArray(localWorkouts) || localWorkouts.length === 0) {
-      return idbWorkouts;
+    if (safeLocal.length === 0) {
+      return idbWorkouts.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
     }
-    // If localStorage was trimmed due to 5MB quota, union local (newest) + IDB archive seamlessly
-    if (idbWorkouts.length > localWorkouts.length) {
-      const byId = new Map();
-      for (const w of idbWorkouts) {
-        if (w?.id) byId.set(w.id, w);
-      }
-      for (const lw of localWorkouts) {
-        if (lw?.id) byId.set(lw.id, lw);
-      }
+    // Union local (newest edits) + IDB archive seamlessly while honoring deletion tombstones
+    const byId = new Map();
+    for (const w of idbWorkouts) {
+      byId.set(w.id, w);
+    }
+    for (const lw of safeLocal) {
+      byId.set(lw.id, lw);
+    }
+    if (byId.size > safeLocal.length) {
       return Array.from(byId.values()).sort((a, b) => (b.id || '').localeCompare(a.id || ''));
     }
-    return localWorkouts;
+    return safeLocal;
   } catch {
     return Array.isArray(localWorkouts) ? localWorkouts : [];
   }

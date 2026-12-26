@@ -1,4 +1,10 @@
-// KADANS v33 — Athletic Editorial Cover 1080x1920 (9:16) Session Poster Generator
+// KADANS v49 — Athletic Editorial Cover 1080x1920 (9:16) Session Poster Generator
+import {
+  toNum,
+  normalizeSetType,
+  isBilateralDumbbellExercise,
+  computeCardioMetrics,
+} from './analytics.js?v=49';
 
 const CARD_PALETTES = {
   classic: {
@@ -138,8 +144,8 @@ function trimText(ctx, text, maxWidth) {
 }
 
 function cardEst1RM(w, r) {
-  const weight = Number(w) || 0;
-  const reps = Math.min(30, Number(r) || 0);
+  const weight = toNum(w);
+  const reps = Math.min(30, toNum(r));
   if (weight <= 0 || reps <= 0) return 0;
   if (reps === 1) return weight;
   return weight * (1 + reps / 30);
@@ -155,7 +161,7 @@ function wrapLines(ctx, text, maxWidth, maxLines = 2) {
     if (ctx.measureText(candidate).width <= maxWidth) {
       cur = candidate;
     } else {
-      lines.push(cur);
+      lines.push(trimText(ctx, cur, maxWidth));
       cur = words[i];
       if (lines.length === maxLines - 1) {
         const rest = words.slice(i).join(' ');
@@ -205,28 +211,78 @@ function drawPulseIcon(ctx, cx, cy, color) {
   ctx.restore();
 }
 
-function extractCardioMetrics(c) {
+export function extractCardioMetrics(c) {
   if (!c) return [];
   const items = [];
-  const dur = Number(c.durationMin) || 0;
-  const dist = Number(c.distanceKm) || 0;
-  const elev = Number(c.elevationM) || 0;
-  const inc = Number(c.inclinePct) || 0;
-  const spd = Number(c.speedKmh) || 0;
+  const cm = computeCardioMetrics(c);
+  const dur = cm.durationMin;
+  const dist = cm.distanceKm;
+  const elev = cm.elevationM;
+  const inc = toNum(c.inclinePct) || (cm.effectiveInclinePct > 0 ? cm.effectiveInclinePct : 0);
+  const spd = toNum(c.speedKmh) || (cm.avgSpeedKmh > 0 ? cm.avgSpeedKmh : 0);
+  const cal = Math.round(toNum(c.calories));
   if (dur > 0) items.push({ val: `${dur} dk`, lbl: 'SÜRE' });
   if (dist > 0) items.push({ val: `${dist} km`, lbl: 'MESAFE' });
   if (elev > 0) items.push({ val: `${elev} m`, lbl: 'TIRMANIŞ' });
-  if (!dist && !elev) {
-    if (inc > 0) items.push({ val: `%${inc}`, lbl: 'EĞİM' });
-    if (spd > 0) items.push({ val: `${spd} km/sa`, lbl: 'HIZ' });
+  if (inc > 0) items.push({ val: `%${inc}`, lbl: 'EĞİM' });
+  if (spd > 0 && items.length < 5) items.push({ val: `${spd} km/sa`, lbl: 'HIZ' });
+  if (cal > 0 && items.length < 4) items.push({ val: `${cal} kcal`, lbl: 'KALORİ' });
+  return items.slice(0, 5);
+}
+
+export function computeShareCardExercises(workout, { totalVol = 0, getInfo = null, pairDumbbell = true } = {}) {
+  const allExercises = Array.isArray(workout?.exercises) ? workout.exercises : [];
+  const rows = [];
+  for (const ex of allExercises) {
+    const workSets = (ex?.sets || []).filter(
+      (s) => normalizeSetType(s) !== 'warmup' && s?.done !== false && toNum(s?.reps) > 0
+    );
+    if (!workSets.length) continue;
+    const info = typeof getInfo === 'function' ? getInfo(ex.name) : null;
+    const mult = pairDumbbell && isBilateralDumbbellExercise(ex.name, info) ? 2 : 1;
+    const exVol = Math.round(
+      workSets.reduce((sum, s) => sum + toNum(s.weight) * toNum(s.reps) * mult, 0)
+    );
+    const best = workSets.reduce(
+      (b, c) => (cardEst1RM(c.weight, c.reps) > cardEst1RM(b.weight, b.reps) ? c : b),
+      workSets[0]
+    );
+    const bestW = toNum(best.weight);
+    const bestR = toNum(best.reps);
+    const peakBadge = bestW > 0 ? `${bestW} kg × ${bestR}` : `${bestR} tekrar`;
+    const sharePct = totalVol > 0 ? Math.max(1, Math.round((exVol / totalVol) * 100)) : 0;
+    rows.push({
+      name: ex.name || 'Hareket',
+      setsCount: workSets.length,
+      vol: exVol,
+      peakBadge,
+      sharePct,
+    });
   }
-  return items;
+  return rows;
 }
 
 export async function generateSessionCardBlob(workout, opts = {}) {
   try {
-    if (document.fonts?.ready) {
-      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
+    if (typeof document !== 'undefined') {
+      const fontLink = document.getElementById('googleFontsLink');
+      if (fontLink && fontLink.media === 'print') {
+        fontLink.media = 'all';
+      }
+      if (document.fonts) {
+        const fontLoads = [];
+        if (typeof document.fonts.load === 'function') {
+          fontLoads.push(
+            document.fonts.load('800 78px "Plus Jakarta Sans"', 'KADANSŞĞİÖÜÇşığöüç').catch(() => null),
+            document.fonts.load('700 32px "Plus Jakarta Sans"', 'AntrenmanŞĞİÖÜÇşığöüç').catch(() => null),
+            document.fonts.load('800 88px "JetBrains Mono"', '0123456789KG.%').catch(() => null)
+          );
+        }
+        if (document.fonts.ready) fontLoads.push(document.fonts.ready.catch(() => null));
+        if (fontLoads.length) {
+          await Promise.race([Promise.all(fontLoads), new Promise((r) => setTimeout(r, 1400))]);
+        }
+      }
     }
   } catch {}
 
@@ -408,6 +464,8 @@ export async function generateSessionCardBlob(workout, opts = {}) {
       ctx.fillRect(anatX - 20, startY + drawH - 80, anatW + 40, 140);
     }
 
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     if (imgF) ctx.drawImage(imgF, startX, startY, drawW, drawH);
     if (imgB) ctx.drawImage(imgB, startX + drawW + bodyGap, startY, drawW, drawH);
 
@@ -443,10 +501,15 @@ export async function generateSessionCardBlob(workout, opts = {}) {
   const allExercises = workout.exercises || [];
   const cardioMetrics = extractCardioMetrics(workout.cardio);
   const hasCardio = cardioMetrics.length > 0;
-  const cardioMin = Number(workout.cardio?.durationMin) || 0;
+  const cardioMin = toNum(workout.cardio?.durationMin);
   const setsCount = Number(opts.setsCount || 0);
   const totalVol = Number(opts.vol || 0);
   const avgSetKg = setsCount > 0 ? Math.round(totalVol / setsCount) : 0;
+  const exRows = computeShareCardExercises(workout, {
+    totalVol,
+    getInfo: opts.getInfo,
+    pairDumbbell: opts.pairDumbbell !== false,
+  });
 
   const ribbonY = 532;
   const ribbonH = 112;
@@ -455,9 +518,9 @@ export async function generateSessionCardBlob(workout, opts = {}) {
   const kpis = [
     { lbl: 'SÜRE', val: `${workout.durationMin || 0} dk`, accent: false },
     { lbl: 'ÇALIŞMA SETİ', val: `${setsCount}`, accent: false },
-    { lbl: 'HAREKET', val: `${allExercises.length}`, accent: false },
-    cardioMin > 0
-      ? { lbl: 'KARDİYO', val: `${cardioMin} dk`, accent: true }
+    { lbl: 'HAREKET', val: `${exRows.length}`, accent: false },
+    hasCardio
+      ? { lbl: 'KARDİYO', val: cardioMin > 0 ? `${cardioMin} dk` : cardioMetrics[0].val, accent: true }
       : { lbl: 'ORT. SET', val: `${avgSetKg} kg`, accent: false },
   ];
 
@@ -496,7 +559,7 @@ export async function generateSessionCardBlob(workout, opts = {}) {
   ctx.font = `700 22px ${MONO}`;
   ctx.fillText('ANTRENMAN AKIŞI', PAD + 22, sectionHeaderY - 3);
 
-  const rightHeader = `${allExercises.length} HAREKET  ·  ${setsCount} SET`;
+  const rightHeader = `${exRows.length} HAREKET  ·  ${setsCount} SET`;
   const rhW = ctx.measureText(rightHeader).width;
   ctx.fillStyle = pal.muted;
   ctx.fillText(rightHeader, W - PAD - rhW, sectionHeaderY - 3);
@@ -509,27 +572,6 @@ export async function generateSessionCardBlob(workout, opts = {}) {
   ctx.lineTo(W - PAD, sectionHeaderY + 11);
   ctx.stroke();
 
-  // Compute exercise cards data
-  const exRows = allExercises.map((ex) => {
-    const workSets = (ex.sets || []).filter((s) => !s.warmup && s.done !== false);
-    const sets = workSets.length ? workSets : (ex.sets || []);
-    const exVol = sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);
-    const best = sets.reduce(
-      (b, c) => (cardEst1RM(c.weight, c.reps) > cardEst1RM(b.weight, b.reps) ? c : b),
-      sets[0] || { weight: 0, reps: 0 }
-    );
-    const bestW = Number(best.weight) || 0;
-    const bestR = Number(best.reps) || 0;
-    const peakBadge = bestW > 0 ? `${bestW} kg × ${bestR}` : `${bestR} tekrar`;
-    const sharePct = totalVol > 0 ? Math.max(1, Math.round((exVol / totalVol) * 100)) : 0;
-    return {
-      name: ex.name || 'Hareket',
-      setsCount: sets.length,
-      vol: exVol,
-      peakBadge,
-      sharePct,
-    };
-  });
   const maxExVol = Math.max(1, ...exRows.map((r) => r.vol));
   const N = exRows.length;
 
@@ -721,6 +763,7 @@ export async function generateSessionCardBlob(workout, opts = {}) {
     // Big Separated Metric Columns
     const mCount = cardioMetrics.length;
     const colW = (CW - 56) / mCount;
+    const metricValPx = mCount >= 5 ? 32 : 40;
     cardioMetrics.forEach((m, i) => {
       const mx = PAD + 28 + i * colW;
       if (i > 0) {
@@ -732,7 +775,7 @@ export async function generateSessionCardBlob(workout, opts = {}) {
         ctx.stroke();
       }
       ctx.fillStyle = pal.text;
-      ctx.font = `800 40px ${MONO}`;
+      ctx.font = `800 ${metricValPx}px ${MONO}`;
       ctx.fillText(trimText(ctx, m.val, colW - 22), mx, cY + 110);
 
       ctx.fillStyle = pal.muted;
